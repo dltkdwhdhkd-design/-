@@ -32,6 +32,7 @@ export class Session {
     // Only students own slots. The host never has a player or draft index.
     this.members=[];this.me=mode==='solo'?0:-1;this.match=null;this.rate=1;this.roundTime=50;this.fill=true;
     this.code='';this.detail='';this.status='';this.epoch=0;this.paused=false;
+    if(mode==='host')this.timeline=random();
     this.tick=setInterval(()=>this.advance(),120);
   }
   connect(name,code='',seconds=50,seat=null,ticket=null,pin=''){
@@ -174,12 +175,18 @@ export class Session {
     }
     if(d.op==='error'){if(!this.match)this.change('lobby');this.notify(String(d.msg).slice(0,90));return}
     if(d.op!=='state'||!Array.isArray(d.members)||!d.members[d.me])return;
+    // Delayed updates must not rewind playback or the preparation timer.
+    // A restored host starts a fresh clock from the saved checkpoint.
     const first=!this.match;
+    const sameClock=!first&&d.g&&this.timeline===d.timeline&&this.epoch===d.epoch&&
+      this.match.round===d.g.round&&this.match.phase===d.g.phase;
+    const elapsed=Math.max(sameClock?this.elapsed():0,d.elapsed||0);
+    this.timeline=d.timeline;
     this.requestedSeat=null;
     this.members=d.members;this.me=d.me;this.match=d.g;this.roundTime=d.roundTime;this.fill=d.fill;
     this.pin=d.pin;
     saveGuest(this);
-    this.epoch=d.epoch;this.rate=d.rate;this.total=d.total;this.anchor=clock()-(d.elapsed||0)/this.rateForPhase();
+    this.epoch=d.epoch;this.rate=d.rate;this.total=d.total;this.anchor=clock()-elapsed/this.rateForPhase();
     const pending=this.pendingChoice,returning=this.rejoining;
     this.rejoining=false;
     let fx=d.fx;
@@ -198,7 +205,7 @@ export class Session {
   sync(fx){
     if(this.room&&this.mode==='host'){
       const members=this.members.map(({name,active,seat})=>({name,active,seat}));
-      const packet={op:'state',members,epoch:this.epoch,rate:this.rate,total:this.total,elapsed:this.elapsed(),
+      const packet={op:'state',members,epoch:this.epoch,timeline:this.timeline,rate:this.rate,total:this.total,elapsed:this.elapsed(),
         roundTime:this.roundTime,fill:this.fill};
       this.members.forEach((m,i)=>{
         if(!m.active)return;

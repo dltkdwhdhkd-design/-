@@ -122,7 +122,51 @@ function chooseSolo(){
     block('resume',icon('play')+'이어하기','gold')+block('newSolo','새 게임')+
     '<p class="tiny">새 게임을 시작하면 이 브라우저에 저장된 경기를 덮어씁니다.</p>');
 }
+// Remember only a pointer to this tab's existing return ticket. A copied
+// classroom URL or a newly opened student tab always starts independently.
+const returnSlot='ssaem:active-tab:v1';
+function forgetTab(){try{sessionStorage.removeItem(returnSlot)}catch{}}
+function trackTab(){
+  const s=session;
+  if(!s)return;
+  const id=s.mode==='solo'?s.match?.seed:s.mode==='host'?s.room?.relay?.rid:s.lastSaved?.key;
+  if(id==null)return;
+  if(s.mode==='solo'&&s.match.phase==='end'){forgetTab();return}
+  const tag=JSON.stringify({mode:s.mode,id,watch:s.mode==='host'?watch:-1});
+  if(s.tabTag===tag)return;
+  try{sessionStorage.setItem(returnSlot,tag);s.tabTag=tag}catch{}
+}
+function tabRecord(){
+  try{return JSON.parse(sessionStorage.getItem(returnSlot))}catch{return null}
+}
+async function resumeTab(active){
+  if(!active||session)return;
+  const {mode,id}=active;
+  if(mode==='solo'){
+    const data=readPractice();
+    if(data&&data.g.seed===id)return startSolo(data);
+  }else if(mode==='guest'){
+    const ticket=listGuests().find(g=>g.key===id);
+    if(ticket)return guestLogin(ticket.name,ticket.code,ticket.seat,ticket);
+  }else if(mode==='host'){
+    const checkpoint=await claimHost(id);
+    if(session||modal){checkpoint?.release();return}
+    if(checkpoint){
+      if(checkpoint.match?.players[active.watch])watch=active.watch;
+      return openHost(checkpoint);
+    }
+    notify('자동 복구가 되지 않았습니다. 재접속에서 방 복구를 선택해 주세요.',false);
+  }
+  forgetTab();
+}
+function openHost(checkpoint){
+  session=new Session('host',changed,notify);
+  attachHost(session,checkpoint);
+  session.connect('',checkpoint.code,checkpoint.roundTime);
+  lobby();
+}
 function leave(msg){
+  forgetTab();
   if($('control').open)$('control').close();
   if(session?.mode==='solo')storePractice(session,records);
   hiddenPause=null;
@@ -228,6 +272,8 @@ function connectForm(host,code='',chair=null){
 }
 const deployed=location.protocol==='https:'&&!['localhost','127.0.0.1','[::1]'].includes(location.hostname);
 function lobby(){
+  trackTab();
+  const pinOpen=modal==='lobby'&&$('modal').querySelector('.return-pin')?.open;
   const s=session,host=s.mode==='host';
   const me=host?null:s.members[s.me],share=(!deployed||s.status==='online')&&(host||me);
   const color=s.status==='online'?'mint':s.status==='error'?'red':'';
@@ -251,6 +297,8 @@ function lobby(){
     (me?recoveryInfo(s):'')+
     (s.status==='error'&&!host?block('tryReturn','재접속'):'')+
     (s.status==='error'&&!host?block('joinAgain','방 코드 다시 입력','gold'):'')+block('leave',host?'방 닫기':'나가기')+'</section>','room');
+  const pin=$('modal').querySelector('.return-pin');
+  if(pin&&pinOpen)pin.open=true;
   $('modal').scrollTop=scroll;
   if(host)$('fill').onchange=e=>{s.fill=e.target.checked;s.sync()};
 }
@@ -271,6 +319,7 @@ function changed(kind,fx){
     if(gear&&modal==='bag')openBag(bagTarget);
   }
   render();
+  trackTab();
   if(session.mode==='solo')storePractice(session,records);
 }
 // This dialog can open over the live carousel without unmounting it.
@@ -448,7 +497,7 @@ function watchTeams(){
 function chooseTeam(i){
   const g=game();
   if(!observing()||!g?.players[i]?.hp||watch===i||!['prep','battle'].includes(g.phase))return;
-  watch=i;lastDamage=null;
+  watch=i;lastDamage=null;trackTab();
   if(g.phase==='battle')playBattle(true);
   render();
 }
@@ -458,7 +507,7 @@ function render(){
   if(control.open&&(!host||g.phase==='end'||+control.dataset.round!==g.round||+control.dataset.epoch!==s.epoch))control.close();
   $('manage').hidden=!host;
   if(!host)$('bench').classList.remove('large-teams');
-  const key=s.epoch+'/'+g.round+'/'+g.phase,changed=lastPhase!==key;
+  const key=s.epoch+'/'+g.round+'/'+g.phase+(battle?'/'+s.timeline:''),changed=lastPhase!==key;
   if(host&&(g.phase==='carousel'&&g.round===1||watch<0||((pre||battle)&&!g.players[watch]?.hp))){
     watch=g.players.findIndex(p=>p.hp>0&&!p.bot);
     if(watch<0)watch=Math.max(0,g.players.findIndex(p=>p.hp>0));
@@ -519,7 +568,7 @@ function render(){
     }
   }
   if(g.phase==='carousel'){unmount?.refresh?.();return}
-  if(g.phase==='end'){if(modal==='end'&&host)endScreen(true);return}
+  if(g.phase==='end')return;
   if(modal==='ranks')html('liveRanks',rankList());
   const fielded=p.board.filter(Boolean).length;
   $('bag').hidden=host;
@@ -667,8 +716,7 @@ document.addEventListener('click',async e=>{
     const cp=await claimHost(v.rid);
     if(modal!=='rejoin'||!b.isConnected||session){cp?.release();return}
     if(!cp){rejoinScreen();return notify('방장이 이미 접속했거나 복구 시간이 지났습니다.')}
-    session=new Session('host',changed,notify);
-    attachHost(session,cp);session.connect('',cp.code,cp.roundTime);lobby();return;
+    return openHost(cp);
   }
   if(a==='joinAgain'){const code=session.code;leave();return connectForm(false,code)}
   if(a==='sit'){
@@ -766,9 +814,17 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)hidePractic
 document.querySelector('.motes').innerHTML=Array.from({length:24},(_,i)=>'<i style="left:'+((i*43)%97)+'%;top:'+((i*59)%103)+'%;animation-delay:-'+i*.78+'s;animation-duration:'+(7+i%7)+'s"></i>').join('');
 const entry=takeChair(),params=new URLSearchParams(location.search);
 if(params.has('v')||params.has('room')||params.has('seat'))history.replaceState(null,'',fixedURL.href);
+const sameTab=performance.getEntriesByType('navigation')[0]?.type==='reload'||document.wasDiscarded;
+if(entry||preset||params.has('lab')||!sameTab)forgetTab();
 if(entry)connectForm(false,entry.code,entry.seat);
 else if(preset&&/^\d{4}$/.test(preset))connectForm(false,preset,Number(params.get('seat'))-1);
 else if(params.has('lab'))openLab(8,2);
-window.addEventListener('pageshow',e=>{if(e.persisted&&session?.room)leave('방에 다시 참가해 주세요.')});
+else if(sameTab)resumeTab(tabRecord());
+window.addEventListener('pageshow',e=>{
+  if(!e.persisted||!session?.room)return;
+  const active=tabRecord();
+  leave();
+  if(active)resumeTab(active);else rejoinScreen();
+});
 window.addEventListener('load',()=>{T.forEach(t=>{art(t.id);art(t.id,0)})});
 requestAnimationFrame(frame);

@@ -76,3 +76,32 @@ for(const confirmed of [undefined,false]){ // first join / returning student
   }
 }
 console.log('최초 입장과 재접속 중 절전 복귀, 지연된 응답 무시 및 16번 자리 복구 검증 완료');
+
+// Late packets can update a player's state without rewinding everybody else's
+// battle, draft animation or preparation clock. A restored host may rebase it.
+{
+  const s=new Session('guest',()=>{},()=>{});
+  clearInterval(s.tick);
+  const send=(phase,elapsed,timeline=1,epoch=1,round=1)=>s.receive({
+    op:'state',me:0,members:[{seat:15}],epoch,timeline,rate:1,total:60,elapsed,
+    g:{phase,round,players:[{bot:elapsed===.5}]}
+  });
+  for(const phase of ['carousel','prep','battle']){
+    send(phase,0);
+    assert.ok(s.elapsed()<1);
+    s.anchor-=2;
+    send(phase,.5);
+    assert.ok(s.elapsed()>=2);
+    assert.equal(s.match.players[0].bot,true);
+    send(phase,6);
+    assert.ok(s.elapsed()>=6);
+  }
+  send('battle',1,2);
+  assert.ok(s.elapsed()<2);
+  send('battle',0,2,1,2);
+  assert.ok(s.elapsed()<1);
+  s.anchor-=2;
+  send('battle',0,2,2,2);
+  assert.ok(s.elapsed()<1);
+  s.destroy();
+}

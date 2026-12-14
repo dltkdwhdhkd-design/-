@@ -2,14 +2,18 @@
 import clips from './motion-index.js';
 import {heights} from './stature.js';
 import {T} from './battle.js';
-const sheets=new Map();
+// Up to nine pieces on each side. Bound decoded motion sheets when the
+// host watches different teams or a phone needs the non-WebGL renderer.
+const sheets=new Map(),MAX_SHEETS=20;
 function source(key){
-  if(!sheets.has(key)){
-    const img=new Image();img.decoding='async';
+  let img=sheets.get(key);
+  if(img)sheets.delete(key);
+  else{
+    img=new Image();img.decoding='async';
     img.src='moves/'+key+'.webp';
-    sheets.set(key,img);
+    if(sheets.size>=MAX_SHEETS)sheets.delete(sheets.keys().next().value);
   }
-  const img=sheets.get(key);
+  sheets.set(key,img);
   return img.complete&&img.naturalWidth?img:null;
 }
 export function reel(p,t,still=false){

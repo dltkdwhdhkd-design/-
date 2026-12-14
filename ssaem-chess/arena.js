@@ -1813,6 +1813,9 @@ export class Arena {
       this.wave=monsterRound;this.enemyBoard=enemyBoard;
       this.enemies=this.wave?monsterBoard(this.wave):enemyBoard||[];
     }
+    // Keep the same board and hit boxes while the opponent rearranges.
+    // A temporarily empty enemy formation still occupies the top half.
+    this.scouting=!!(monsterRound||enemyBoard);
     this.tactic=tactic;
     this.board=board;this.selected=selectedSlot;this.hover=hoverSlot;
     board.forEach((u,i)=>{
@@ -1847,7 +1850,7 @@ export class Arena {
   slot(clientX,clientY){
     const r=this.canvas.getBoundingClientRect();
     if(r.width<5||r.height<5)return -1;
-    const g=geometry(r.width,r.height,false,!!this.enemies?.some(Boolean));
+    const g=geometry(r.width,r.height,false,this.scouting);
     const px=clientX-r.left,py=clientY-r.top;
     // A tap on the portrait also selects the figure when no unit is in hand.
     if(!this.replay&&this.selected<0){
@@ -1868,7 +1871,7 @@ export class Arena {
     const r=this.canvas.getBoundingClientRect(), {width:w,height:h}=r;
     if(w<20||h<20)return;
     const battle=!!this.replay, dpr=min(2,window.devicePixelRatio||1);
-    const scout=!battle&&!!this.enemies?.some(Boolean);
+    const scout=!battle&&this.scouting;
     if(!this.g||this.g.w!==w||this.g.h!==h||this.dpr!==dpr||this.g.battle!==battle||this.g.scout!==scout){
       this.g=geometry(w,h,battle,scout);this.dpr=dpr;
       this.canvas.width=Math.round(w*dpr);this.canvas.height=Math.round(h*dpr);

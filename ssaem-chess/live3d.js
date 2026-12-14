@@ -36,10 +36,11 @@ export class Live3D {
         this.worker=worker;
         this.mode='worker';
         worker.onmessage=({data})=>{
+          if(this.worker!==worker){data.image?.close();return}
           if(data.error){this.main();return}
           this.receive(data.image,data.crops);
         };
-        worker.onerror=e=>{e.preventDefault();this.main()};
+        worker.onerror=e=>{e.preventDefault();if(this.worker===worker)this.main()};
         return;
       }catch{}
     }
@@ -47,7 +48,7 @@ export class Live3D {
   }
   main(){
     this.worker?.terminate();this.worker=null;
-    this.busy=null;this.last=null;this.mode='loading';
+    this.busy=null;this.last=null;this.cost=0;this.mode='loading';
     import('./live-render.js?v=faculty16').then(({atlas})=>{
       const canvas=this.canvas=document.createElement('canvas');
       this.view=atlas(canvas);
@@ -57,6 +58,7 @@ export class Live3D {
   }
   fail(){
     this.clear();this.view?.dispose();
+    this.view=this.canvas=this.stage=this.busy=null;
     this.worker?.terminate();this.worker=null;
     this.mode='fallback';
   }
@@ -101,6 +103,14 @@ export class Live3D {
     const visible=points.filter(p=>p.id>=0&&p.dead<1);
     if(!visible.length)return;
     if(this.mode==='waiting')this.start();
+    // A stalled worker may never deliver an error or a bitmap. Count
+    // only active frames so resuming a hidden tab is not a GPU timeout.
+    if(this.worker&&this.busy){
+      const now=performance.now();
+      if(now-(this.activeAt??this.busy.sent)>1000)this.busy.sent=now;
+      if(now-this.busy.sent>10000)this.main();
+      this.activeAt=now;
+    }
     if(this.mode==='loading')return;
     const n=visible.length;
     const pixels=Math.max(...visible.map(p=>p.high))*dpr;
@@ -115,7 +125,9 @@ export class Live3D {
       const actors=visible.map(p=>actor(p,m,t,still));
       // If a GPU can't refresh a crowd between poses, spend the next frame on
       // new actions and the oldest tiles. Every pose uses current replay time.
-      const partial=stable&&slow&&battle&&!still&&t>=last.t&&t-last.t<.7;
+      // Worker bitmaps are immutable. The main thread reuses one canvas,
+      // so a partial redraw there would overwrite other characters' tiles.
+      const partial=!!this.worker&&stable&&slow&&battle&&!still&&t>=last.t&&t-last.t<.7;
       if(partial){
         for(const a of actors){
           const tile=this.tiles.get(a.key);
