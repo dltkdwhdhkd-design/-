@@ -1,22 +1,35 @@
 // Authoritative match clock and lobby. Only player commands cross the network
 // during preparation. Battles send formations and seeds, never frame streams.
+import {direct} from './director.js';
 import {Room} from './net.js';
 import {fight} from './battle.js';
-import {create,action,startBattle,finishBattle,nextRound,fastForward,advanceCarousel,CAROUSEL_TIME} from './game.js';
+import {create,action,startBattle,finishBattle,nextRound,fastForward,advanceCarousel} from './game.js';
+import {canCollect} from './orbit.js';
 
 const random=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 const clock=()=>performance.now()/1000;
+// A brief reconnect can straddle a click. Retain only a choice that is
+// still open on the host. Never replay purchases, rolls or toggles.
+function available(g,me,cmd){
+  const p=g?.players[me];
+  if(!cmd||!p?.hp||p.rank)return false;
+  if(cmd.type==='pick')return Number.isInteger(cmd.i)&&canCollect(g,me)&&g.draft.goal<0&&g.carousel[cmd.i]?.takenBy===-1;
+  if(g.phase!=='prep')return false;
+  if(cmd.type==='income')return p.incomeChoices.includes(cmd.id);
+  if(cmd.type==='perk')return p.choices.includes(cmd.id);
+  return false;
+}
 export function clean(raw){
   return Array.from(String(raw??'').normalize('NFC').replace(/[^가-힣ㄱ-ㅎㅏ-ㅣa-zA-Z0-9 _-]/gu,'').trim()).slice(0,8).join('');
 }
 export class Session {
   constructor(mode,change,notify){
     this.mode=mode;this.change=change;this.notify=notify;
-    this.members=[];this.me=0;this.match=null;this.rate=1.5;this.roundTime=40;this.fill=true;
+    this.members=[];this.me=0;this.match=null;this.rate=1;this.roundTime=50;this.fill=true;
     this.code='';this.detail='';this.status='';this.epoch=0;this.paused=false;
     this.tick=setInterval(()=>this.advance(),120);
   }
-  connect(name,code='',seconds=40){
+  connect(name,code='',seconds=50){
     this.code=code||String(1000+random()%9000);
     this.roundTime=seconds;
     const host=this.mode==='host';
@@ -27,7 +40,11 @@ export class Session {
         if(!this.match)this.change('lobby');
         else if(kind==='disconnected'||kind==='error')this.notify(detail);
       },
-      onOpen:key=>{if(!host)this.room.send(key,{op:'join',name});},
+      onOpen:key=>{
+        if(host)return;
+        this.rejoining=!!this.match;
+        this.room.send(key,{op:'join',name});
+      },
       onClose:key=>{
         if(!host||this.closed)return;
         const idx=this.members.findIndex(m=>m.key===key);
@@ -87,7 +104,19 @@ export class Session {
     const first=!this.match;
     this.members=d.members;this.me=d.me;this.match=d.g;this.roundTime=d.roundTime;this.fill=d.fill;
     this.epoch=d.epoch;this.rate=d.rate;this.total=d.total;this.anchor=clock()-(d.elapsed||0)/this.rateForPhase();
-    this.change(!d.g?'lobby':first?'start':'state',d.fx);
+    const pending=this.pendingChoice,returning=this.rejoining;
+    this.rejoining=false;
+    let fx=d.fx;
+    if(pending){
+      const same=pending.epoch===d.epoch&&pending.round===d.g?.round&&pending.phase===d.g?.phase;
+      if(!same||!available(d.g,d.me,pending.cmd)){
+        this.pendingChoice=null;
+        // The choice may have been accepted just before a lost reply.
+        if(same&&returning&&!fx&&pending.phase==='prep')fx={key:pending.cmd.type};
+      }
+    }
+    this.change(!d.g?'lobby':first?'start':'state',fx);
+    if(returning&&this.pendingChoice)this.room.send('host',this.pendingChoice);
   }
   sync(fx){
     if(this.room&&this.mode==='host'){
@@ -98,10 +127,12 @@ export class Session {
         if(!i||!m.active)return;
         let g=null;
         if(this.match){
-          const {players,round,phase,winner,pve,pairs,carousel}=this.match;
-          g={round,phase,winner,pve,pairs,carousel,players:players.map((p,j)=>{
+          const {players,round,phase,winner,pve,pairs,carousel,draft}=this.match;
+          const combat=phase==='battle'||phase==='result'||phase==='end';
+          g={round,phase,winner,pve,pairs:combat?pairs:pairs.map(({a,b,ghost})=>({a,b,ghost})),carousel,draft,players:players.map((p,j)=>{
             const {name,hp,level,perks,board,rank,streak,ready,bot,last,wins,pick,incomeBuff}=p;
             const pub={name,hp,level,perks,board,rank,streak,ready,bot,last,wins,pick,incomeBuff};
+            if(i===j||combat)pub.tactic=p.tactic;
             if(i===j)Object.assign(pub,{choices:p.choices,shop:p.shop,locked:p.locked,gold:p.gold,xp:p.xp,bench:p.bench,
               income:p.income,locks:p.locks,items:p.items,incomeChoices:p.incomeChoices,freeRolls:p.freeRolls});
             return pub;
@@ -119,7 +150,7 @@ export class Session {
     if(this.mode==='host'&&this.members.length<2){this.notify('친구가 한 명 이상 참가해야 시작할 수 있어요.');return}
     this.epoch++;
     this.match=create(this.members.map(m=>m.name),random(),this.fill,true);
-    this.setClock(CAROUSEL_TIME);
+    this.setClock(this.match.draft.until);
     this.sync();
   }
   setClock(total){this.total=total;this.anchor=clock();this.paused=false;}
@@ -136,13 +167,18 @@ export class Session {
     this.anchor=clock()-t/this.rateForPhase();this.change('state');
   }
   prep(fx){
+    if(this.match.phase==='carousel'){
+      this.setClock(this.match.draft.until);this.sync(fx);return;
+    }
     const p=this.match.players.find(p=>(p.choices.length||p.incomeChoices.length)&&p.hp>0);
     this.setClock(this.roundTime+(p?10:0));this.sync(fx);
   }
   command(cmd){
     if(!this.match||this.paused)return;
     if(this.mode==='guest'){
-      if(!this.room.send('host',{op:'act',round:this.match.round,phase:this.match.phase,epoch:this.epoch,cmd}))this.notify('방장에게 다시 연결하고 있습니다.');
+      const packet={op:'act',round:this.match.round,phase:this.match.phase,epoch:this.epoch,cmd};
+      if(available(this.match,this.me,cmd))this.pendingChoice=packet;
+      if(!this.room.send('host',packet)&&this.pendingChoice!==packet)this.notify('방장에게 다시 연결하고 있습니다.');
     }else {
       const e=this.perform(0,cmd);if(e)this.notify(e);
     }
@@ -155,10 +191,10 @@ export class Session {
     const id=cmd?.type==='buy'&&slot!=null?p.shop[slot]:null;
     const count=s=>p.board.concat(p.bench).filter(u=>u&&u.id===id&&u.star===s).length;
     let up=id!=null&&count(1)===2?(count(2)===2?3:2):0;
-    const err=action(g,i,cmd);
+    const err=action(g,i,cmd,this.elapsed());
     if(err)return err;
     const fx={i,key:up?'star'+up:cmd.type,id,up,slot};
-    if(opening&&g.phase==='prep')return this.prep(fx);
+    if(opening)return this.sync();
     this.sync(fx);
     if(cmd.type==='ready'&&g.players.every(q=>q.ready||q.bot||!q.hp))this.begin();
   }
@@ -171,8 +207,9 @@ export class Session {
     for(const pair of pairs){
       const {a,b,ghost,seed}=pair;
       if(g.players[a].bot&&(b<0||ghost||g.players[b].bot))continue;
-      const r=fight(g.players[a],b<0?{monster:g.round}:g.players[b],seed,false);
-      length=Math.max(length,r.duration);
+      // The director needs recorded contacts to include the hold on each hit.
+      const r=fight(g.players[a],b<0?{monster:g.round}:g.players[b],seed);
+      length=Math.max(length,direct(r).duration);
     }
     this.setClock(length+.15);this.sync();
   }
@@ -182,7 +219,7 @@ export class Session {
     if(g.phase==='carousel'){
       if(advanceCarousel(g,this.elapsed())){
         if(g.phase==='prep')this.prep();
-        else this.sync();
+        else {this.total=g.draft.until;this.sync()}
       }
       return;
     }

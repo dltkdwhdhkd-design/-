@@ -1,5 +1,5 @@
 // Presentation only. All ownership checks and changes live in game.js.
-import {T} from './battle.js';
+import {T,equipment,gearReason} from './battle.js';
 import {icon} from './icons.js';
 import {itemById,buffById,incomeDetails} from './game.js';
 
@@ -8,45 +8,12 @@ const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const tint=t=>'--c:'+t.color+';--d:'+t.dark;
 const seal=o=>'<i class="seal" style="--c:'+o.color+'">'+icon(o.icon)+'</i>';
 export const bagIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6V4q0-1 1-1h6q1 0 1 1v2M4 6h16q2 0 2 2v11q0 2-2 2H4q-2 0-2-2V8q0-2 2-2ZM2 10q10 6 20 0"/><rect x="10" y="12" rx="1" width="4" height="4" fill="#183a35"/></svg>';
-export const badge=id=>id?'<span class="gearbadge" title="'+esc(itemById(id).name)+'">'+seal(itemById(id))+'</span>':'';
+export function badge(id,second){
+  const worn=[id,second].map(itemById).filter(Boolean);
+  return worn.length?'<span class="gearbadge" title="'+esc(worn.map(o=>o.name).join(' · '))+'">'+worn.map(seal).join('')+'</span>':'';
+}
 export const allUnits=p=>p.board.concat(p.bench).map((u,i)=>({u,i})).filter(x=>x.u);
 
-export function wheel(g){
-  return '<div id="wheel"><div id="orbit">'+
-    '<div class="chalkcircle" aria-hidden="true"><i></i><i></i><i></i><i></i></div>'+
-    '<div class="hub"><img src="art/crest.svg" alt=""><b>회전초밥</b><strong id="wheeltime"></strong><small id="taken"></small></div>'+
-    g.carousel.map(({id,item},i)=>{
-      const t=T[id],o=itemById(item);
-      return '<button data-do="pair" data-id="'+i+'" style="--a:'+i*45+'deg;'+tint(t)+'" aria-label="'+esc(t.name+' · '+o.name)+'">'+
-        '<span class="wheelpic"><img src="'+portrait(id)+'" alt="">'+seal(o)+'</span><b>'+t.name+'</b><small></small></button>';
-    }).join('')+'</div><section id="pairinfo"></section></div>';
-}
-export function circleChoice(g,me,choice){
-  const picked=g.players[me].pick;
-  const index=picked>=0?picked:choice;
-  const {id,item,takenBy}=g.carousel[index],t=T[id],o=itemById(item);
-  const text=picked>=0?'영입 완료':takenBy>=0?'다른 참가자가 영입했어요':'선생님과 장비를 골라 주세요';
-  const desc=picked>=0?'모두 고르면 준비가 시작됩니다.':takenBy>=0?'남은 선생님을 골라 주세요.':'시간이 끝나면 남은 한 쌍을 자동으로 받습니다.';
-  return '<div class="wheelcap">'+icon(picked>=0?'check':'star')+text+'</div>'+
-    '<div class="wheelprofile" style="'+tint(t)+'"><img src="'+portrait(id)+'" alt=""><div><b>'+t.name+'</b><small>'+t.subject+' · '+t.role+'</small></div></div>'+
-    '<div class="pairskill"><b>'+t.skill+'</b><p>'+t.desc+'</p></div>'+
-    '<div class="pairitem">'+seal(o)+'<div><b>'+o.name+'</b><p>'+o.desc+'</p></div></div>'+
-    '<button class="block gold" data-do="pick" data-id="'+index+'" '+(takenBy>=0?'disabled':'')+'>'+
-    (picked>=0?icon('check')+'선택 완료':takenBy>=0?'영입 불가':icon('join')+t.name+' 영입')+'</button>'+
-    '<p class="tiny">'+desc+'</p>';
-}
-export function markCircle(g,me,choice){
-  const picked=g.players[me].pick;
-  const tokens=document.querySelectorAll('#orbit [data-do=pair]');
-  tokens.forEach((b,i)=>{
-    const {takenBy}=g.carousel[i],taken=takenBy>=0;
-    b.disabled=picked>=0||taken;
-    b.classList.toggle('taken',taken&&takenBy!==me);
-    b.setAttribute('aria-pressed',String(i===(picked>=0?picked:choice)));
-    b.querySelector('small').textContent=taken?(takenBy===me?'내 선택':g.players[takenBy].name):'';
-  });
-  document.getElementById('taken').textContent='선택 '+g.carousel.filter(r=>r.takenBy>=0).length+' / '+g.players.length+'명';
-}
 export function incomeSelection(p){
   return '<p class="note">이번 경기 내내 받을 수입 혜택을 하나 고르세요. <em id="picktime"></em></p><div class="perks incomechoices">'+
     p.incomeChoices.map(id=>{
@@ -54,47 +21,113 @@ export function incomeSelection(p){
       return '<button data-do="income" data-id="'+o.id+'">'+seal(o)+'<h3>'+o.name+'</h3><p>'+o.desc+'</p></button>';
     }).join('')+'</div><p class="tiny">시간이 끝나면 학급 지원금이 적용됩니다.</p>';
 }
+const streakText=p=>p.streak ? Math.abs(p.streak)+(p.streak>0?'연승':'연패') : '연승·연패';
+function lastReward(p){
+  const r=p.last;
+  if(!r?.paid||!r.bonusGold)return '';
+  const parts=[];
+  if(r.winBonus)parts.push('승리 +'+r.winBonus);
+  if(r.lossBonus)parts.push('패배 위로금 +'+r.lossBonus);
+  if(r.streakBonus)parts.push(streakText(p)+' +'+r.streakBonus);
+  return '<p class="note">이번에 받은 보너스 <em>+'+r.bonusGold+'골드</em><br>'+parts.join(' · ')+'</p>';
+}
 export function accounting(p){
   const d=incomeDetails(p),o=buffById(p.incomeBuff);
-  const lines=[['기본 지급',d.base],['보유 골드 이자',d.interest],['연승 · 연패',d.streak],['과목 조합',d.trait],['수입 혜택',d.bonus]];
+  const lines=[['기본 지급',d.base],['보유 골드 이자',d.interest],['과목 조합',d.trait],['수입 혜택',d.bonus]];
+  if(d.winBonus)lines.push(['승리 보너스',d.winBonus]);
+  if(d.lossBonus)lines.push(['패배 위로금',d.lossBonus]);
+  lines.push([streakText(p)+' 보너스',d.streak]);
   return (o?'<div class="pairitem">'+seal(o)+'<div><b>'+o.name+'</b><p>'+o.desc+'</p></div></div>':'')+
+    lastReward(p)+
     '<div class="receipt"><div>보유 골드<strong><i class="coin"></i>'+Number(p.gold)+'</strong></div>'+
     lines.map(([label,n])=>'<div>'+label+'<b>+'+Number(n)+'</b></div>').join('')+
     '<div>다음 라운드 예상 수입<strong>+'+Number(d.total)+'</strong></div></div>'+
-    '<p class="tiny">현재 보유 골드와 전적을 기준으로 계산한 예상치입니다.</p>';
+    '<p class="tiny">대전 승리·패배 +1골드. 연승·연패는 2~3회 +1, 4회 +2, 5회부터 +3골드예요. 무승부면 기록이 끝나고 몬스터전은 기록과 보너스를 유지해요.</p>';
 }
 export function fundsChip(p){
   const o=buffById(p.incomeBuff);
   if(!o)return '';
-  return '<button data-do="funds" class="fundschip" title="'+esc(o.desc)+'">'+seal(o)+o.name+'<em>+'+Number(incomeDetails(p).total)+'</em></button>';
+  const d=incomeDetails(p),r=p.last;
+  const paid=r?.paid&&r.bonusGold;
+  const text=paid?'<span>'+o.name+'<br><small>받은 보너스 +'+r.bonusGold+'</small></span>':o.name;
+  const desc=(paid?'받은 보너스 '+r.bonusGold+'골드 · ':'')+'다음 수입 예상 +'+d.total+'골드 · '+o.name+' · '+o.desc;
+  return '<button data-do="funds" class="fundschip" title="'+esc(desc)+'" aria-label="'+esc(desc)+'">'+seal(o)+text+'<em>+'+Number(d.total)+'</em></button>';
 }
 
+// Keep physical slot numbers even if only the second slot is occupied.
+const positions=u=>[itemById(u?.item),itemById(u?.item2)];
+function removeGear(i,k,o,editable,compact=false){
+  const label=(k+1)+'번 '+o.name+' 가방에 반환';
+  return '<button data-do="unequip" data-id="'+i+'" data-gear="'+k+'" title="'+esc(label)+'" aria-label="'+esc(label)+'"'+(editable?'':' disabled')+'>'+(compact?icon('close'):'반환')+'</button>';
+}
 export function unitEquipment(u,i,p){
-  const o=u.item&&itemById(u.item);
-  return '<div class="gearrow">'+(o?seal(o)+'<div><b>'+o.name+'</b><small>'+o.desc+'</small></div>'+
-    '<button data-do="unequip" data-id="'+i+'">반환</button>':'<span>장비 없음</span>')+
-    '<button data-do="bag" data-id="'+i+'">'+bagIcon+'장비 '+p.items.length+'</button></div>';
+  const t=T[u.id],gear=positions(u);
+  const shooter=t.style?'<strong class="gearstyle" title="'+esc(t.passive)+'">'+esc(t.style)+'</strong>':'';
+  const slots=gear.map((o,k)=>o?
+    '<div class="pocket" title="'+esc(o.desc)+'">'+seal(o)+'<b>'+esc(o.name)+'</b>'+removeGear(i,k,o,true,true)+'</div>':
+    '<span class="pocket empty">'+(k+1)+'번 빈칸</span>').join('');
+  return '<div class="gearrow">'+shooter+slots+'<button data-do="bag" data-id="'+i+'" aria-label="'+esc(t.name)+' 장비 가방, 보관 중 '+p.items.length+'개">'+bagIcon+'가방 '+p.items.length+'</button></div>';
+}
+function teacherChoice({u,i},slot){
+  const t=T[u.id],where=i<28?'출전':'대기';
+  return '<button data-do="holder" data-id="'+i+'" style="'+tint(t)+'" aria-pressed="'+(i===slot)+'" aria-label="'+esc(t.name)+' '+u.star+'성, '+where+', 장비 '+equipment(u).length+'개">'+
+    '<img src="'+portrait(u.id)+'" alt="">'+badge(u.item,u.item2)+'<span>'+esc(t.name)+'</span><small>'+where+' <em>'+'★'.repeat(u.star)+'</em></small></button>';
+}
+function fittedGear(gear,i,editable){
+  return '<div class="kit-slots">'+gear.map((o,k)=>
+    '<div class="kit-slot'+(o?'':' vacant')+'"><span class="kit-num">'+(k+1)+'</span>'+
+    (o?seal(o)+'<div><b>'+esc(o.name)+'</b><small>'+esc(o.desc)+'</small></div>'+removeGear(i,k,o,editable):
+      '<span>빈칸</span>')+'</div>').join('')+'</div>';
+}
+function teacherKit(t,u,i,gear,editable){
+  const desc=t.passive||t.desc;
+  const lab=t.style?'<button class="kit-lab" data-do="lab" data-id="'+t.id+'" data-star="'+u.star+'" data-pos="'+i+'">'+icon('beat')+'피해 비교</button>':'';
+  return '<section class="kit-profile" style="'+tint(t)+'">'+
+    '<div class="kit-profile-title"><img src="'+portrait(t.id)+'" alt="">'+
+    '<div><h3>'+esc(t.name)+' <em>'+'★'.repeat(u.star)+'</em></h3><small>'+esc(t.subject)+' · '+esc(t.role)+
+    (t.style?' <b>'+esc(t.style)+'</b>':'')+'</small></div>'+lab+'</div>'+
+    '<p class="kit-passive"><b>'+esc(t.passive?'고유 효과':t.skill)+'</b> '+esc(desc)+'</p>'+
+    fittedGear(gear,i,editable)+
+    '<div class="kit-rank"><b>추천순</b>'+t.recommend.map(id=>'<span>'+esc(itemById(id).name)+'</span>').join('<i aria-hidden="true">›</i>')+'</div></section>';
+}
+function choiceRow(entry,gear,editable){
+  const {item,index,rank,reason,duplicate}=entry;
+  const preferred=rank>=0&&!duplicate;
+  const actions=gear.map((o,k)=>{
+    if(k===1&&!gear[0])return '';
+    const action=o?'교체':'장착';
+    const label=(k+1)+'번 '+(o?o.name+' 대신 ':'')+item.name+' 장착';
+    return '<button data-do="equip" data-id="'+index+'" data-gear="'+k+'" aria-label="'+esc(label)+'" title="'+esc(label)+'"'+
+      (preferred&&!o?' class="gold"':'')+(o?'':' data-open')+(editable?'':' disabled')+'>'+(k+1)+'번 '+action+'</button>';
+  }).join('');
+  return '<article class="kit-choice'+(preferred?' recommended':'')+(duplicate?' same':'')+'">'+seal(item)+
+    '<div class="kit-copy"><b>'+esc(item.name)+'</b>'+(preferred?'<span>추천 '+(rank+1)+'위</span>':'')+
+    '<p>'+esc(item.desc)+'</p>'+
+    (reason&&!duplicate?'<small>'+esc(reason)+'</small>':'')+'</div>'+
+    (duplicate?'<div class="kit-duplicate">'+icon('check')+' 장착 중</div>':'<div class="kit-buttons">'+actions+'</div>')+'</article>';
 }
 
 export function inventory(p,slot,editable){
-  const units=allUnits(p);
-  const u=units.find(x=>x.i===slot)?.u;
-  const o=u?.item&&itemById(u.item);
-  return '<p class="note">'+(editable?'선생님을 고른 뒤 장비를 장착하거나 가방에 돌려놓으세요.':'준비 시간에 장비를 바꿀 수 있습니다.')+'</p>'+
-    '<div class="holders">'+units.map(({u,i})=>{
-      const t=T[u.id];
-      return '<button data-do="holder" data-id="'+i+'" style="'+tint(t)+'" aria-pressed="'+(i===slot)+'">'+
-       '<img src="'+portrait(u.id)+'" alt="">'+badge(u.item)+'<span>'+t.name+'</span><small>'+(i<28?'출전':'대기')+' '+'★'.repeat(u.star)+'</small></button>';
-    }).join('')+'</div>'+
-    (u?'<h3 class="baglabel">'+T[u.id].name+' · 장착 중</h3>':'')+
-    (o?'<div class="pairitem">'+seal(o)+'<div><b>'+o.name+'</b><p>'+o.desc+'</p></div>'+
-    '<button data-do="unequip" data-id="'+slot+'" '+(editable?'':'disabled')+'>반환</button></div>':
-    '<div class="emptygear">'+(u?'장착한 장비가 없습니다.':'먼저 선생님을 영입하세요.')+'</div>')+
-    '<h3 class="baglabel">'+bagIcon+' 가방 <em>'+p.items.length+'</em></h3>'+
-    (p.items.length?p.items.map((id,i)=>{
-      const item=itemById(id);
-      return '<div class="pairitem">'+seal(item)+'<div><b>'+item.name+'</b><p>'+item.desc+'</p></div>'+
-      '<button class="gold" data-do="equip" data-id="'+i+'" '+(u&&editable?'':'disabled')+'>'+(o?'교체':'장착')+'</button></div>';
-    }).join(''):'<div class="emptygear">몬스터 전투에서 승리하면 장비를 받습니다.</div>')+
-    '<p class="tiny">한 명당 한 개를 장착합니다. 교체와 판매 시 기존 장비를 돌려받습니다. 승급 시 한 개만 남기고 나머지를 돌려받습니다.</p>';
+  const units=allUnits(p),u=units.find(x=>x.i===slot)?.u,t=u&&T[u.id];
+  const gear=positions(u),worn=equipment(u);
+  // Sort a view of the bag and send original indices back to the game.
+  const choices=p.items.map((id,index)=>{
+    const rank=t?t.recommend.indexOf(id):-1;
+    const reason=t?gearReason(u.id,id)||'':'';
+    const duplicate=worn.includes(id);
+    return {index,item:itemById(id),rank,reason,duplicate,order:duplicate?10:rank>=0?rank:reason?4:5};
+  }).sort((a,b)=>a.order-b.order||a.index-b.index);
+  const wishlist=t&&!choices.some(entry=>entry.rank>=0&&!entry.duplicate)?'<div class="kit-wishlist"><h4>'+esc(t.name)+' 추천 장비</h4>'+t.recommend.map(id=>{
+    const item=itemById(id);
+    return '<div>'+seal(item)+'<div><b>'+esc(item.name)+'</b><p>'+esc(gearReason(u.id,id)||item.desc)+'</p></div>'+
+      (worn.includes(id)?'<small>'+icon('check')+' 장착 중</small>':'')+'</div>';
+  }).join('')+'</div>':'';
+  return (!editable?'<div class="kit-readonly">준비 시간에 장비를 바꿀 수 있습니다.</div>':'')+
+    (units.length?'<div class="holders" aria-label="장비를 받을 선생님">'+units.map(x=>teacherChoice(x,slot)).join('')+'</div>':'')+
+    '<div class="kit-columns">'+(u?teacherKit(t,u,slot,gear,editable):'<div class="emptygear">먼저 선생님을 영입하세요.</div>')+
+    '<section class="kit-options"><h3 class="baglabel">'+bagIcon+' 보관 중 <em>'+p.items.length+'개</em>'+
+    (u&&choices.length?'<small>장착할 번호를 고르세요</small>':'')+'</h3>'+
+    (choices.length?'<div class="kit-list">'+choices.map(entry=>choiceRow(entry,gear,editable&&!!u)).join('')+'</div>':
+      '<div class="emptygear">몬스터 전투에서 승리하면 장비를 받습니다.</div>')+wishlist+'</section></div>'+
+    '<p class="tiny">한 명에게 서로 다른 장비 2개까지 장착할 수 있습니다. 교체하거나 판매하면 기존 장비는 가방으로 돌아옵니다.</p>';
 }

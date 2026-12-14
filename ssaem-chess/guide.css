@@ -100,3 +100,70 @@
   .folio[data-view=triple] .specs section{grid-column:2;grid-row:1 / span 2}
   .folio[data-view=triple] .training{margin:0;align-items:flex-start}
 }
+.angles button[data-zoom]{border:1px solid var(--line);padding:.4em .78em}
+.comparetitle{display:none}
+.folio.comparing .modelstage canvas{left:50%;width:50%;border-left:1px dashed #ffe7a942}
+.folio.comparing .modelstage img{width:50%;display:block;padding:2.5% 0}
+.folio.comparing .comparetitle{display:flex;position:absolute;z-index:2;top:.4em;inset-inline:0;font-size:.8em;pointer-events:none}
+.comparetitle b{margin:auto;padding:.23em .78em;color:var(--pale);background:#00171fc2;border-radius:1em}
+@media(min-width:761px){
+ .folio.comparing{grid-template-columns:minmax(0,1.65fr) minmax(0,1fr)}
+ #modal.folio-modal:has(.comparing){width:min(1160px,98vw)}
+}
+@media(max-width:400px){.angles span svg{display:none}.angles button[data-zoom]{padding-inline:.4em}}
+
+/* The same badges identify a firing style in the roster and the teacher's file. */
+.shooter-tag{--tag:#ffce80;display:inline-flex;align-items:center;gap:.32em;white-space:nowrap;line-height:1.24;font-size:.83em;letter-spacing:-.026em;color:var(--tag);background:#082029f2;border:1px solid color-mix(in srgb,var(--tag) 50%,transparent);border-radius:1em;padding:.26em .6em}
+.shooter-tag[data-style="스킬형"]{--tag:#c2beff}
+.shooter-tag[data-style="하이브리드"]{--tag:#83eecf}
+.shooter-tag svg{width:1.08em;height:1.08em}
+.roster button[data-do=unit]{position:relative;justify-content:flex-start}
+.guide-portrait{display:block;position:relative;width:100%}
+.guide-portrait img{display:block}
+.roster .shooter-tag{position:absolute;bottom:.36em;left:50%;transform:translateX(-50%);font-size:.76em;box-shadow:0 2px 9px #03161e66}
+.roster button small{overflow-wrap:anywhere;padding-inline:.17em}
+.guide-passive{padding:.78em .95em;margin:0 0 10px;border-radius:10px;background:linear-gradient(110deg,color-mix(in srgb,var(--light) 13%,transparent),#001c2370);border:1px solid color-mix(in srgb,var(--light) 28%,transparent)}
+.guide-passive>div,.loadout-title,.guide-loadout li>div,.gear-label{display:flex;align-items:center;gap:.52em}
+.guide-passive>div{flex-wrap:wrap;justify-content:space-between;margin:0 0 .43em}
+.guide-passive h4{color:var(--pale);margin:0;font-size:.94em}
+.guide-passive p span{white-space:nowrap;font-variant-numeric:tabular-nums}
+.guide-passive p strong{color:var(--gold);text-decoration:underline;text-underline-offset:.2em}
+.guide-passive button[data-do=lab]{padding:.42em .68em;gap:.38em;min-height:32px;font-size:.85em;color:var(--mint);border-color:#7ee4bd6b;background:#7ee4bd12}
+.guide-loadout{grid-column:1/-1;min-width:0;padding-top:.84em;border-top:1px solid var(--line)}
+.loadout-title{gap:.78em;margin-bottom:.6em;flex-wrap:wrap}
+.loadout-title h4{margin:0;display:flex;align-items:center;gap:.44em;color:var(--gold);font-size:1em}
+.loadout-title span{font-size:.85em;color:#b9d2cb}
+.guide-loadout ol{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.55em;list-style:none;padding:0;margin:0}
+.guide-loadout li{border:1px solid #cff5dd20;border-radius:10px;padding:.75em .9em;background:#031c2199;overflow-wrap:anywhere}
+.guide-loadout li:first-child{background:linear-gradient(130deg,#f2ca6c12,#081d20b5);border-color:#e6bf6847}
+.guide-loadout li>div{justify-content:space-between}
+.guide-loadout li small{font-size:.8em;color:#aac7c3;white-space:nowrap}
+.guide-loadout li:first-child small{color:var(--gold)}
+.gear-label{color:var(--pale);line-height:1.38;font-size:.95em}
+.gear-label i{color:var(--gear);background:color-mix(in srgb,var(--gear) 15%,transparent);border:1px solid color-mix(in srgb,var(--gear) 32%,transparent);width:2em;height:2em;flex-shrink:0;display:grid;place-items:center;border-radius:.58em}
+.guide-loadout li>span{display:block;font-size:.83em;line-height:1.46;color:#9be2ca;margin:.43em 0 .24em}
+.guide-loadout li p{font-size:.87em;line-height:1.5;color:#d8ebe4}
+.guide-gear-list{margin-top:.72em;overflow-wrap:anywhere}
+.guide-gear-list summary{color:var(--mint);font-weight:700;font-size:.9em;cursor:pointer;padding:.42em 0}
+.guide-gear-list summary:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+.guide-gear-list>div{display:grid;grid-template-columns:minmax(9em,1fr) 1.84fr;align-items:center;gap:.66em;font-size:.86em;line-height:1.4;padding:.54em 0;border-top:1px solid #e4fff01a;color:#c7ded9}
+@media(min-width:661px){
+  .folio[data-view=triple] .specs section{grid-row:1/span 3}
+  .folio[data-view=triple] .guide-passive{margin:0}
+}
+@media(max-width:760px){
+  .roster .shooter-tag{font-size:10.5px;padding:.22em .42em}
+  .roster .shooter-tag svg{display:none}
+  .guide-passive{padding:.7em}
+}
+@media(max-width:660px){
+  .guide-loadout ol{grid-template-columns:1fr}
+  .guide-loadout li{padding:.7em .9em}
+  .guide-passive h4{font-size:.92em}
+  .guide-passive button[data-do=lab]{min-height:35px;font-size:.83em}
+}
+@media(max-width:420px){
+  .how .trow:has(.guide-gear-list){display:block}
+  .how .trow:has(.guide-gear-list) .seal{display:none}
+  .guide-gear-list>div{grid-template-columns:8.5em 1fr}
+}

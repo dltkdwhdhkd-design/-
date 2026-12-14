@@ -1,0 +1,130 @@
+import {T} from './battle.js';
+import {icon} from './icons.js';
+import {itemById} from './game.js';
+import {mascot,colors} from './mascot.js';
+import {runner,seat,ring,owner,canCollect,CAROUSEL_TIME} from './orbit.js';
+const $=id=>document.getElementById(id);
+const url=(id,body=false)=>'art/t'+String(id+1).padStart(2,'0')+(body?'_s1':'')+'.webp';
+const seal=o=>'<i class="seal" style="--c:'+o.color+'">'+icon(o.icon)+'</i>';
+const place=(el,{x,y})=>{el.style.left=x*100+'%';el.style.top=y*100+'%'};
+const steps={ArrowUp:[0,-1],KeyW:[0,-1],ArrowDown:[0,1],KeyS:[0,1],ArrowLeft:[-1,0],KeyA:[-1,0],ArrowRight:[1,0],KeyD:[1,0]};
+export function mountWheel(session,sound){
+  const wheel=$('wheel'),start=session.match,me=session.me,order=start.draft.order;
+  const mine=order.indexOf(me),markers=new Map(),rows=new Map(),keys=new Set();
+  let preview=-1,raf,lastMove=-1,prevOwner=-1,prevPick=-1;
+  wheel.innerHTML='<div id="orbit">'+
+    '<div class="lane"></div><div class="post"><small>'+start.round+'라운드 · 회전초밥</small><b id="ontap"></b><strong id="wheeltime"></strong><i><i id="turnclock"></i></i><small id="turncount"></small></div>'+
+    start.carousel.map(({id,item},i)=>{
+      const t=T[id],o=itemById(item);
+      return '<button data-do="pair" data-id="'+i+'" style="--c:'+t.color+';--d:'+t.dark+'" aria-label="'+t.name+' · '+o.name+' · '+o.desc+'">'+
+        '<span class="drafthero"><img src="'+url(id,true)+'" alt="">'+seal(o)+'</span><b>'+t.name+'</b></button>';
+    }).join('')+'</div><section id="draftpanel"><div class="drafttitle"><h3>영입 순서</h3><em>'+(start.round===1?'첫 순서는 무작위':'남은 체력이 낮은 순')+'</em></div>'+
+    '<div id="queue"></div><div id="drafttip" role="status"></div><div id="pairinfo"></div></section>';
+  const orbit=$('orbit'),tokens=Array.from(orbit.querySelectorAll('button')),queue=$('queue');
+  order.forEach((i,k)=>{
+    const token=document.createElement('div'),row=document.createElement('div'),p=start.players[i];
+    token.className='pupil'+(i===me?' myself':'');
+    row.className='pupilrow'+(i===me?' myself':'');
+    for(const el of [token,row])el.style.setProperty('--seat',colors[i]);
+    token.innerHTML=mascot(i)+'<span>'+(i===me?'나':k+1)+'</span>';
+    row.innerHTML='<i>'+(k+1)+'</i>'+mascot(i)+'<span></span><small></small><strong></strong>';
+    row.querySelector('span').textContent=p.name;
+    row.querySelector('small').textContent=(i===me?'나 · ':'')+'♥ '+p.hp;
+    markers.set(i,token);rows.set(i,row);orbit.append(token);queue.append(row);
+    place(token,seat(start,i));
+  });
+  function inspect(i){
+    if(i===preview||!tokens[i])return;
+    preview=i;
+    const {id,item}=start.carousel[i],t=T[id],o=itemById(item);
+    $('pairinfo').innerHTML='<img src="'+url(id)+'" alt="" style="background:'+t.dark+'"><div><b>'+t.name+' <small>'+t.subject+' · '+(t.style||t.role)+'</small></b><p>'+seal(o)+' '+(t.recommend.includes(item)?'추천 ':'')+o.name+' · '+o.desc+'</p></div>';
+  }
+  const available=()=>canCollect(session.match,me)&&session.match.draft.goal<0;
+  function go(i){
+    inspect(i);
+    if(available()&&session.match.carousel[i].takenBy<0){
+      sound.ui('click');session.command({type:'pick',i});
+    }
+  }
+  tokens.forEach((el,i)=>{
+    el.onpointerenter=el.onfocus=()=>inspect(i);
+    el.onpointerdown=e=>{if(e.button===0){e.stopPropagation();go(i)}};
+    el.onclick=e=>{e.stopPropagation();if(e.detail===0)go(i)};
+  });
+  orbit.onpointerdown=e=>{
+    if(e.button!==0||!available())return;
+    const b=orbit.getBoundingClientRect();
+    session.command({type:'walk',x:(e.clientX-b.left)/b.width,y:(e.clientY-b.top)/b.height});
+  };
+  function key(e){
+    if(!steps[e.code]||e.ctrlKey||e.metaKey||e.altKey)return;
+    e.preventDefault();
+    if(e.type==='keydown'&&available())keys.add(e.code);else keys.delete(e.code);
+  }
+  const clearKeys=()=>keys.clear();
+  window.addEventListener('keydown',key);
+  window.addEventListener('keyup',key);
+  window.addEventListener('blur',clearKeys);
+  function refresh(){
+    const g=session.match,d=g.draft,i=owner(g),us=me===i,done=d.taken>=0;
+    wheel.dataset.owner=i;
+    wheel.classList.toggle('myturn',us&&!done);
+    $('ontap').textContent=done?(d.auto?'자동 영입':'영입 완료'):us?'내 차례':g.players[i].name+' 차례';
+    $('turncount').textContent=(d.turn+1)+' / '+order.length+'번째'+(mine>d.turn?' · 나는 '+(mine+1)+'번째':'');
+    if(i!==prevOwner){
+      if(us)sound.ui('round');
+      clearKeys();prevOwner=i;prevPick=-1;
+    }
+    for(const j of order){
+      const row=rows.get(j),p=g.players[j],marker=markers.get(j);
+      for(const el of [marker,row]){
+        el.classList.toggle('current',j===i);
+        el.classList.toggle('served',p.pick>=0);
+      }
+      const slot=g.carousel[p.pick];
+      row.querySelector('strong').innerHTML=slot?seal(itemById(slot.item))+T[slot.id].name:j===i?'영입 중':p.bot?'AI':'대기';
+    }
+    tokens.forEach((el,k)=>{
+      const picked=g.carousel[k].takenBy>=0;
+      el.classList.toggle('collected',picked);
+      el.classList.toggle('goal',k===d.goal&&!done);
+      el.disabled=picked;
+    });
+    if(done&&prevPick!==d.taken){prevPick=d.taken;if(us)sound.ui('buy')}
+    const own=g.carousel[g.players[me].pick];
+    const tip=mine<0?'생존한 팀의 영입을 관전 중입니다.':own?
+      (us&&d.converted?'대기석이 가득 차 장비와 3골드를 받았습니다.':T[own.id].name+' · '+itemById(own.item).name+' 영입 완료'):
+      us?(d.goal>=0?'선생님에게 달려가는 중입니다.':'선생님을 누르거나 방향키로 다가가세요. 10초 후 자동 영입합니다.'):
+      (mine-d.turn)+'명 뒤 내 차례입니다. 미리 눌러 장비를 살펴보세요.';
+    if($('drafttip').textContent!==tip)$('drafttip').textContent=tip;
+    if(us&&d.goal>=0)inspect(d.goal);
+    else if(preview<0||g.carousel[preview].takenBy>=0&&g.players[me].pick!==preview)inspect(g.carousel.findIndex(x=>x.takenBy<0));
+  }
+  function frame(){
+    const g=session.match;
+    if(!g||g.phase!=='carousel'||!wheel.isConnected)return;
+    const d=g.draft,i=owner(g),t=session.elapsed(),pos=runner(d,t);
+    tokens.forEach((el,j)=>{if(!el.disabled)place(el,ring(j,t))});
+    const m=markers.get(i);
+    place(m,pos);m.classList.toggle('running',t<d.arrive);
+    const left=Math.max(0,d.until-t),sec=d.taken>=0?'✓':d.goal>=0?'···':Math.ceil(left)+'초';
+    if($('wheeltime').textContent!==sec)$('wheeltime').textContent=sec;
+    $('turnclock').style.transform='scaleX('+Math.min(1,left/CAROUSEL_TIME)+')';
+    if(keys.size&&t-lastMove>=.13&&available()){
+      let x=0,y=0;
+      for(const code of keys){x+=steps[code][0];y+=steps[code][1]}
+      if(x||y){
+        const len=.11/Math.hypot(x,y),clamp=x=>Math.max(0,Math.min(1,x));
+        session.command({type:'walk',x:clamp(pos.x+x*len),y:clamp(pos.y+y*len)});lastMove=t;
+      }
+    }
+    raf=requestAnimationFrame(frame);
+  }
+  refresh();frame();
+  function unmount(){
+    cancelAnimationFrame(raf);
+    window.removeEventListener('keydown',key);window.removeEventListener('keyup',key);window.removeEventListener('blur',clearKeys);
+  }
+  unmount.refresh=refresh;
+  return unmount;
+}

@@ -85,14 +85,15 @@ for(const [id,t] of T.entries()) {
       break;
     case 4:
       assert.notEqual(cast.to,attack.to);
-      hits(Math.round(replay.frames[0].units[cast.to].hp*.3+160)); break;
+      hits(Math.round(replay.frames[0].units[cast.to].hp*.3+336)); break;
     case 5: assert.deepEqual(values('shield'),[240]); break;
     case 6: hits(240); assert(after[cast.to].broken); break;
     case 7: assert.deepEqual(values('heal'),[180]); break;
-    case 8: hits(180,180,180); assert.equal(new Set(cast.targets).size,3); break;
+    case 8: // Three completed attacks empower this 3-star cast by 15%.
+      hits(321,321,321); assert.equal(new Set(cast.targets).size,3); break;
     case 9: hits(90,90,90); assert.deepEqual(values('stun'),[1.5,1.5,1.5]); break;
     case 10: hits(150); assert.deepEqual(basics.slice(0,4).map(e=>e.value),[155,194,194,233]); break;
-    case 11: hits(210,210,210); break;
+    case 11: hits(504,504,504); break;
     case 12: hits(115,115,115); assert.deepEqual(values('shield'),[230]); break;
     case 13: hits(165,165,165); assert.deepEqual(cast.targets,[attack.to,1,2]); break;
   }

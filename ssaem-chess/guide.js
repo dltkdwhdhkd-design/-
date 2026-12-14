@@ -1,4 +1,4 @@
-import { T, TRAITS } from './battle.js';
+import { T, TRAITS, ITEMS, itemById, gearReason } from './battle.js';
 import { icon } from './icons.js';
 
 const esc = value => String(value).replace(/[&<>"']/g, c =>
@@ -12,12 +12,59 @@ const tabs = current => `<nav class="tabs" aria-label="도감">
     `<button data-do="${key}" class="${current === key ? 'active' : ''}" aria-pressed="${current === key}">${icon(glyph)}${title}</button>`).join('')}
 </nav>`;
 
+function styleBadge(style) {
+  if(!style)return '';
+  const glyph = {'평타형':'aim','스킬형':'wand','하이브리드':'link'}[style];
+  return `<span class="shooter-tag" data-style="${esc(style)}">${icon(glyph)}${esc(style)}</span>`;
+}
+
 function card(id) {
   const t = T[id];
   return `<button data-do="unit" data-id="${id}" data-star="1" style="${colors(t)}">
-    <img src="${art(id)}.webp" alt=""><b style="max-width:96%;overflow-wrap:anywhere">${esc(t.name)}</b>
+    <span class="guide-portrait"><img src="${art(id)}.webp" alt="">${styleBadge(t.style)}</span>
+    <b style="max-width:96%;overflow-wrap:anywhere">${esc(t.name)}</b>
     <small>${esc(t.subjectLabel||t.subject)} · ${esc(t.role)}</small>
   </button>`;
+}
+
+function gearLabel(item) {
+  return `<b class="gear-label" style="--gear:${esc(item.color)}"><i>${icon(item.icon)}</i>${esc(item.name)}</b>`;
+}
+
+function loadout(t) {
+  const picks = t.recommend.map(itemById).map((item,i)=>{
+    const reason=gearReason(t.id,item.id);
+    return `<li>
+      <div>${gearLabel(item)}<small>${i+1}순위</small></div>
+      <span>${esc(item.desc)}</span>
+      ${reason ? `<p>${esc(reason)}</p>` : ''}
+    </li>`;
+  });
+  return `<section class="guide-loadout" aria-label="추천 장비">
+    <div class="loadout-title">
+      <h4>${icon('medal')}추천 장비</h4><span>서로 다른 장비 최대 2개</span>
+    </div>
+    <ol>${picks.join('')}</ol>
+  </section>`;
+}
+
+function skillDescription(t,star) {
+  if(!t.skillBase||star===1)return t.desc;
+  if(t.id===4)return `체력이 가장 많이 남은 적에게 현재 체력의 30%와 기본 피해 ${t.skillBase[star-1]}의 합만큼 피해를 줍니다.`;
+  return t.desc.replace(String(t.skillBase[0]),String(t.skillBase[star-1]));
+}
+
+function passiveDescription(t,star) {
+  if(!t.skillBase)return esc(t.passive);
+  const values=t.skillBase.map((n,i)=>i===star-1?`<strong>${esc(n)}</strong>`:esc(n));
+  return esc(t.passive).replace(t.skillBase.join('·'),`<span title="1·2·3성 순서">${values.join('·')}</span>`);
+}
+
+function gearList() {
+  return `<details class="guide-gear-list">
+    <summary>장비 ${ITEMS.length}종 효과 보기</summary>
+    ${ITEMS.map(item=>`<div>${gearLabel(item)}<span>${esc(item.desc)}</span></div>`).join('')}
+  </details>`;
 }
 
 const stages=['평소 수업','공개 수업','스승의 날'];
@@ -46,13 +93,14 @@ function profile(id, star) {
       </nav>
     </div>
     <section class="modelpane" aria-label="캐릭터 미리보기">
-      <nav class="switch" aria-label="보기 방식">${control(['3D 동작','삼면도','일러스트'],'mode')}</nav>
+      <nav class="switch" aria-label="보기 방식">${control(['3D 동작','삼면도','일러스트','원화 비교'],'mode')}</nav>
       <div class="modelstage">
         <img src="${art(id)}_s${star}.webp" alt="${esc(t.name)} ${star}성 전신 일러스트">
+        <div class="comparetitle"><b>원화</b><b>3D</b></div>
         <p class="progress3d" role="status">3D 준비 중</p>
       </div>
       <div class="angles">
-        <span>${icon('roll')} 드래그로 회전</span>
+        <span>${icon('roll')} 드래그 회전</span><button data-zoom>확대</button>
         <nav aria-label="시점">${control(['정면','측면','후면'],'angle',-1)}</nav>
       </div>
       <div class="three-labels"><span>정면</span><span>측면</span><span>후면</span></div>
@@ -69,15 +117,23 @@ function profile(id, star) {
     </section>
     <div class="specs">
       <div class="stats">${stats.map(([k,v])=>`<div>${k}<b>${esc(v)}</b></div>`).join('')}</div>
+      ${t.style ? `<aside class="guide-passive">
+        <div>
+          <h4>${styleBadge(t.style)}고유 효과</h4>
+          <button data-do="lab" data-id="${t.id}" data-star="${star}">${icon('beat')}장비별 피해 비교</button>
+        </div>
+        <p>${passiveDescription(t,star)}</p>
+      </aside>` : ''}
       <section>
         <h4>${icon('sword')}${esc(t.weapon)}</h4>
         <p>${esc(t.attackDesc)}</p>
         <h4>${icon('wand')}${esc(t.skill)}</h4>
         <p>${esc(t.motionDesc)}</p>
-        <p class="impact">${esc(t.desc)}</p>
+        <p class="impact">${esc(skillDescription(t,star))}</p>
       </section>
       <nav class="training" aria-label="참여하는 조합">${links}</nav>
     </div>
+    ${loadout(t)}
   </article>
   <button class="block" data-do="book">${icon('back')}선생님 목록</button>`;
 }
@@ -100,10 +156,12 @@ function mount(modal,id,star){
     e.stopPropagation();
     star=Number(b.dataset.star);
     for(const x of buttons)x.setAttribute('aria-pressed',String(x===b));
-    for(const x of panel.querySelectorAll('.turn'))x.dataset.star=String(star);
+    for(const x of panel.querySelectorAll('.turn,[data-do="lab"]'))x.dataset.star=String(star);
     const stats=panel.querySelectorAll('.stats b'),scale=[0,1,1.8,3.24][star];
     stats[0].textContent=Math.round(t.hp*scale);
     stats[1].textContent=Math.round(t.atk*scale);
+    panel.querySelector('.impact').textContent=skillDescription(t,star);
+    if(t.skillBase)panel.querySelector('.guide-passive p').innerHTML=passiveDescription(t,star);
     image.src=art(id)+'_s'+star+'.webp';
     image.alt=t.name+' '+star+'성 전신 일러스트';
     if(viewer)viewer.tier(star);
@@ -157,33 +215,41 @@ function synergy(id) {
 
 function instructions() {
   const steps = [
-    ['star', '회전초밥에서 첫 선생님을 고르세요', '시작 후 20초 동안 선생님과 장비 여덟 쌍이 돌아요. 원하는 쌍을 누르고 영입을 확정하면 장비를 착용한 채 바로 출전해요.', '다른 사람이 먼저 고른 쌍은 선택할 수 없어요. 시간이 끝나면 남은 한 쌍을 받아요.'],
+    ['star', '회전초밥은 한 명씩 차례대로', '장비를 든 선생님 아홉 명이 돌아요. 내 차례가 되면 10초 안에 원하는 선생님을 누르세요. 내 마스코트가 달려가 닿으면 영입해요. 빈 곳을 누르거나 방향키로 직접 움직여도 돼요.', '첫 순서는 무작위예요. 5라운드부터 35라운드까지는 다섯 라운드마다 체력이 낮은 사람부터 골라요. 시간이 끝나면 남은 선생님 중 한 명을 자동으로 영입해요.'],
+    ['people', '처음 고른 선생님은 바로 출전해요', '이후 회전초밥에서 영입한 선생님은 대기석에 오거나 승급에 합류해요. 대기석이 꽉 차고 승급도 안 되면 장비와 3골드를 받아요.'],
     ['coin', '첫 6골드와 수입 혜택', '학급 지원금은 지금 1골드와 매 라운드 1골드, 저축 장려금은 10골드당 추가 이자 1골드로 최대 3골드, 교환권은 매 라운드 첫 새로고침 무료예요. 이 중 한 가지를 고르세요.', '골드 버튼을 누르면 다음 수입을 미리 볼 수 있어요.'],
-    ['shield', '가방에서 장비를 바꿔요', '몬스터를 이기면 장비 하나를 더 받아요. 준비 시간에 선생님 한 명당 하나씩 장착하세요. 선생님이 승급하면 장비 한 개를 유지하고 나머지는 가방으로 돌아가요.', '금색 마름모는 장비를 착용했다는 표시예요. 판매한 선생님의 장비도 가방으로 돌아와요.'],
+    ['shield', '서로 다른 장비를 두 개까지', '몬스터를 이기면 장비 하나를 더 받아요. 준비 시간에 가방을 열어 선생님 한 명에게 서로 다른 장비를 최대 두 개까지 장착하세요.', '승급하면 서로 다른 장비 두 개까지 유지해요. 중복되거나 남는 장비는 가방으로 돌아와요. 판매하면 장착했던 장비를 모두 돌려받아요.', gearList()],
+    ['aim', '사격 선생님의 공격 유형을 살펴보세요', '평타형 황민지와 야기우라는 기본 공격이 강해요. 스킬형 민정은과 안정효는 마나를 빠르게 모아 스킬로 큰 피해를 줘요. 하이브리드 배혜진은 기본 공격과 스킬이 서로를 강화해요.', '도감에서 선생님을 누르면 고유 효과와 추천 장비 세 가지, 추천 이유를 볼 수 있어요.'],
+    ['beat', '장비별 피해 비교와 피해 분석', '사격 선생님 도감에서 별 단계를 고르고 장비별 피해 비교를 누르세요. 허수아비 셋을 12초씩 12번 공격한 평균으로 장비 효과를 비교해요. 표적 수를 하나로 바꿀 수도 있어요.', '다음 준비 시간에 피해 분석을 열면 직전 전투에서 누가 기본 공격과 스킬로 얼마나 피해를 줬는지 볼 수 있어요.'],
     ['people', '대기석에서 칠판으로', '상점에서 3골드로 영입한 선생님을 누르고 칠판 아래쪽 네 줄 중 한 칸을 누르세요. 직접 끌어다 놓아도 돼요. 다른 선생님이 있는 칸에 놓으면 자리를 바꿔요.', '앞줄은 탱커와 돌격, 뒷줄은 사격과 지원에 어울려요.'],
     ['star', '같은 선생님 셋을 모으세요', '칠판과 대기석을 합쳐 1성 셋이 모이면 2성, 2성 셋이 모이면 3성이 돼요. 한 단계마다 체력과 공격력이 1.8배가 돼요.'],
     ['team', '조합은 칠판에서만', '체육과 음악을 함께 세우면 적을 쓰러뜨릴 때마다 아군 전체가 체력을 12%씩 회복해요. 같은 선생님을 여러 명 세워도 조합에는 한 명으로 계산해요.'],
+    ['eye', '상대를 정찰하고 전술을 정해요', '준비 중 전술 설정을 열어 이번 상대의 배치와 장비를 확인하세요. 왼쪽·중앙·오른쪽 중 한 구역과 전술을 골라 적용하면 전투 첫 8초 동안 지시를 따라요.', '상대의 전술은 전투가 시작되면 공개돼요. 준비 완료를 해제하면 내 전술을 바꿀 수 있어요. 다음 라운드는 다시 기본 전투로 시작해요.'],
+    ['aim', '집중 공격과 후방 침투', '집중 공격은 전원이 지정 구역에서 현재 체력이 가장 낮은 적을 노려요. 후방 침투는 근접 선생님만 그 구역의 가장 뒷줄 적에게 파고들어요.', '아군이 몰려간 쪽의 반대편이나 우리 후방이 비기 쉬워요. 상대 배치에 맞춰 탱커를 세우세요.'],
+    ['shield', '호위와 돌격', '호위는 우리 구역에서 체력이 가장 낮은 아군 곁으로 근접 선생님이 이동해 기본 공격을 대신 맞아요. 돌격은 전원이 지정 구역의 맨 앞 적을 향해 1.5배 속도로 이동해요.', '호위는 스킬 피해를 대신 막지 못해요. 돌격으로 한곳에 모이면 광역 스킬에 취약해요.'],
     ['sword', '전투는 자동으로', '준비를 마치면 선생님들이 스스로 움직이고 공격해요. 마나가 차면 스킬을 써요. 1·2·6·11·16라운드에는 몬스터와 싸워요.', '3·7·12라운드에는 남은 경기 동안 적용할 연수를 하나씩 고르세요.'],
+    ['timer', '전투 장면을 자세히 보세요', '전투 중 전투 확대를 켜면 주요 장면을 가까이에서 볼 수 있어요. 끄면 전체 전장이 보여요. 혼자 연습에서는 기본 1배속에서 1.5배속, 3배속으로 바꿀 수 있어요.'],
     ['xp', '레벨만큼 출전해요', '라운드를 넘길 때마다 경험치가 2씩 올라요. 4골드로 경험치 4를 더 살 수 있어요. 최고 레벨은 9예요.'],
     ['roll', '상점 새로고침과 판매', '2골드로 상점을 바꿔요. 카드 왼쪽 위 자물쇠를 누르면 그 칸만 구매하거나 잠금을 풀 때까지 남아요. 골드 옆 자물쇠는 다음 자동 갱신을 한 번 건너뛰어요. 선생님을 상점으로 끌거나 설명 창에서 팔면 1·2·3성 순으로 3·9·27골드를 돌려받아요.'],
-    ['savings', '저축하면 이자가 붙어요', '다음 라운드에 기본 5골드와 보유액 10골드당 이자 1골드, 최대 5골드를 받아요. 대전에서 2·4·6연승 또는 연패를 하면 각각 1·2·3골드가 더 들어와요.'],
-    ['trophy', '마지막까지 살아남으세요', '시작 체력은 40이에요. 지면 남은 상대 수만큼 체력을 잃고 0이 되면 탈락해요. 17라운드부터 패배 시 추가 피해가 매 라운드 1씩 늘어요.', '마지막까지 남으면 우승! 24라운드에도 여럿 남으면 체력, 대전 승수, 출전 전력 순으로 결정해요.'],
+    ['savings', '저축하면 이자가 붙어요', '다음 라운드에 기본 5골드와 보유액 10골드당 이자 1골드를 받아요. 이자는 최대 5골드예요.'],
+    ['coin', '연승과 연패 모두 보너스가 있어요', '대전에서 이기면 승리 보너스, 지면 위로금으로 1골드를 받아요. 2~3연승·연패는 1골드, 4회는 2골드, 5회부터는 3골드를 더 받아요.', '5연패라면 위로금과 연패 보너스를 합쳐 다음 라운드에 4골드를 받아요. 무승부면 기록이 끝나고 몬스터전에서는 연속 기록과 보너스가 유지돼요.'],
+    ['trophy', '마지막까지 살아남으세요', '시작 체력은 60이에요. 지면 남은 상대 수만큼 체력을 잃고 0이 되면 탈락해요. 패배 시 추가 피해는 26라운드에 1로 시작해 매 라운드 1씩 늘어요.', '마지막까지 남으면 우승! 36라운드가 끝나도 여럿 남으면 체력, 대전 승수, 출전 전력 순으로 결정해요.'],
     ['join', '친구들과 한 방에서', '한 명이 방을 만들고 나머지는 참가하기에서 네 자리 코드를 입력하세요. 방장은 경기가 끝날 때까지 게임 창을 열어 두세요.']
   ];
-  return `<div class="how">${steps.map(([key, title, text, detail]) =>
-    `<section class="trow">${seal(key)}<div><h3>${title}</h3><p>${text}</p>${detail ? `<small>${detail}</small>` : ''}</div></section>`).join('')}</div>
+  return `<div class="how">${steps.map(([key, title, text, detail, extra='']) =>
+    `<section class="trow">${seal(key)}<div><h3>${title}</h3><p>${text}</p>${detail ? `<small>${detail}</small>` : ''}${extra}</div></section>`).join('')}</div>
     <button data-do="synergies" class="block">${icon('book')}조합표 보기</button>`;
 }
 
 export function guide(type = 'book', id = 0, star = 1) {
+  if(typeof document!=='undefined'&&!document.querySelector('link[data-folio]')){
+    const style=document.createElement('link');
+    style.rel='stylesheet'; style.href='./guide.css'; style.dataset.folio='';
+    document.head.append(style);
+  }
   if (type === 'help') return {title:'게임 방법', body:instructions(), width:'medium'};
   if (type === 'unit') {
     const i = index(id, T), tier = [1,2,3].includes(+star) ? +star : 1;
-    if(typeof document!=='undefined'&&!document.querySelector('link[data-folio]')){
-      const style=document.createElement('link');
-      style.rel='stylesheet'; style.href='./guide.css'; style.dataset.folio='';
-      document.head.append(style);
-    }
     return {title:T[i].title,body:profile(i,tier),width:'wide folio-modal',mount:el=>mount(el,i,tier)};
   }
   if (type === 'synergy') {

@@ -1,0 +1,155 @@
+import {T} from './battle.js';
+
+// Keep replay time authoritative, including faster attacks and interrupted casts.
+// A switch of direction is a camera orbit, never a mirrored face or costume.
+function actor(p,m,t,still){
+  const {id,star,key,foe,u,action,dead,impact,victory}=p;
+  let act='Idle',frame=still?0:(t*30+key*13)%60,variant=0,yaw=foe?-.37:.37;
+  if(!still){
+    if(dead>=0){act='Down';frame=dead*30}
+    else if(victory>=0){act='Victory';frame=victory*30;yaw*=.63}
+    else if(u.stunned){act='Hit';frame=3}
+    else if(action){
+      const {event:e,age}=action,skill=e.type==='skill',spec=T[id];
+      act=skill?'Skill':'Attack';
+      variant=(e.variant||0)%(id===6?3:id===1||id===12?2:1);
+      const land=skill?spec.castFrame:spec.hitFrame,duration=skill?spec.skillFrames:spec.attackFrames;
+      frame=age<e.delay?age*land/e.delay:land+(age-e.delay)*(duration-land)/Math.max(.001,e.duration-e.delay);
+      const target=m[e.aim],delta=target?target.x-p.x:0;
+      const toward=Math.abs(delta)>p.rad*.7?Math.sign(delta):Math.sign(yaw);
+      const turn=Math.min(1,age/.085,(e.duration-age)/.11);
+      yaw+=(toward*(.48+.34*Math.min(1,Math.abs(delta)/p.high))-yaw)*turn;
+    }else if(impact>=0&&impact<8/30){act='Hit';frame=impact*30}
+    else if(u.moving){act='Move';frame=t*30%20;yaw*=1.63}
+  }
+  return {id,star,key,foe,action:act,frame,variant,yaw};
+}
+
+export class Live3D {
+  constructor(){
+    const option=new URLSearchParams(location.search).get('render');
+    this.mode=option==='2d'?'fallback':'waiting';
+    this.allowWorker=option!=='main'&&typeof Worker!=='undefined'&&typeof OffscreenCanvas!=='undefined';
+    this.version=0;this.cost=0;this.tiles=new Map();
+  }
+  start(){
+    if(this.allowWorker){
+      try{
+        const worker=new Worker(new URL('./live-worker.js',import.meta.url),{type:'module'});
+        this.worker=worker;
+        this.mode='worker';
+        worker.onmessage=({data})=>{
+          if(data.error){this.main();return}
+          this.receive(data.image,data.crops);
+        };
+        worker.onerror=e=>{e.preventDefault();this.main()};
+        return;
+      }catch{}
+    }
+    this.main();
+  }
+  main(){
+    this.worker?.terminate();this.worker=null;
+    this.busy=null;this.last=null;this.mode='loading';
+    import('./live-render.js').then(({atlas})=>{
+      const canvas=this.canvas=document.createElement('canvas');
+      this.view=atlas(canvas);
+      this.stage=document.createElement('canvas').getContext('2d');
+      this.mode='main';
+    }).catch(()=>this.fail());
+  }
+  fail(){
+    this.clear();this.view?.dispose();
+    this.worker?.terminate();this.worker=null;
+    this.mode='fallback';
+  }
+  clear(){
+    this.version++;
+    this.last=null;
+    for(const image of new Set([...this.tiles.values()].map(tile=>tile.image)))image.close?.();
+    this.image=null;this.tiles.clear();
+    // Keep the GPU warm across a carousel. Release the context and procedural
+    // geometry if the player returns to the menu for more than a minute.
+    if(this.mode==='worker'||this.mode==='main'){
+      const v=this.version;
+      setTimeout(()=>{
+        if(this.version!==v||this.last||this.mode==='fallback')return;
+        this.worker?.terminate();this.worker=null;
+        this.view?.dispose();this.view=this.stage=this.canvas=null;
+        this.busy=null;this.mode='waiting';
+      },60000);
+    }
+  }
+  receive(image,crops){
+    const req=this.busy;
+    this.busy=null;
+    if(!req||req.version!==this.version){image.close?.();return}
+    const {size,cols,actors,t,stable,partial}=req;
+    if(this.worker&&stable){
+      const cost=(performance.now()-req.sent)/actors.length;
+      this.cost=this.cost ? .7*this.cost+.3*cost : cost;
+    }
+    const old=new Set([...this.tiles.values()].map(tile=>tile.image));
+    if(!partial)this.tiles.clear();
+    this.image=image;
+    actors.forEach((a,i)=>{
+      const x=i%cols*size,y=Math.floor(i/cols)*size;
+      this.tiles.set(a.key,{...a,...crops[i],image,x,y,size,t});
+    });
+    for(const tile of this.tiles.values())old.delete(tile.image);
+    for(const stale of old)stale.close?.();
+  }
+  render(points,m,t,still,battle,dpr){
+    if(this.mode==='fallback')return;
+    const visible=points.filter(p=>p.id>=0&&p.dead<1);
+    if(!visible.length)return;
+    if(this.mode==='waiting')this.start();
+    if(this.mode==='loading')return;
+    const n=visible.length;
+    const pixels=Math.max(...visible.map(p=>p.high))*dpr;
+    // Supersample small faces; cap the total render target including retina displays.
+    const samples=Math.ceil(Math.max(96,pixels*1.5)/8)*16;
+    const roster=visible.map(p=>[p.key,p.id,p.star,+p.foe].join(':')).join('|');
+    const last=this.last;
+    const stable=last&&last.roster===roster&&last.samples===samples&&last.battle===battle;
+    const slow=this.cost*n>60;
+    const interval=battle?1/30:slow?1/6:1/10;
+    if(!this.busy&&(!stable||!still&&Math.abs(t-last.t)>=interval-.001)){
+      const actors=visible.map(p=>actor(p,m,t,still));
+      // If a GPU can't refresh a crowd between poses, spend the next frame on
+      // new actions and the oldest tiles. Every pose uses current replay time.
+      const partial=stable&&slow&&battle&&!still&&t>=last.t&&t-last.t<.7;
+      if(partial){
+        for(const a of actors){
+          const tile=this.tiles.get(a.key);
+          const age=tile?t-tile.t:Infinity;
+          a.priority=age+(a.action===tile?.action?0:.105)+(a.action==='Idle'?0:.072);
+        }
+        actors.sort((a,b)=>b.priority-a.priority);
+        actors.length=Math.min(n,Math.max(1,Math.ceil(46/this.cost)));
+      }
+      const cols=Math.ceil(Math.sqrt(actors.length)),rows=Math.ceil(actors.length/cols);
+      const cap=slow?(battle?224:304):416;
+      const size=Math.min(cap,samples,Math.floor(Math.sqrt(1800000/(cols*rows))/8)*8);
+      this.busy={actors,size,cols,rows,capacity:n,version:this.version,t,stable,partial,sent:performance.now()};
+      this.last={roster,samples,battle,t};
+      try{
+        if(this.worker)this.worker.postMessage(this.busy);
+        else{
+          const crops=this.view.draw(this.busy);
+          const c=this.stage,canvas=this.canvas;
+          if(c.canvas.width!==canvas.width||c.canvas.height!==canvas.height){
+            c.canvas.width=canvas.width;c.canvas.height=canvas.height;
+          }
+          c.globalCompositeOperation='copy';
+          c.drawImage(canvas,0,0);
+          this.receive(c.canvas,crops);
+        }
+      }catch{this.fail();return}
+    }
+    for(const p of visible){
+      const tile=this.tiles.get(p.key);
+      if(tile&&tile.id===p.id&&tile.star===p.star&&tile.foe===p.foe)p.live=tile;
+    }
+  }
+}

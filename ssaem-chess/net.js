@@ -1,18 +1,21 @@
 // A single host owns the game. Guest transport IDs never carry a nickname.
 // Only a room address and random signalling IDs are needed to set up WebRTC.
 // Same-browser players can also meet on a local BroadcastChannel.
-const PREFIX = 'ssc-kr-v1-';
+const PREFIX = 'ssc-kr-v2-';
 const now = () => performance.now();
 const nonce = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join('');
 const valid = s => typeof s === 'string' && /^[a-f0-9]{32}$/.test(s);
 const noop = () => {};
 const encoder = new TextEncoder();
+const failed = link => link.conn?.peerConnection?.connectionState === 'failed' ||
+  link.conn?.peerConnection?.iceConnectionState === 'failed';
 
 export class Room {
   constructor({onStatus=noop, onOpen=noop, onClose=noop, onData=noop}={}) {
     Object.assign(this, {onStatus, onOpen, onClose, onData});
     this.links = new Map();
     this.pending = new Set();
+    this.recovering = new Map();
     this.localLinks = new Map();
     this.tab = nonce();
     this.pageLeave = () => this.destroy();
@@ -44,6 +47,7 @@ export class Room {
     this.bc?.close();
     this.links.clear();
     this.pending.clear();
+    this.recovering.clear();
     this.localLinks.clear();
     this.peer?.destroy();
     this.unlock?.();
@@ -166,6 +170,7 @@ export class Room {
 
   _bind(link, id) {
     this.pending.delete(link);
+    this.recovering.delete(id);
     const old = this.links.get(id);
     link.id = id;
     this.links.set(id, link);
@@ -177,7 +182,7 @@ export class Room {
     if (!this.done) this.onOpen(id);
   }
 
-  _drop(link) {
+  _drop(link, interrupted = failed(link)) {
     if (link.closed) return;
     link.closed = true;
     this.pending.delete(link);
@@ -186,11 +191,18 @@ export class Room {
     if (this.links.get(link.id) !== link) return;
     this.links.delete(link.id);
     if (this.done) return;
+    if (this.hosting && interrupted) {
+      // Allow a failed ICE connection to be replaced before handing the
+      // seat to a bot. An explicit leave still takes effect immediately.
+      this.recovering.set(link.id, now() + 1800);
+      return;
+    }
     if (!this.hosting) {
       this.nextDial = 0;
       this._status('disconnected', '방장과 연결이 끊겨 다시 연결하고 있습니다.');
     }
     this.onClose(link.id);
+    if (interrupted && !this.hosting) this._dial();
   }
 
   _write(link, msg) {
@@ -198,6 +210,7 @@ export class Room {
     try {
       if (link.tab) this._post(link.tab, msg);
       else {
+        if (failed(link)) { this._drop(link, true); return false; }
         if (!link.conn?.open) return false;
         const text = JSON.stringify(msg);
         if (encoder.encode(text).length > 61440) return false;
@@ -241,6 +254,11 @@ export class Room {
     conn.on('close', () => this._drop(link));
     conn.on('error', () => this._drop(link));
     conn.on('open', () => {
+      // Some browsers leave the data channel "open" even after its peer
+      // connection failed. Reconnect before the current 10-second pick ends.
+      conn.peerConnection?.addEventListener('connectionstatechange', () => {
+        if (failed(link)) this._drop(link, true);
+      });
       if (!this.hosting) this._write(link, ['hello', this.seat]);
     });
     conn.on('data', value => {
@@ -308,9 +326,15 @@ export class Room {
   _tick() {
     if (this.done) return;
     const t = now();
+    for (const [id, until] of this.recovering) {
+      if (t < until) continue;
+      this.recovering.delete(id);
+      this.onClose(id);
+    }
     for (const link of this.pending) if (t - link.last > (link.tab ? 3000 : 11000)) this._drop(link);
     for (const link of this.links.values()) {
-      if (t - link.last > 25000) {
+      if (failed(link)) this._drop(link, true);
+      else if (t - link.last > 25000) {
         if (link.tab) this._write(link, ['bye']);
         this._drop(link);
       }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 const path = '..';
-const { XP, MAX_ROUND, PVE, create, action, sellPrice, startBattle, finishBattle, nextRound, fastForward } = await import('./'+path+'/game.js');
+const { XP, MAX_ROUND, START_HP, PVE, create, action, sellPrice, startBattle, finishBattle, nextRound, fastForward } = await import('./'+path+'/game.js');
 const { T, traits, fight, PERKS } = await import('./'+path+'/battle.js');
 const u = (id,star=1) => ({id,star});
 const num = a => a.filter(Boolean).length;
@@ -17,9 +17,9 @@ function invariants(g){
   count++;
   assert.deepEqual(g,JSON.parse(JSON.stringify(g)));
   const ranks=new Set();
-  assert.ok(g.round>0 && g.round<=24);
+  assert.ok(g.round>0 && g.round<=MAX_ROUND);
   for(const p of g.players){
-    assert.ok(Number.isInteger(p.hp)&&p.hp>=0&&p.hp<=40);
+    assert.ok(Number.isInteger(p.hp)&&p.hp>=0&&p.hp<=START_HP);
     assert.ok(p.level>=1&&p.level<=9);
     assert.ok(p.xp>=0&&p.xp<(XP[p.level]||1));
     assert.ok(Number.isInteger(p.gold)&&p.gold>=0);
@@ -45,7 +45,7 @@ function invariants(g){
 }
 {
   const g=base(),p=g.players[0];
-  assert.equal(p.hp,40);assert.equal(p.gold,6);assert.equal(p.level,1);assert.equal(p.xp,0);
+  assert.equal(p.hp,START_HP);assert.equal(p.gold,6);assert.equal(p.level,1);assert.equal(p.xp,0);
   assert.equal(g.players.length,8);
   assert.deepEqual(g,base());
   assert.throws(()=>create([],12));
@@ -139,6 +139,14 @@ function invariants(g){
   fastForward(g);assert.equal(g.phase,'end');
   invariants(g);
 }
+{
+  // An early disconnect can leave the full carousel schedule to the bots.
+  const g=create(['연습'],99,true,true);
+  g.players[0].bot=true;
+  fastForward(g);
+  assert.equal(g.phase,'end');
+  invariants(g);
+}
 let seed=2428751;
 const random=n=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return Math.floor((seed/2**32)*n);};
 for (let k=0;k<5000;k++){
@@ -188,12 +196,12 @@ for(let k=0;k<total;k++){
     for(const [i,p] of g.players.entries()) {
       assert.equal(pairs.filter(m=>m.a===i||(!m.ghost&&m.b===i)).length,p.hp>0?1:0);
     }
-    const before=g.players.map(p=>p.hp);
+    const before=g.players.map(p=>p.hp), streakBefore=g.players.map(p=>p.streak);
     const predictions = [];
     for(const {a,b,seed,ghost:gmatch} of pairs) {
       paired++;
       if(gmatch)ghost++;
-      if(path==='build' && k<4){
+      if(k<4){
         const {winner,remaining}=fight(g.players[a],b===-1?{monster:g.round}:g.players[b],seed);
         predictions.push({a,b,gmatch,winner,remaining});
       }
@@ -209,11 +217,30 @@ for(let k=0;k<total;k++){
     for(const [i,p] of g.players.entries()){
       if(before[i]>0){
         assert.equal(p.hp,Math.max(0,before[i]-p.last.damage));
+        const r=p.last;
+        const previous=streakBefore[i];
+        const current=g.pve?previous:r.win*previous>0?previous+r.win:r.win;
+        assert.equal(p.streak,current);
+        assert.equal(r.pve,g.pve);
+        assert.equal(r.winBonus,Number(!p.rank&&!g.pve&&r.win===1));
+        assert.equal(r.lossBonus,Number(!p.rank&&!g.pve&&r.win===-1));
+        assert.equal(r.streakBonus,p.rank?0:[2,4,5].filter(k=>Math.abs(current)>=k).length);
+        assert.equal(r.bonusGold,r.winBonus+r.lossBonus+r.streakBonus);
         if(Math.abs(p.streak)>=2)streaks++;
       }
     }
     invariants(g);
-    if(g.phase==='result')nextRound(g);
+    if(g.phase==='result'){
+      const gold=g.players.map(p=>p.gold);
+      nextRound(g);
+      for(const [i,p] of g.players.entries()){
+        if(p.rank){assert.equal(p.gold,gold[i]);continue;}
+        assert.equal(p.last.paid,true);
+        const expected=5+Math.min(5,Math.floor(gold[i]/10))+Number(traits(p.board)[12]>=2)+p.last.bonusGold;
+        assert.equal(p.income,expected);
+        assert.equal(p.gold,gold[i]+expected);
+      }
+    }
     else assert.equal(g.phase,'end');
   }
   rounds+=g.round;

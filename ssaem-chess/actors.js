@@ -12,22 +12,31 @@ export function make(id,star=1){
 // Coordinates are metres relative to the unrotated torso. Wrist angles in degrees.
 const rad=Math.PI/180,pi=Math.PI,{sin,cos}=Math;
 const A=(x,y,z,p=0,w=0,b=0)=>[x,y,z,p,w,b];
-const hip=A(.215,.925,.095),back=A(.09,.94,-.176),ear=A(.182,1.54,.068),chest=A(.04,1.26,.193);
+const hip=A(.18,1.04,.127),back=A(.09,.94,-.176),ear=A(.182,1.54,.068),chest=A(.04,1.26,.193);
+// Poses match the full-length tier artwork. R = figure's right, viewer's left.
 const waits=[
- [A(-.367,1.05,.143,-40,0,12),hip],
- [A(-.375,1.038,.19,-34,0,12),hip],
- [A(-.262,1.26,.316,28,5,21),back],
- [A(-.222,.914,.1),A(.418,.984,.224,0,-17,-7)],
- [A(-.406,1.131,.203,-4,0,7),A(.142,1.516,.137)],
- [A(-.399,.896,.177,63,0,53),A(.348,.911,.316,0,24)],
- [A(-.321,.945,.191,147,10,23),back],
- [A(-.276,1.202,.254,7,0,19),A(.31,1.016,.312,13,-14,-6)],
- [A(-.326,.943,.199,20,-18,8),hip],
- [A(-.21,1.531,.063,-53,15,16),A(.421,.875,.282,0,20)],
- [A(-.31,.859,.153,154,0,23),A(.31,.859,.153,154,0,-23)],
- [A(-.308,1.503,.257,5,-6,7),hip],
- [A(-.273,1.208,.318,0,12,7),A(.279,1.25,.322,0,-12,-7)],
- [A(-.326,1.398,.236,-7,10,8),hip]
+ [A(-.292,1.344,.016,-3,27,-74),hip],
+ [A(-.292,1.344,.016,-3,27,-74),hip],
+ [A(-.413,1.43,.175,0,0,-39),A(.44,1.215,.24,-40,-12,-43)],
+ [A(-.412,1.174,.176,0,-7,3),A(.19,1.025,.078,0,0,8)],
+ [A(-.34,1.42,.13,0,0,-2),hip],
+ [A(-.322,1.364,.19,0,0,17),A(.32,1.144,.217,1,16,-4)],
+ [A(-.406,1.296,.136,157,0,21),A(.464,1.287,.215,-28,0,-44)],
+ [A(-.33,1.4,.22,0,0,38),A(.34,1.24,.248)],
+ [A(-.29,1.29,.241,-5,-51,-9),hip],
+ [A(-.322,1.31,.21,0,0,30),A(.371,1.091,.203,0,16,13)],
+ [A(-.37,1.41,.19,0,0,34),A(.397,1.233,.226,0,0,-22)],
+ [A(-.294,1.559,.234,0,0,6),hip],
+ [A(-.445,.897,.213,57,-12,3),A(.445,.897,.213,57,12,-3)],
+ [A(-.359,1.39,.21,0,0,7),A(.45,1.038,.19,-20,0,-34)]
+];
+// Foot placement, hip turn and head attitude for each portrait pose.
+const stances=[
+ [14,8,-18,-11,-6, 3,-12], [11,15,-19,-11,1, 4,-16], [13,-7,-12,-9,-5, 5,13],
+ [12,17,-23,-11,5,-4,-18], [2,10,-17,-8,-6, 4,-14], [-6,-2,-17,-11,-3, 3,-17],
+ [7,-3,-18,-8,-5, 4,15], [6,-6,-8,-10,-8, 5,-16], [15,1,10,-22,-7, 5,20],
+ [12,11,-18,-6,6,-5,-18], [16,1,-4,-15,4, 5,25], [7,6,12,-24,-5,-6,21],
+ [13,12,-15,-11,-4,-4,-18], [16,-3,-13,-9,-6, 5,18]
 ];
 const down=new TH.Vector3(0,-1,0),d=new TH.Vector3(),pole=new TH.Vector3(),elbow=new TH.Vector3(),q=new TH.Quaternion(),eu=new TH.Euler();
 function arm(r,side,sign,[x,y,z,rx,ry,rz]){
@@ -55,7 +64,7 @@ function key(f,initial,end,keys){
 export function pose(r,act,frame,variant=0){
   rest(r);
   if(r.string)r.string.scale.x=.18;
-  if(r.compass)r.compass.rotation.z=-.22;
+  if(r.compass)r.compass.rotation.z=-.335;
   if(r.cards)for(const o of r.cards){o.position.fromArray(o.userData.home);o.rotation.set(0,0,0);o.scale.setScalar(1)}
   if(act==='Rest')return r;
   const id=r.id,n=frames(id,act),f=Math.max(0,Math.min(n,frame)),phase=f*pi*2/n;
@@ -72,22 +81,22 @@ export function pose(r,act,frame,variant=0){
       case 0:right=mix(a,A(-.28+.091*sin(f*.57),.94,.29,61+9*cos(f*.57),21*sin(f*.57),10),h);nod=16*h;break;
       case 1:tilt=16*h*sin((f-32)*.368);look=9*h*cos((f-32)*.368);break;
       case 2:right=mix(a,A(-.24+.09*cos(f*1.31),1.241+.072*sin(f*1.31),.35,55+24*cos(f*1.31),8,18),h);break;
-      case 3:right=mix(a,A(-.116,1.52,.161),h);sway+=.026;tilt-=5*h;break;
+      case 3:left=mix(b,A(.116,1.52,.161),h);tilt-=5*h;break;
       case 4:r.compass.rotation.z-=h*.67;look=-13*h;break;
       case 5:left=L([36,b],[40,A(.424,1.124,.316,0,20)],[44,A(.41,.72,.32,0,18)],[51,b]);dip=.072*window(40,44,45,51);break;
       case 6:left=mix(b,A(.066,1.512,.159),h);nod=7*h;break;
-      case 7:left=mix(b,A(.27,1.035,.331,17,-15,-14+16*sin(.68*f)),h);look=12;nod=7+6*h;break;
+      case 7:left=mix(b,A(.27,1.035,.331,17,-15,-14+16*sin(.68*f)),h);look=12*h;nod=13*h;break;
       case 8:left=mix(b,A(.2+.025*cos(f*1.24),1.536,.088),h);tilt=4*h;break;
       case 9:right=mix(a,A(-.149,1.21,.277,14,12,41),h);nod=24*h;look=-11*h;break;
       case 10:rise=.032*sweep*sweep;right=[...a];right[3]+=360*smooth((f-31)/18);break;
-      case 11:right=[...a];right[5]+=12*sin(phase*3);nod=-18*h;look=-19;pitch=-7*h;break;
+      case 11:right=[...a];right[5]+=12*sin(phase*3);nod=-18*h;look=-15*h;pitch=-7*h;break;
       case 12:right=mix(a,A(-.137,1.277,.356,0,40),h);left=mix(b,A(.137,1.277,.356,0,-40),h);break;
       case 13:right=mix(a,A(-.27,1.387,.236,0,32*sin(f),36*sin(f*1.3)),h);break;
     }
   }else if(act==='Move'){
     walk=sweep;pitch=15;stride=sweep*32;rise=.055*sweep*sweep;dip=.035;nod=-8;
     yaw=-12*sweep;sway=.025*turn;gust=16+5*sin(phase*2);
-    right=[...a];left=[...b];right[2]+=.14*sweep;left[2]-=.14*sweep;
+    right=[...a];left=[...b];right[2]+=(id<2?.03:.14)*sweep;left[2]-=.14*sweep;
     right[1]+=.05*turn;left[1]-=.05*turn;
   }else if(act==='Hit'){
     pitch=-10*pulse;nod=-9*pulse;roll=5*pulse;shift=-.06*pulse;bend=9*pulse;gust=-12*pulse;
@@ -113,9 +122,9 @@ export function pose(r,act,frame,variant=0){
         yaw=(rev?-1:1)*(-24*window(0,3,4,7)+34*w);stride=23*w;break}
       case 2:right=R([4,A(.099,1.404,.291,18,0,-35)],[8,A(-.202,1.137,.479,94,0,13)],[12,A(-.372,1.168,.314,69,0,60)]);break;
       case 3:
-        left=L([3,A(.199,1.31,.49,0,-81)],[8,A(.189,1.31,.528,0,-81)]);
-        right=R([3,A(.051,1.31,.38)],[7,A(-.163,1.449,.138)],[9,A(-.31,1.41,-.048)]);
-        r.string.scale.x+=1.17*window(3,7,7,8);yaw=-21*window(0,4,9,n);break;
+        right=R([3,A(-.199,1.31,.49,0,-81)],[8,A(-.189,1.31,.528,0,-81)]);
+        left=L([3,A(-.051,1.31,.38)],[7,A(.163,1.449,.138)],[9,A(.31,1.41,-.048)]);
+        r.string.scale.x+=1.17*window(3,7,7,8);yaw=21*window(0,4,9,n);break;
       case 4:r.compass.rotation.z-=.75*window(0,4,10,n);
         right=R([4,A(-.502,1.24,.229,-52,-33,27)],[7,A(-.304,1.432,.357,-94,5,8)],[9,A(.103,1.222,.354,-59,51,-29)]);break;
       case 5:right=R([4,A(-.322,1.704,.056,-35,0,32)],[9,A(-.212,1.033,.441,104,0,8)]);break;
@@ -143,7 +152,7 @@ export function pose(r,act,frame,variant=0){
         left=mix(b,chest,window(14,21,34,40));break;
       case 1:{
         left=L([4,A(.029,1.455,.181)],[7,A(.029,1.455,.181)],[14,A(.481,1.56,.207)],[21,A(.38,.938,.208)]);
-        right=R([8,A(-.32,1.073,.188,-42,0,29)],[14,A(-.331,1.713,-.167,-36,0,31)],[17,A(-.33,1.634,-.194,-52,0,18)],[20,A(-.237,1.168,.474,116)],[24,A(-.334,.97,.253,127)]);
+        right=R([8,A(-.32,1.073,.188,-42,0,29)],[14,A(-.331,1.713,-.167,-36,0,31)],[17,A(-.33,1.634,-.194,-52,0,18)],[20,A(-.237,1.168,.474,116)],[24,A(-.334,1.035,.253,124)]);
         dip=.153*window(6,9,9,13)+.228*window(20,24,26,36);
         rise=.8*Math.max(0,1-((f-14)/(f<14?5:9))**2);bend=44*rise+230*dip;pitch=19*w-14*prepare;break}
       case 2:{
@@ -151,10 +160,10 @@ export function pose(r,act,frame,variant=0){
         right=R([6,A(-.072,1.196,.271,43,0,-19)],[14,A(-.57,1.637,.105,0,0,28)],[30,A(-.57,1.637,.105,0,0,28)]);
         left=L([6,A(.072,1.196,.271)],[14,A(.57,1.637,.105)],[30,A(.57,1.637,.105)]);
         right[1]-=.47*beat;left[1]-=.42*beat;right[3]+=64*beat;pitch=-5*w+12*beat;break}
-      case 3:left=L([6,A(.192,1.29,.499,0,-80,89)],[16,A(.165,1.293,.529,0,-80,89)],[19,A(.182,1.345,.383,0,-80,93)]);
-        right=R([6,A(.031,1.31,.363)],[15,A(-.189,1.423,.096)],[18,A(-.343,1.419,-.105)]);
-        r.string.scale.x+=1.17*window(6,15,15,16);yaw=-21*window(0,5,21,n);shift=-.142*window(16,19,21,n);break;
-      case 4:right=R([8,A(-.285,.856,.289,0,0,2)],[15,A(-.399,.91,.28,0,-84,3)],[20,A(-.26,1.303,.278,-63,84,0)],[22,A(-.202,.941,.342,5,0,2)]);
+      case 3:right=R([6,A(-.192,1.29,.499,0,-80,89)],[16,A(-.165,1.293,.529,0,-80,89)],[19,A(-.182,1.345,.383,0,-80,93)]);
+        left=L([6,A(-.031,1.31,.363)],[15,A(.189,1.423,.096)],[18,A(.343,1.419,-.105)]);
+        r.string.scale.x+=1.17*window(6,15,15,16);yaw=21*window(0,5,21,n);shift=-.142*window(16,19,21,n);break;
+      case 4:right=R([8,A(-.285,1.32,.289,0,0,2)],[15,A(-.399,1.323,.28,0,-84,3)],[20,A(-.26,1.303,.278,-63,84,0)],[22,A(-.202,1.345,.342,5,0,2)]);
         r.compass.rotation.z-=.82*window(6,10,21,32);yaw=17*sin(phase*2)*pulse;pitch=12*pulse;break;
       case 5:left=L([6,A(.416,1.531,.257,0,9)],[14,A(.243,.788,.245,0,7)],[28,A(.243,.788,.245,0,7)]);
         dip=.253*window(7,14,28,n);bend=240*dip;right=mix(a,A(-.057,1.079,.308,27,0,59),window(13,18,28,n));break;
@@ -162,10 +171,10 @@ export function pose(r,act,frame,variant=0){
       case 7:right=R([8,A(-.124,1.068,.32,8,0,65)],[18,A(-.124,1.152,.32,8,0,65)],[30,A(-.31,1.32,.49,48,0,22)],[36,A(-.31,1.32,.49,48,0,22)]);
         left=L([8,A(.062,1.063,.324,16)],[18,A(.062,1.14,.324,16)],[36,A(.112,1.084,.321,18)]);nod=-15*w;pitch=0;break;
       case 8:left=L([5,ear],[7,ear],[15,A(.016,1.144,.356)],[18,A(.039,1.118,.277)]);
-        right=R([14,A(-.113,1.224,.37)],[16,A(-.107,1.201,.481)],[19,A(-.109,1.297,.261,-16)]);
+        right=R([14,A(-.177,1.224,.37)],[16,A(-.107,1.201,.481)],[19,A(-.109,1.297,.261,-16)]);
         pitch=-13*prepare+19*window(14,16,16,19)-11*window(16,19,22,n);shift=-.196*window(16,20,22,n);break;
       case 9:right=R([4,A(-.016,1.427,.188,0,0,7)],[7,A(-.016,1.427,.188)],[15,A(-.198,1.734,.25)],[16,A(-.17,1.143,.326)],[28,A(-.17,1.143,.326)]);
-        left=L([7,A(.338,.915,.317)],[15,A(.143,1.735,.285)],[16,A(.148,.866,.285)],[28,A(.148,.866,.285)]);
+        left=L([7,A(.338,.915,.317)],[15,A(.269,1.735,.285)],[16,A(.148,.866,.285)],[28,A(.148,.866,.285)]);
         dip=.195*window(15,16,27,n);bend=220*dip;look=27*sin((f-16)*.38)*window(16,19,27,n);break;
       case 10:dip=.141*prepare;bend=43*prepare;shift=.344*w-.13*prepare;pitch=14*prepare+12*w;
         right=R([5,A(-.498,1.038,-.175,104,0,35)],[12,A(-.062,1.189,.477,86)],[20,A(.057,1.354,.345,15,0,-52)]);
@@ -184,7 +193,7 @@ export function pose(r,act,frame,variant=0){
       case 0:right=mix(a,A(-.118,1.02,.312,183,0,-3),h);left=mix(b,A(-.035,1.082,.319),h);tilt=9*h;break;
       case 1:right=R([16,A(-.36,1.719,.109,8,0,27)],[27,A(-.36,1.719,.109,8,0,27)],[45,A(-.372,1.26,.229,-43,0,28)]);left=mix(b,A(.302,1.44,.214),smooth((f-21)/12));break;
       case 2:right=mix(a,A(-.019,1.25,.194,0,0,65),h);pitch=41*v;nod=11*v;break;
-      case 3:left=mix(b,A(.173,1.02,-.359,-8,0,-55),h);right=mix(a,A(-.254,1.478,.212),h);tilt=-12*h;break;
+      case 3:right=mix(a,A(-.173,1.02,-.359,-8,0,55),h);left=mix(b,A(.254,1.478,.212),h);tilt=-12*h;break;
       case 4:right=mix(a,A(-.311,1.218,.121,32,0,15),h);left=mix(b,A(.081,1.521,.173),v);nod=10*v;break;
       case 5:right=R([10,A(-.276,1.435,.213,0,0,-17)],[15,A(-.02,1.2,.31,0,0,-95)],[22,A(-.269,1.437,.21,0,0,-22)],[27,A(-.025,1.204,.318,0,0,-95)]);break;
       case 6:right=R([13,A(.082,1.381,.303,34,0,-15)],[21,A(-.513,1.299,.317,52,0,42)],[26,A(-.45,1.363,.221,42,0,33)],[30,A(-.511,1.318,.231,73,0,57)]);break;
@@ -197,16 +206,28 @@ export function pose(r,act,frame,variant=0){
       case 13:right=R([7,A(-.384,.996,.231)],[14,A(-.381,1.744,.221)],[34,A(-.328,1.582,.227)],[45,A(-.291,1.435,.176)]);nod=-17*v;break;
     }
   }
+  const [rLeg,lLeg,body,face,tip,lean,hipTurn]=stances[id];
+  const strength=act==='Idle'?1:act==='Move'?0:act==='Down'?1-smooth(f/10):1-window(0,n*.19,n*.8,n);
+  const baseTurn=hipTurn*strength;
+  r.hips.rotation.y=baseTurn*rad;
+  roll+=lean*strength;
+  yaw+=(body-hipTurn)*strength;look+=(face-.69*body-.31*hipTurn)*strength;tilt+=(tip-lean*.64)*strength;
+  nod-=1.5*strength;
+  const legs=[rLeg,lLeg].map(x=>(x*strength+4*(1-strength))*rad);
+  const sink=.72*(1-Math.cos(Math.min(Math.abs(legs[0]),Math.abs(legs[1]))));
+  dip+=sink;
   r.hips.position.set(sway,.8+rise-dip,shift);
   r.spine.rotation.set(pitch*rad*.62,yaw*rad*.42,roll*rad*.56);
   r.chest.rotation.set(pitch*rad*.38,yaw*rad*.58,roll*rad*.44);
   r.neck.rotation.x=nod*rad*.38;
   r.head.rotation.set(nod*rad*.62,(look-yaw*.69)*rad,tilt*rad);
   for(const [s,side] of [[1,'L'],[-1,'R']]){
-    const knee=bend+Math.max(0,-s*walk)*44;
-    r['thigh'+side].rotation.set((-knee*(act==='Down'?.21:.55)-s*stride)*rad,0,(id===12||id===1?.126:.057)*s);
+    const knee=(s>0?4:9)*strength+bend+Math.max(0,-s*walk)*44;
+    const stance=legs[s>0?1:0];
+    r['thigh'+side].rotation.set((-knee*(act==='Down'?.21:.55)-s*stride)*rad,0,stance*s);
+    r['thigh'+side].position.y=sink-.72*(1-cos(stance));
     r['shin'+side].rotation.x=knee*rad;
-    r['foot'+side].rotation.x=(s*stride*.73-knee*.48)*rad;
+    r['foot'+side].rotation.set((s*stride*.73-knee*.48)*rad,s*(.12+.28*strength)-baseTurn*.32*rad,-stance*s,'ZXY');
     if(r['coat'+side])r['coat'+side].rotation.x=(gust+s*stride*.48)*rad;
   }
   if(r.cape)r.cape.rotation.x=gust*rad;

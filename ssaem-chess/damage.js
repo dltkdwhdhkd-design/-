@@ -1,0 +1,116 @@
+import {T,ITEMS,MONSTERS,itemById,equipment,fight} from './battle.js';
+import {icon} from './icons.js';
+const info=id=>id<0?MONSTERS[id]:T[id];
+const num=x=>Math.round(x).toLocaleString('ko-KR');
+const portrait=(id,star)=>id<0?'':`<img src="art/t${String(id+1).padStart(2,'0')}_s${star}.webp" alt="">`;
+const loadout=ids=>ids.filter(Boolean).map(i=>itemById(i).name).join(' + ')||'장비 없음';
+const shooters=T.filter(t=>t.style);
+const trials=12,cache=new Map();
+
+// Use the same post-mitigation events as the HP bars. Absorbed damage and overkill do not count.
+export function damageSummary(replay,side,round,spectating=false){
+  const units=replay.frames[0].units.map(u=>({
+    side:u.side,id:u.id,star:u.star,gear:equipment(u),basic:0,skill:0,casts:0,attacks:0,received:0,healing:0,total:0
+  }));
+  for(const e of replay.events){
+    const a=units[e.from],b=units[e.to];
+    if(e.type==='hit'){
+      const loss=Math.max(0,e.hpBefore-e.hpAfter);
+      a[e.skill?'skill':'basic']+=loss;a.total+=loss;b.received+=loss;
+    }else if(e.type==='heal')a.healing+=e.value;
+    else if((e.type==='attack'||e.type==='skill')&&e.cancelAt==null&&e.t+e.delay<=replay.duration+.0001)
+      a[e.type==='attack'?'attacks':'casts']++;
+  }
+  return {round,spectating,teams:[side,1-side].map(i=>units.filter(u=>u.side===i).sort((a,b)=>b.total-a.total))};
+}
+export function practice(id,star,gear,targets=3){
+  const key=[id,star,targets,...gear.filter(Boolean).sort()].join('/');
+  if(cache.has(key))return cache.get(key);
+  const a={board:Array(28).fill(null)},b={practice:true,board:Array(28).fill(null)};
+  a.board[3]={id,star,item:gear[0],item2:gear[1]};
+  for(const i of targets===3?[2,3,4]:[3])b.board[i]={id:5,star:1};
+  const avg={basic:0,skill:0,casts:0,attacks:0,total:0};
+  for(let k=0;k<trials;k++){
+    const row=damageSummary(fight(a,b,701+k),0).teams[0][0];
+    for(const field in avg)avg[field]+=row[field];
+  }
+  for(const f in avg)avg[f]/=trials;
+  // Preserve a visible total equal to the sum of both rounded components.
+  avg.basic=Math.round(avg.basic);avg.skill=Math.round(avg.skill);avg.total=avg.basic+avg.skill;
+  cache.set(key,avg);
+  return avg;
+}
+const count=n=>Number(n.toFixed(1));
+function bar(row,top){
+  const {basic,skill,total}=row,w=100/Math.max(top,1),pct=total?Math.round(100*basic/total):0;
+  return `<div class="dm-track"><i style="width:${basic*w}%"></i><i style="width:${skill*w}%"></i></div>
+    <div class="dm-split"><span>평타 ${num(basic)} · ${pct}%</span><span>스킬 ${num(skill)} · ${total?100-pct:0}%</span></div>`;
+}
+export function analysisView(last){
+  const max=Math.max(1,...last.teams.flat().map(u=>u.total));
+  const team=(rows,k)=>{
+    const title=k?'상대':last.spectating?'관전 팀':'아군';
+    return `<section><h3>${title}<b>총 피해 ${num(rows.reduce((a,u)=>a+u.total,0))}</b></h3>${rows.map(u=>{
+      const t=info(u.id);
+      return `<article><header>${portrait(u.id,u.star)}<div><strong>${t.name}</strong> <em>${u.id<0?'':'★'.repeat(u.star)}</em> ${t.style||''}
+        <small>${u.id<0?'몬스터':loadout(u.gear)}</small></div><b>${num(u.total)}</b></header>
+        ${bar(u,max)}<footer><span>받은 피해 ${num(u.received)} · ${u.healing?'회복 '+num(u.healing):'스킬 '+u.casts+'회'}</span>
+        ${t.style?`<button data-do="lab" data-id="${u.id}" data-star="${u.star}" data-items="${u.gear.join(',')}">장비 비교</button>`:''}</footer></article>`;
+    }).join('')||'<p>출전한 유닛이 없습니다.</p>'}</section>`;
+  };
+  return `<p class="dm-note">보호막에 막힌 피해와 남은 체력을 초과한 피해는 제외했습니다.</p><div class="dm-teams">${last.teams.map(team).join('')}</div>`;
+}
+export function mountLab(root,id,star,u,pos,gear){
+  if(!T[id]?.style)id=shooters[0].id;
+  const fromBag=u?.id===id,fromReport=Array.isArray(gear);
+  const set=ids=>[ids[0]||'',ids[1]||''];
+  let targets=3,pair=set(fromBag?equipment(u):gear||T[id].recommend);
+  const opt=(v,txt,sel,dis=false)=>`<option value="${v}" ${v===sel?'selected':''} ${dis?'disabled':''}>${txt}</option>`;
+  function draw(){
+    const t=T[id],preset=t.recommend.slice(0,2);
+    const matches=preset.every(i=>pair.includes(i));
+    const alternate=t.style==='평타형'?['ink','flash']:['quill','marker'];
+    const third=matches?alternate:preset;
+    const label=matches?(t.style==='평타형'?'스킬':'평타'):'추천';
+    const choices=[pair.some(Boolean)?[]:alternate,pair,third],rows=choices.map(g=>practice(id,star,g,targets));
+    const base=practice(id,star,[],targets);
+    const top=Math.max(...rows.map(r=>r.total));
+    const selectSlot=i=>{
+      const selected=itemById(pair[i]);
+      return `<label><div>${icon(selected?.icon||'star')}장비 ${i+1}<select aria-label="장비 ${i+1}" data-pick="g${i}">
+        ${opt('','장착 안 함',pair[i])}${ITEMS.map(o=>opt(o.id,o.name+(t.recommend.includes(o.id)?' · 추천':''),pair[i],pair[1-i]===o.id)).join('')}</select></div>
+        <span>${selected?.desc||'비교할 장비를 골라 보세요.'}</span></label>`;
+    };
+    const row=(r,i)=>{
+      const change=Math.round(100*(r.total/Math.max(1,base.total)-1));
+      return `<article class="${i===1?'dm-focus':''}"><header><b>${[pair.some(Boolean)?'기본':(t.style==='평타형'?'스킬':'평타'),matches?'추천':'선택',label][i]}</b><div>${loadout(choices[i])}</div>
+        <strong>${num(r.total)}${choices[i].some(Boolean)?`<em>${change>0?'+':''}${change}%</em>`:''}</strong></header>
+        ${bar(r,top)}<small>평타 ${count(r.attacks)}회 · ${t.skill} ${count(r.casts)}회</small></article>`;
+    };
+    root.innerHTML=`<nav>${shooters.map(v=>`<button data-teacher="${v.id}" aria-pressed="${v.id===id}">${portrait(v.id,v.id===id?star:1)}<span>${v.name}<small>${v.style}</small></span></button>`).join('')}</nav>
+      <div class="dm-picks"><strong>${t.name} · ${t.skill}</strong><select data-pick="star" aria-label="별 등급">${[1,2,3].map(n=>opt(n,'★'.repeat(n),star)).join('')}</select><select data-pick="targets" aria-label="표적 수">${[1,3].map(n=>opt(n,'표적 '+n+'개',targets)).join('')}</select></div>
+      <p>${t.passive}</p>
+      <div class="dm-slots">${selectSlot(0)}${selectSlot(1)}</div>
+      <div class="dm-controls"><span>장비를 바꿔도 경기에는 적용되지 않습니다.</span><button data-set="none">비우기</button><button data-set="preset">추천 조합</button></div>
+      <div class="dm-rows">${rows.map(row).join('')}</div>
+      <p class="dm-note">12초씩 ${trials}회 평균 · 표적당 체력 5,000, 방어력 30 · 조합, 연수, 전술 제외<br>증감률은 장비가 없을 때와 비교합니다. ${id===4?'이등분은 표적의 체력이 높을수록 피해량이 커집니다.':id===13?'체력이 45% 이하인 적에게는 평타 피해가 45% 더 들어갑니다.':'실제 피해는 적의 배치와 전투 시간에 따라 달라집니다.'}</p>
+      <footer><button data-do="unit" data-id="${id}" data-star="${star}">${t.name} 상세 보기</button>
+        ${fromBag?`<button data-do="bag" data-id="${pos}">가방으로</button>`:fromReport?'<button data-do="damage">피해 분석으로</button>':'<button data-do="book">전체 도감</button>'}</footer>`;
+  }
+  root.onchange=e=>{
+    const k=e.target.dataset.pick,v=e.target.value;
+    if(k==='star')star=Number(v);
+    else if(k==='targets')targets=Number(v);
+    else if(k==='g0'||k==='g1')pair[+k[1]]=v;
+    draw();root.querySelector('[data-pick="'+k+'"]').focus({preventScroll:true});
+  };
+  root.onclick=e=>{
+    const b=e.target.closest('button');if(!b||b.dataset.do)return;
+    if(b.dataset.teacher){id=+b.dataset.teacher}
+    else if(b.dataset.set)pair=set(b.dataset.set==='preset'?T[id].recommend:[]);
+    else return;
+    draw();
+  };
+  draw();
+  return ()=>{root.onclick=root.onchange=null};
+}

@@ -44,6 +44,7 @@ export function plinth(r){
 }
 export function rest(r){
   for(const j of r.joints)j.quaternion.identity();
+  r.thighR.position.y=r.thighL.position.y=0;
   r.hips.position.set(0,.8,0);r.chest.position.set(0,.12,0);
   r.upperR.rotation.z=-Math.PI/4;r.upperL.rotation.z=Math.PI/4;
   r.gearR.scale.setScalar(1);r.gearL.scale.setScalar(1);

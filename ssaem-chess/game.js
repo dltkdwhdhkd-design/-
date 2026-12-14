@@ -1,8 +1,9 @@
 // Classroom league. The host is the only writer. All state is JSON serializable.
-import { T, PERKS, ITEMS, itemById, traits, fight } from './battle.js';
+import { T, PERKS, ITEMS, itemById, equipment, traits, fight, monsterBoard, previewBoard } from './battle.js';
 
 export { ITEMS, itemById };
-export const CAROUSEL_TIME = 20;
+import {owner,openTurn,pursue,CAROUSEL_TIME,CAROUSEL_ROUNDS} from './orbit.js';
+export {CAROUSEL_TIME,CAROUSEL_ROUNDS};
 export const INCOME_BUFFS = [
   ['grant','학급 지원금','지금 1골드를 받고 매 라운드 1골드를 더 받습니다.','coin','#ffbf59'],
   ['interest','저축 장려금','다음 라운드부터 보유한 10골드마다 추가 이자 1골드를 받습니다. 최대 3골드입니다.','savings','#65d1a3'],
@@ -10,17 +11,29 @@ export const INCOME_BUFFS = [
 ].map(([id,name,desc,icon,color])=>({id,name,desc,icon,color}));
 export const buffById=id=>INCOME_BUFFS.find(buff=>buff.id===id);
 
+export function streakGold(streak) {
+  const n = Math.abs(streak);
+  return n >= 5 ? 3 : n === 4 ? 2 : n >= 2 ? 1 : 0;
+}
+
 export function incomeDetails(p) {
   const base = 5, saved = Math.floor(p.gold / 10);
   const interest = Math.min(5, saved);
-  const streak = Math.min(3, Math.floor(Math.abs(p.streak) / 2));
+  const streak = p.rank ? 0 : streakGold(p.streak);
+  // Before battle, the preview has no single-match award. Once settled, its
+  // winner or comeback reward is paid exactly once alongside the next income.
+  const pending = p.last && !p.last.paid ? p.last : null;
+  const winBonus = pending?.winBonus ?? 0, lossBonus = pending?.lossBonus ?? 0;
   const trait = traits(p.board)[12] >= 2 ? 1 : 0;
   const bonus = p.incomeBuff === 'grant' ? 1 : p.incomeBuff === 'interest' ? Math.min(3,saved) : 0;
-  return { base, interest, streak, trait, bonus, total: base + interest + streak + trait + bonus };
+  return { base, interest, streak, trait, bonus, winBonus, lossBonus,
+    total: base + interest + streak + trait + bonus + winBonus + lossBonus };
 }
 
 export const XP = Object.freeze([0, 2, 4, 6, 10, 14, 20, 26, 34, 0]);
-export const MAX_ROUND = 24;
+export const MAX_ROUND = 36;
+export const START_HP = 60;
+export const EXTRA_DAMAGE_ROUND = 26;
 export const PVE = Object.freeze([1, 2, 6, 11, 16]);
 const TRAINING = [3, 7, 12];
 const LEVEL_CAP = XP.length - 1;
@@ -88,22 +101,18 @@ export function create(names, seed, fill = true, opening = false) {
     let name = bot ? bots.shift() : String(names[i]).trim().slice(0, 16) || '참가자 ' + (i + 1);
     if (bot) while (names.includes(name) || g.players.some(q => name === q.name)) name += '봇';
     const p = {
-      name, bot, hp: 40, gold: 6, income: 6, level: 1, xp: 0,
+      name, bot, hp: START_HP, gold: 6, income: 6, level: 1, xp: 0,
       board: Array(B).fill(null), bench: Array(S).fill(null),
       shop: [], locked: false, locks: Array(5).fill(false), streak: 0, perks: [], choices: [], ready: bot,
       items: [], pick: -1, incomeBuff: null, incomeChoices: [], freeRolls: 0,
       rank: 0, wins: 0, ghostRounds: 0, lastGhost: 0, last: null, rng: subSeed(g),
-      plan: bot ? plans[i - names.length] : -1, style: i % 3
+      plan: bot ? plans[i - names.length] : -1, style: i % 3, tactic:null, botRound:0
     };
     roll(p);
     g.players.push(p);
   }
-  if (opening) {
-    const teachers = shuffle(g, T.map(t=>t.id));
-    const equipment = shuffle(g, ITEMS.map(t=>t.id));
-    g.carousel = teachers.slice(0,8).map((id,i)=>({id,item:equipment[i],takenBy:-1}));
-    g.phase = 'carousel';
-  }
+  if (opening) openCarousel(g);
+  else prepare(g);
   return g;
 }
 
@@ -117,20 +126,35 @@ function put(p, i, unit) {
 }
 function valid(i, n = N) { return Number.isInteger(i) && i >= 0 && i < n; }
 
-function pick(g,index,i) {
-  const p = g.players[index];
-  if (p.pick !== -1) return '이미 선생님과 장비를 골랐어요.';
-  if (!valid(i,g.carousel.length)) return '회전판에서 한 칸을 골라 주세요.';
-  const slot = g.carousel[i];
-  if (slot.takenBy !== -1) return '다른 참가자가 먼저 골랐어요.';
-  slot.takenBy = index;
-  p.pick = i;
-  p.board[isFront(slot) ? 3 : 24] = {id:slot.id,star:1,item:slot.item};
+function openCarousel(g){
+  const teachers=shuffle(g,T.map(t=>t.id)),equip=shuffle(g,ITEMS.map(o=>o.id));
+  // One spare pair means even the last of eight students has a choice.
+  g.carousel=teachers.slice(0,9).map((id,i)=>({id,item:equip[i],takenBy:-1}));
+  const order=shuffle(g,g.players.map((_,i)=>i).filter(i=>g.players[i].hp>0&&!g.players[i].rank));
+  if(g.round!==1)order.sort((a,b)=>g.players[a].hp-g.players[b].hp);
+  for(const p of g.players)p.pick=-1;
+  g.phase='carousel';g.draft={order};
+  openTurn(g,0,0);
+}
+
+function collect(g,t){
+  const d=g.draft,index=owner(g),p=g.players[index],slot=g.carousel[d.goal];
+  p.pick=d.taken=d.goal;
+  slot.takenBy=index;
+  if(g.round===1){
+    p.board[isFront(slot)?3:24]={id:slot.id,star:1,item:slot.item};
+  }else if(hire(p,slot.id,slot.item)){
+    // A packed bench never destroys equipment or displaces a locked card.
+    p.items.push(slot.item);p.gold+=sellPrice({star:1});d.converted=true;
+  }
+  d.until=t+(d.auto?.38:.77);
 }
 
 function gearFit(item,unit) {
+  const rank=T[unit.id].recommend.indexOf(item);
+  if (rank>=0) return 6-rank;
   if (['lunch','badge','cover'].includes(item)) return isFront(unit) ? 2 : 0;
-  if (['note','flash'].includes(item)) return T[unit.id].role === '지원' ? 2 : 1;
+  if (['note','flash','ink'].includes(item)) return T[unit.id].role === '지원' ? 2 : 1;
   return T[unit.id].role === '사격' ? 2 : 1;
 }
 
@@ -142,7 +166,7 @@ function autoPick(g,index) {
     const score = (plan.includes(slot.id) ? 3 : 0) + gearFit(slot.item,slot) + random(p);
     if (score > high) { high = score; chosen = i; }
   });
-  pick(g,index,chosen);
+  return chosen;
 }
 
 function selectIncome(p,id) {
@@ -153,34 +177,55 @@ function selectIncome(p,id) {
   if (id === 'coupon') p.freeRolls = 1;
 }
 
-// The host resolves claims sequentially, even if several players clicked the
-// same slot simultaneously. The elapsed time is supplied by the match clock.
+// One continuous host clock per carousel. The owner alone can commit a route.
+// At most three transitions per seat, including when a sleeping tab wakes up.
 export function advanceCarousel(g,elapsed) {
-  if (g.phase !== 'carousel') return false;
-  const finish = elapsed >= CAROUSEL_TIME || g.players.every(p=>p.bot || p.pick !== -1);
-  let changed = false, bot = 0;
-  g.players.forEach((p,index)=>{
-    const due = p.bot && elapsed >= 4 + 1.5 * bot++;
-    if (p.pick === -1 && (finish || due)) {
-      autoPick(g,index);
-      changed = true;
+  if(g.phase!=='carousel'||!Number.isFinite(elapsed))return false;
+  let changed=false;
+  for(let k=0;k<32&&g.phase==='carousel';k++){
+    const d=g.draft,i=owner(g),p=g.players[i];
+    if(d.taken>=0){
+      if(elapsed<d.until)break;
+      if(d.turn+1===d.order.length){
+        if(g.round===1)for(const u of g.players){
+          u.incomeChoices=INCOME_BUFFS.map(buff=>buff.id);
+          if(u.bot)selectIncome(u,['grant','coupon','interest'][u.style]);
+        }
+        delete g.draft;
+        prepare(g);
+      }else openTurn(g,d.turn+1,d.until);
+    }else if(d.goal>=0){
+      if(elapsed<d.arrive)break;
+      collect(g,d.arrive);
+    }else{
+      const due=p.bot?Math.max(d.start+.25,d.at):d.until;
+      if(d.contact<=due && d.contact<=elapsed){
+        d.goal=d.catchSlot;
+        collect(g,d.contact);
+        changed=true;
+        continue;
+      }
+      if(elapsed<due)break;
+      const when=Math.min(d.until-.00001,due);
+      pursue(g,i,{type:'pick',i:autoPick(g,i)},when,true);
     }
-  });
-  if (finish) {
-    for (const p of g.players) {
-      p.incomeChoices = INCOME_BUFFS.map(buff=>buff.id);
-      if (p.bot) selectIncome(p,['grant','coupon','interest'][p.style]);
-    }
-    g.phase = 'prep';
+    changed=true;
   }
-  return finish || changed;
+  return changed;
 }
 
-function returnItem(p,u) {
-  if (u.item) {
-    p.items.push(u.item);
-    delete u.item;
-  }
+function returnAll(p,u) {
+  p.items.push(...equipment(u));
+  delete u.item;
+  delete u.item2;
+}
+
+// Preserve slot order when upgrading. Extras, including a second copy of
+// the same item, must stay in the backpack for a different teacher.
+function keepItem(p,unit,id) {
+  if (!unit.item) unit.item=id;
+  else if (!unit.item2 && unit.item!==id) unit.item2=id;
+  else p.items.push(id);
 }
 
 // If the bench is full, a purchase is legal only if it immediately combines.
@@ -188,7 +233,14 @@ function returnItem(p,u) {
 function buy(p, i) {
   if (!valid(i, p.shop.length) || p.shop[i] == null) return '이미 뽑은 선생님입니다.';
   if (p.gold < 3) return '선생님을 뽑으려면 3골드가 필요해요.';
-  const id = p.shop[i];
+  const err=hire(p,p.shop[i]);
+  if(err)return err;
+  p.gold -= 3;
+  p.shop[i] = null;
+  p.locks[i] = false;
+  if (p.shop.every(id=>id==null)) p.locked = false;
+}
+function hire(p,id,reward){
   let slot = -1;
   const gear = [];
   for (let star = 1; star <= 3; star++) {
@@ -204,40 +256,27 @@ function buy(p, i) {
         slot = free + B;
       }
       const unit = { id, star };
-      // Keep equipment on the deployed survivor, including a double upgrade.
-      // Spare items return to the backpack only after the purchase succeeds.
-      if (gear.length) {
-        const kept = gear.find(x=>x.i===slot) || gear.find(x=>x.i<B) || gear[0];
-        unit.item = kept.item;
-        for (const x of gear) if (x !== kept) p.items.push(x.item);
-      }
+      // The surviving piece has priority, then other fielded units, then
+      // higher-star spares. Do not move any items until the purchase succeeds.
+      const priority=i=>i===slot?0:i<B?1:2;
+      gear.sort((a,b)=>priority(a.i)-priority(b.i)||b.star-a.star);
+      for(const source of gear)for(const item of source.items)keepItem(p,unit,item);
+      if(reward)keepItem(p,unit,reward);
       put(p,slot,unit);
       break;
     }
     for (const j of matching) {
-      const item = get(p,j).item;
-      if (item) gear.push({i:j,item});
+      gear.push({i:j,star,items:equipment(get(p,j))});
       put(p, j, null);
     }
     if (slot < 0 || slot >= B || matching[0] < B) slot = matching[0];
   }
-  p.gold -= 3;
-  p.shop[i] = null;
-  p.locks[i] = false;
-  if (p.shop.every(id=>id==null)) p.locked = false;
 }
-
-export function action(g, index, a) {
+export function action(g, index, a, elapsed = g.draft?.start) {
   if (!valid(index, g.players.length) || !a || typeof a !== 'object') return '잘못된 요청입니다.';
   const p = g.players[index];
   if (p.hp <= 0 || p.rank) return '관전 중입니다.';
-  if (g.phase === 'carousel') {
-    if (a.type !== 'pick') return '회전판에서 한 칸을 골라 주세요.';
-    const err = pick(g,index,a.i);
-    if (err) return err;
-    advanceCarousel(g,0);
-    return;
-  }
+  if (g.phase === 'carousel') return pursue(g,index,a,elapsed);
   if (g.phase !== 'prep') return '준비 시간에만 할 수 있어요.';
   if (a.type === 'ready') {
     p.ready = !p.ready;
@@ -245,26 +284,45 @@ export function action(g, index, a) {
   }
   if (p.ready) return '준비 완료를 해제해 주세요.';
   switch (a.type) {
+    case 'tactic':
+      if(a.plan===null){p.tactic=null;return}
+      if(!['focus','flank','cover','charge'].includes(a.plan)||!valid(a.lane,3))
+        return '작전과 구역을 확인해 주세요.';
+      p.tactic={plan:a.plan,lane:a.lane};
+      return;
     case 'buy': return buy(p, a.i);
     case 'sell': {
       if (!valid(a.i) || !get(p, a.i)) return '팔 선생님을 선택해 주세요.';
       p.gold += sellPrice(get(p, a.i));
-      returnItem(p,get(p,a.i));
+      returnAll(p,get(p,a.i));
       put(p, a.i, null);
       return;
     }
     case 'equip': {
       if (!valid(a.i,p.items.length) || !itemById(p.items[a.i])) return '가방에서 장비를 골라 주세요.';
       if (!valid(a.to) || !get(p,a.to)) return '장비를 줄 선생님을 골라 주세요.';
-      const u = get(p,a.to), item = p.items[a.i];
-      if (u.item) p.items[a.i] = u.item;
+      const u = get(p,a.to), item = p.items[a.i], slot=a.slot===undefined?0:a.slot;
+      if (!valid(slot,2)) return '장비 칸을 확인해 주세요.';
+      if (equipment(u).includes(item)) return '한 선생님에게 같은 장비를 두 번 줄 수 없어요.';
+      // A single item always occupies the primary slot, even if an older
+      // client selected slot 2 before a previous removal was synchronized.
+      const key=slot===1&&u.item?'item2':'item';
+      if (u[key]) p.items[a.i] = u[key];
       else p.items.splice(a.i,1);
-      u.item = item;
+      u[key] = item;
       return;
     }
     case 'unequip': {
-      if (!valid(a.i) || !get(p,a.i)?.item) return '장착한 장비가 없어요.';
-      returnItem(p,get(p,a.i));
+      const slot=a.slot===undefined?0:a.slot;
+      if (!valid(slot,2)) return '장비 칸을 확인해 주세요.';
+      const u=valid(a.i)&&get(p,a.i),key=slot===1?'item2':'item';
+      if (!u?.[key]) return '장착한 장비가 없어요.';
+      p.items.push(u[key]);
+      if (slot===0) {
+        if (u.item2) u.item=u.item2;
+        else delete u.item;
+      }
+      delete u.item2;
       return;
     }
     case 'income': return selectIncome(p,a.id);
@@ -346,7 +404,10 @@ function arrange(p, plan) {
   }
   p.board.fill(null);
   p.bench.fill(null);
-  const cols = p.plan % 2 ? [3, 2, 4, 1, 5, 0, 6] : [3, 4, 2, 5, 1, 6, 0];
+  // Each classroom has a recognizable formation. Avoid forcing every
+  // formation down the middle where lane scouting would be redundant.
+  const cols = p.plan%3===0 ? [1,2,0,3,4,5,6] :
+    p.plan%3===2 ? [5,4,6,3,2,1,0] : [3,4,2,5,1,6,0];
   for (const u of team) {
     const rows = isFront(u) ? [0, 1] : T[u.id].range > 3 ? [3, 2] : [2, 3];
     for (const row of rows) {
@@ -359,7 +420,7 @@ function arrange(p, plan) {
 function shopBot(g, index) {
   const p = g.players[index], plan = PLANS[p.plan] ?? PLANS[index % PLANS.length];
   p.ready = false;
-  const urgent = p.hp <= 12 || g.round >= 19;
+  const urgent = p.hp <= START_HP * .3 || g.round >= EXTRA_DAMAGE_ROUND - 1;
   // A free reroll provides extra buying opportunities, so leave enough gold
   // for interest and XP before filling the bench with distant upgrades.
   const coupon = p.incomeBuff === 'coupon' && !urgent;
@@ -418,16 +479,15 @@ function shopBot(g, index) {
   }
   // Prefer deployed units that benefit from this gear. The bench and the
   // backpack stay available for future turns, including after a disconnect.
-  for (const u of [...p.bench,...p.board]) if (u) returnItem(p,u);
-  const slots = p.board.map((u,i)=>u ? i : -1).filter(i=>i>=0);
-  while (slots.length && p.items.length) {
-    let high = -1, item = 0, slot = 0;
-    p.items.forEach((id,i)=>slots.forEach((pos,j)=>{
-      const u = p.board[pos];
-      const score = gearFit(id,u) + u.star;
-      if (score > high) { high = score; item = i; slot = j; }
+  for (const u of [...p.bench,...p.board]) if (u) returnAll(p,u);
+  while (p.items.length) {
+    let high = -1, best;
+    p.items.forEach((id,i)=>p.board.forEach((u,to)=>{
+      if (!u || u.item2 || u.item===id) return;
+      const score = gearFit(id,u) + u.star*.3 - (u.item ? .1 : 0);
+      if (score > high) { high=score;best={type:'equip',i,to,slot:u.item?1:0}; }
     }));
-    action(g,index,{type:'equip',i:item,to:slots.splice(slot,1)[0]});
+    if (!best || action(g,index,best)) break;
   }
   p.ready = true;
 }
@@ -470,28 +530,80 @@ function matching(g, live) {
   return pairs;
 }
 
+function finalizePlayer(g,i){
+  const p=g.players[i];
+  if(p.incomeChoices.length)selectIncome(p,'grant');
+  if(p.bot&&p.botRound!==g.round){
+    shopBot(g,i);
+    p.botRound=g.round;
+  }
+  if(p.choices.length){
+    p.perks.push(p.choices[0]);
+    p.choices=[];
+  }
+  deploy(p);
+  p.ready=true;
+}
+
+function botTactic(g,i){
+  const p=g.players[i];
+  const pair=g.pairs.find(m=>m.a===i||(!m.ghost&&m.b===i));
+  const enemy=pair.a===i?pair.b:pair.a;
+  const board=enemy<0?monsterBoard(g.round):g.players[enemy].board;
+  // Only public formations inform this decision. Orders and benches are
+  // never read. Do not respond to another player's last-second changes.
+  const own=previewBoard(p).filter(Boolean);
+  const foes=previewBoard({board}).filter(Boolean);
+  if(!foes.length||!own.length)return null;
+  const melee=own.some(u=>u.data.range===1);
+  const rear=foes.filter(u=>u.depth>=2&&u.data.range>1);
+  const frail=own.filter(u=>u.data.range>1).sort((a,b)=>a.hp-b.hp)[0];
+  const turn=(p.style+g.round+i)%4;
+  if(turn===0&&melee&&frail&&foes.some(u=>u.data.range===1)){
+    return {plan:'cover',lane:frail.lane};
+  }
+  if(turn===1&&melee&&rear.length){
+    const threat=rear.sort((a,b)=>b.atk-a.atk)[0];
+    return {plan:'flank',lane:2-threat.lane};
+  }
+  if(turn===2||foes.length===1){
+    const front=foes.sort((a,b)=>a.depth-b.depth||a.hp-b.hp)[0];
+    return {plan:'charge',lane:2-front.lane};
+  }
+  return {plan:'focus',lane:2-foes.sort((a,b)=>a.hp-b.hp)[0].lane};
+}
+
+function prepare(g){
+  g.phase='prep';
+  const live=g.players.map((_,i)=>i).filter(i=>g.players[i].hp>0&&!g.players[i].rank);
+  g.pairs=matching(g,live);
+  g.pairRound=g.round;
+  // In live matches a scout sees the actual AI field and gear. Headless
+  // economy tests intentionally keep an unspent income checkpoint.
+  if(g.carousel){
+    const bots=live.filter(i=>g.players[i].bot);
+    for(const i of bots)finalizePlayer(g,i);
+    for(const i of bots)g.players[i].tactic=botTactic(g,i);
+  }
+}
+
 export function startBattle(g) {
   if (g.phase !== 'prep') return g.pairs;
-  const live = [];
-  g.players.forEach((p, i) => {
-    if (p.hp <= 0 || p.rank) return;
-    live.push(i);
-    if (p.incomeChoices.length) selectIncome(p,'grant');
-    if (p.bot) shopBot(g, i);
-    if (p.choices.length) {
-      p.perks.push(p.choices[0]);
-      p.choices = [];
-    }
-    deploy(p);
-    p.ready = true;
+  // Loading a custom round or old save may require rebuilding the schedule.
+  if(g.pairRound!==g.round||!g.pairs.length||g.pairs.some(m=>(m.b<0)!==g.pve))prepare(g);
+  const newcomers=[];
+  g.players.forEach((p,i)=>{
+    if(p.hp<=0||p.rank)return;
+    if(p.bot&&p.botRound!==g.round)newcomers.push(i);
+    finalizePlayer(g,i);
   });
-  g.pairs = matching(g, live);
+  for(const i of newcomers)g.players[i].tactic=botTactic(g,i);
   g.phase = 'battle';
   return g.pairs;
 }
 
 function settle(p, opponent, win, damage, dealt, ghost, pve) {
-  p.last = { opponent, win, damage, dealt, ghost };
+  p.last = { opponent, win, damage, dealt, ghost, pve };
   p.hp -= damage;
   if (!pve) {
     if (win === 1) p.wins++;
@@ -505,7 +617,7 @@ function boardStrength(p) {
 export function finishBattle(g) {
   if (g.phase !== 'battle') return;
   const live = g.players.filter(p => p.hp > 0 && !p.rank);
-  const extra = Math.max(0, g.round - 16);
+  const extra = Math.max(0, g.round - EXTRA_DAMAGE_ROUND + 1);
   for (const { a, b, seed, ghost } of g.pairs) {
     const pa = g.players[a], pb = b < 0 ? { monster: g.round } : g.players[b];
     const { winner, remaining } = fight(pa, pb, seed, false);
@@ -516,7 +628,7 @@ export function finishBattle(g) {
     if (g.carousel && g.pve && win === 1) {
       // Draw from equipment not yet owned, so the five monster rewards offer
       // different ways to equip the team without an extra shop currency.
-      const owned = new Set([...pa.items,...pa.board.concat(pa.bench).map(u=>u?.item)]);
+      const owned = new Set([...pa.items,...pa.board.concat(pa.bench).filter(Boolean).flatMap(equipment)]);
       const pool = ITEMS.filter(item=>!owned.has(item.id));
       const choices = pool.length ? pool : ITEMS;
       const item = choices[Math.floor(random(pa)*choices.length)].id;
@@ -533,6 +645,14 @@ export function finishBattle(g) {
   live.forEach((p, i) => {
     if (p.hp <= 0 || ended) p.rank = i + 1;
     p.hp = Math.max(0, p.hp);
+    // Carry the streak through monster rounds. Eliminated players and the
+    // final standings have no next-round payout.
+    const r = p.last;
+    r.winBonus = !p.rank && !r.pve && r.win === 1 ? 1 : 0;
+    r.lossBonus = !p.rank && !r.pve && r.win === -1 ? 1 : 0;
+    r.streakBonus = p.rank ? 0 : streakGold(p.streak);
+    r.bonusGold = r.winBonus + r.lossBonus + r.streakBonus;
+    r.paid = false;
   });
   if (ended) g.winner = g.players.indexOf(live[0]);
   g.phase = ended ? 'end' : 'result';
@@ -544,8 +664,10 @@ export function nextRound(g) {
   g.pve = PVE.includes(g.round);
   g.pairs = [];
   for (const p of g.players) {
+    p.tactic=null;
     if (p.hp <= 0 || p.rank) continue;
     p.income = incomeDetails(p).total;
+    if (p.last) p.last.paid = true;
     p.gold += p.income;
     p.freeRolls = p.incomeBuff === 'coupon' ? 1 : 0;
     gainXP(p, 2);
@@ -557,15 +679,16 @@ export function nextRound(g) {
       p.choices = shuffle(p, options).slice(0, 3);
     } else p.choices = [];
   }
-  g.phase = 'prep';
+  if (g.carousel && CAROUSEL_ROUNDS.includes(g.round)) openCarousel(g);
+  else prepare(g);
 }
 
 // Once the last human is out, compute the final standings without replaying bots.
 export function fastForward(g) {
   if (g.players.some(p => !p.bot && p.hp > 0 && !p.rank)) return;
   for (let i = 0; i <= MAX_ROUND && g.phase !== 'end'; i++) {
-    if (g.phase === 'carousel') advanceCarousel(g,CAROUSEL_TIME);
     if (g.phase === 'result') nextRound(g);
+    if (g.phase === 'carousel') advanceCarousel(g,1e5);
     if (g.phase === 'prep') startBattle(g);
     if (g.phase === 'battle') finishBattle(g);
   }

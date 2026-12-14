@@ -2,6 +2,8 @@
 import * as THREE from './three.js';
 import {make,pose} from './actors.js';
 import {frames,motions} from './skeleton.js';
+import {lights} from './studio.js';
+import {portraitPass} from './finish.js';
 import {icon} from './icons.js';
 
 let renderer;
@@ -23,7 +25,7 @@ export function preview(panel,id,star,onFailure){
     const context=canvas.getContext('webgl2',{alpha:true,antialias:true});
     if(!context)throw new Error('WebGL 2 unavailable');
     renderer=new THREE.WebGLRenderer({canvas,context,antialias:true,alpha:true});
-    renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+    renderer.setPixelRatio(2);
   }
   const view=renderer, canvas=view.domElement;
   const one=q=>panel.querySelector(q);
@@ -37,16 +39,11 @@ export function preview(panel,id,star,onFailure){
   const scene=new THREE.Scene();
   const camera=new THREE.OrthographicCamera(-1,1,1,-1,.05,40);
   const turntable=new THREE.Group();
-  scene.add(turntable,new THREE.HemisphereLight(0xfffdf8,0xb6c6dd,1.68));
-  function light(tint,strength,x,y,z){
-    const l=new THREE.DirectionalLight(tint,strength);
-    l.position.set(x,y,z);
-    scene.add(l);
-  }
-  light(0xfff5e7,2.21,-3,4,6);
-  light(0xa9defc,1.75,4,3,-4);
-  light(0xffe1ab,1.08,-2,4,-5);
-  let rig, width=0,height=0,angle=-.36,tilt=.095,mode=0;
+  scene.add(turntable);
+  lights(scene);
+  const ink=portraitPass(view);
+  let compare=false,zoom=1;
+  let rig, width=0,height=0,angle=-.07,tilt=-.034,mode=0;
   let act=0,frame=0,variant=0,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches;
   let last=0,raf=0,dirty=true,closed=false,duration=0;
   const aim=new THREE.Vector3(), box=new THREE.Box3();
@@ -59,7 +56,7 @@ export function preview(panel,id,star,onFailure){
   // Sample a single envelope per action to keep long props inside the viewport
   // without making the camera zoom in and out as the actor moves.
   function fit(){
-    const section=new THREE.Box3(),m=new THREE.Matrix4().makeRotationX(tilt);
+    const section=new THREE.Box3(),world=new THREE.Matrix4(),m=new THREE.Matrix4().makeRotationX(tilt);
     box.makeEmpty();
     const steps=act===0?6:10;
     const rotation=turntable.rotation.y;
@@ -70,13 +67,13 @@ export function preview(panel,id,star,onFailure){
         const g=o.geometry;
         if(!g)return;
         if(!g.boundingBox)g.computeBoundingBox();
-        section.copy(g.boundingBox).applyMatrix4(o.matrixWorld).applyMatrix4(m);
+        section.copy(g.boundingBox).applyMatrix4(world.multiplyMatrices(m,o.matrixWorld));
         box.union(section);
       });
     }
     turntable.rotation.y=rotation;
     box.expandByPoint(aim.set(0,0,0));
-    box.expandByPoint(aim.set(0,1.78,0));
+
   }
   function equipment(visible){
     rig.gearR.visible=rig.gearL.visible=visible;
@@ -101,19 +98,21 @@ export function preview(panel,id,star,onFailure){
         view.render(scene,camera);
       }
       view.setScissorTest(false);
-      equipment(true);
+      equipment(true);rig.base.visible=!compare;
     }else{
       turntable.rotation.y=angle;
       if(dirty){fit();dirty=false;}
       const ratio=width/height;
       const extent=Math.max(box.max.y-box.min.y,(box.max.x-box.min.x)/ratio);
       const centerY=(box.min.y+box.max.y)/2/Math.cos(tilt);
-      putCamera(centerY,extent*1.09,ratio,tilt);
-      const x=(box.max.x+box.min.x)/2;
-      camera.position.x=x;
+      const focus=new THREE.Vector3();
       pose(rig,motions[act],Math.min(duration,frame),variant);
+      rig.head.getWorldPosition(focus);
+      putCamera(zoom===1?centerY:centerY+(focus.y+.06-centerY)*Math.min(.93,(zoom-1)*.74),extent*(compare?1.135:1.067)/zoom,ratio,tilt);
+      const x=(box.max.x+box.min.x)/2;
+      camera.position.x=zoom===1?x:focus.x;
       view.setViewport(0,0,width,height);
-      view.render(scene,camera);
+      ink.paint(scene,camera);
       const f=Math.min(duration,Math.round(frame));
       if(Number(slider.value)!==f)slider.value=f;
       const label=f+' / '+duration;
@@ -145,13 +144,17 @@ export function preview(panel,id,star,onFailure){
     if(!mode&&playing)raf=requestAnimationFrame(tick);
   }
   function resize(){
-    width=stage.clientWidth;height=stage.clientHeight;
+    width=Math.floor(stage.clientWidth/(compare?2:1));height=stage.clientHeight;
     if(!width||!height||closed)return;
     view.setSize(width,height,false);
     refresh();
   }
   function show(n){
-    mode=n;
+    mode=n===3?0:n;
+    compare=n===3;
+    panel.classList.toggle('comparing',compare);
+    if(compare){angle=0;tilt=0;select('angle',0);act=0;frame=0;duration=frames(id,'Idle');slider.max=duration;select('act',0);dirty=true}
+    magnify(1);rig.base.visible=!compare;dirty=true;
     panel.dataset.view=['live','triple','art'][mode];
     select('mode',n);
     canvas.tabIndex=mode?-1:0;
@@ -161,7 +164,7 @@ export function preview(panel,id,star,onFailure){
   function tier(next){
     const actor=make(id,next);
     if(rig)release(rig);
-    rig=actor;
+    rig=actor;rig.base.visible=!compare;
     turntable.add(actor.root);dirty=true;
     refresh();
   }
@@ -178,6 +181,13 @@ export function preview(panel,id,star,onFailure){
     tilt=THREE.MathUtils.clamp(tilt+dy,-.35,.75);
     select('angle',-1);dirty=true;
     draw();
+  }
+  const magnifier=one('[data-zoom]');
+  function magnify(amount){
+    zoom=amount;
+    magnifier.setAttribute('aria-pressed',String(zoom>1));
+    magnifier.textContent=zoom===1?'확대':zoom===1.75?'얼굴':'전신';
+    magnifier.title=zoom===1?'상반신 확대':zoom===1.75?'얼굴 확대':'전신 보기';
   }
   let drag;
   listen(canvas,'pointerdown',e=>{
@@ -203,6 +213,7 @@ export function preview(panel,id,star,onFailure){
     if(!b)return;
     const d=b.dataset;
     if('mode' in d)show(+d.mode);
+    if('zoom' in d){magnify(zoom===1?1.75:zoom===1.75?3.6:1);draw()}
     if('act' in d)action(+d.act);
     if('play' in d){
       playing=!playing;
@@ -224,6 +235,7 @@ export function preview(panel,id,star,onFailure){
     closed=true;
     cancelAnimationFrame(raf);listeners.abort();observer.disconnect();
     if(rig)release(rig);
+    ink.dispose();
     canvas.remove();
     view.renderLists.dispose();
   }

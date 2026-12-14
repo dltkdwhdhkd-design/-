@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import {T,TRAITS,traits,fight} from '../battle.js';
 import {Session} from '../session.js';
+import {owner} from '../orbit.js';
 import {
   create,action,startBattle,finishBattle,nextRound,advanceCarousel,CAROUSEL_TIME,
-  ITEMS,INCOME_BUFFS,itemById,buffById,incomeDetails
+  CAROUSEL_ROUNDS,ITEMS,INCOME_BUFFS,itemById,buffById,incomeDetails
 } from '../game.js';
 
 const names=Array.from({length:8},(_,i)=>'참가자'+i);
@@ -16,42 +17,57 @@ function reject(g,cmd,i=0) {
 }
 function solo() {
   const g=draft();
-  ok(g,{type:'pick',i:0});
+  while(owner(g)!==0)assert(advanceCarousel(g,g.draft.start+2));
+  ok(g,{type:'pick',i:g.carousel.findIndex(s=>s.takenBy<0)});
+  advanceCarousel(g,200);
   assert.equal(g.phase,'prep');
   return g;
 }
-const allItems=p=>p.items.concat(p.board.concat(p.bench).filter(u=>u?.item).map(u=>u.item)).sort();
+const allItems=p=>p.items.concat(p.board.concat(p.bench).flatMap(u=>[u?.item,u?.item2].filter(Boolean))).sort();
 const boardIndex=p=>p.board.findIndex(Boolean);
 const round=g=>{ startBattle(g); finishBattle(g); nextRound(g); };
 
 assert.equal(TRAITS.length,13);
 assert.deepEqual(traits(T.map(t=>({id:t.id,item:'lunch'}))),TRAITS.map(t=>t.max));
-assert.equal(ITEMS.length,8);
+assert.equal(ITEMS.length,12);
 assert.equal(INCOME_BUFFS.length,3);
 for(const t of ITEMS) assert.equal(itemById(t.id),t);
 for(const b of INCOME_BUFFS) assert.equal(buffById(b.id),b);
 assert(!itemById('__proto__')&&!buffById('constructor'));
 
-// Simultaneous picks are accepted in host order. A refused pick must have no
-// side effects, even when a stale packet is received after the phase changes.
+// Each player gets a separate turn. Selecting a teacher starts a chase,
+// and the teacher changes hands only on arrival.
 {
   const g=draft(8);
   assert.equal(g.phase,'carousel');
   assert.deepEqual(g,draft(8));
-  assert.equal(new Set(g.carousel.map(x=>x.id)).size,8);
-  assert.equal(new Set(g.carousel.map(x=>x.item)).size,8);
-  for(const i of [null,2.1,8,'0',-1,{},false]) reject(g,{type:'pick',i});
-  reject(g,{type:'buy',i:0});
-  ok(g,{type:'pick',i:2});
-  reject(g,{type:'pick',i:2},1);
-  reject(g,{type:'pick',i:5});
-  assert.equal(g.players[0].pick,2);
-  assert.equal(g.carousel[2].takenBy,0);
-  assert(!advanceCarousel(g,CAROUSEL_TIME-.01));
-  assert(advanceCarousel(g,CAROUSEL_TIME));
-  assert(!advanceCarousel(g,CAROUSEL_TIME));
+  assert.deepEqual(CAROUSEL_ROUNDS,[1,5,10,15,20,25,30,35]);
+  assert.equal(new Set(g.carousel.map(x=>x.id)).size,9);
+  assert.equal(new Set(g.carousel.map(x=>x.item)).size,9);
+  const [first,second]=g.draft.order;
+  for(const i of [null,2.1,9,'0',-1,{},false]) reject(g,{type:'pick',i},first);
+  reject(g,{type:'buy',i:0},first);
+  reject(g,{type:'pick',i:2},second);
+  ok(g,{type:'pick',i:2},first);
+  reject(g,{type:'pick',i:2},second);
+  reject(g,{type:'pick',i:5},first);
+  assert(!advanceCarousel(g,g.draft.arrive-.01));
+  assert.equal(g.players[first].pick,-1);
+  assert(advanceCarousel(g,g.draft.arrive));
+  assert.equal(g.players[first].pick,2);
+  assert.equal(g.carousel[2].takenBy,first);
+  assert(advanceCarousel(g,g.draft.until));
+  assert.equal(owner(g),second);
+  reject(g,{type:'pick',i:2},second);
+  assert(!advanceCarousel(g,g.draft.start+CAROUSEL_TIME-.01));
+  assert(advanceCarousel(g,g.draft.until));
+  assert.equal(g.draft.auto,true);
+  assert.equal(g.players[second].pick,-1);
+  assert(advanceCarousel(g,200));
+  assert(!advanceCarousel(g,200));
   reject(g,{type:'pick',i:2});
   assert.equal(g.phase,'prep');
+  assert.equal(g.carousel.filter(x=>x.takenBy===-1).length,1);
   assert.equal(new Set(g.players.map(p=>p.pick)).size,8);
   g.players.forEach((p,i)=>{
     const {id,item,takenBy}=g.carousel[p.pick];
@@ -63,20 +79,15 @@ assert(!itemById('__proto__')&&!buffById('constructor'));
   });
 }
 {
-  const g=draft();
-  assert(!advanceCarousel(g,3.9));
-  assert(advanceCarousel(g,4));
-  assert.equal(g.players.filter(p=>p.pick>=0).length,1);
-  assert(advanceCarousel(g,7));
-  assert.equal(g.players.filter(p=>p.pick>=0).length,3);
-  const available=g.carousel.findIndex(s=>s.takenBy===-1);
-  ok(g,{type:'pick',i:available});
-  assert.equal(g.phase,'prep');
+  const g=solo();
   assert(g.players.slice(1).every(p=>p.pick>=0&&p.incomeBuff));
   assert.equal(new Set(g.players.slice(1).map(p=>p.incomeBuff)).size,3);
   const headsUp=draft(2,51,false);
-  ok(headsUp,{type:'pick',i:7});
-  ok(headsUp,{type:'pick',i:0},1);
+  for(const i of [7,0]){
+    ok(headsUp,{type:'pick',i},owner(headsUp));
+    advanceCarousel(headsUp,headsUp.draft.arrive);
+    advanceCarousel(headsUp,headsUp.draft.until);
+  }
   assert.equal(headsUp.phase,'prep');
   assert.equal(headsUp.players.length,2);
   assert.equal(headsUp.carousel.filter(x=>x.takenBy!==-1).length,2);
@@ -136,7 +147,7 @@ assert(!itemById('__proto__')&&!buffById('constructor'));
   ok(saved,{type:'income',id:'interest'});
   for(const [gold,interest,bonus] of [[0,0,0],[10,1,1],[29,2,2],[40,4,3],[60,5,3]]) {
     s.gold=gold;
-    assert.deepEqual(incomeDetails(s),{base:5,interest,streak:0,trait:0,bonus,total:5+interest+bonus});
+    assert.deepEqual(incomeDetails(s),{base:5,interest,streak:0,trait:0,bonus,winBonus:0,lossBonus:0,total:5+interest+bonus});
   }
   round(saved);
   assert.equal(s.gold,73);
@@ -146,8 +157,8 @@ assert(!itemById('__proto__')&&!buffById('constructor'));
   assert.equal(auto.players[0].incomeChoices.length,0);
 }
 
-// Hot-swaps are atomic and keep the old item. Both kinds of merge preserve
-// a deployed item and return the rest. Selling returns the surviving item.
+// Hot-swaps are atomic. Both kinds of merge keep two distinct items in
+// priority order, and selling returns both of them.
 {
   const g=solo(),p=g.players[0],pos=boardIndex(p);
   const first=p.board[pos].item;
@@ -170,9 +181,10 @@ assert(!itemById('__proto__')&&!buffById('constructor'));
   ok(g,{type:'buy',i:1});
   assert.equal(p.board[pos].star,2);
   assert.equal(p.board[pos].item,second);
-  assert.deepEqual(p.items,[first]);
+  assert.equal(p.board[pos].item2,first);
+  assert.deepEqual(p.items,[]);
   ok(g,{type:'sell',i:pos});
-  assert.deepEqual(p.items,[first,second]);
+  assert.deepEqual(p.items,[second,first]);
   assert.equal(p.gold,9);
 
   const chain=solo(),q=chain.players[0],j=boardIndex(q);
@@ -184,12 +196,54 @@ assert(!itemById('__proto__')&&!buffById('constructor'));
   q.shop[2]=id;
   const items=allItems(q);
   ok(chain,{type:'buy',i:2});
-  assert.deepEqual(q.board[j],{id,star:3,item:'cover'});
+  assert.deepEqual(q.board[j],{id,star:3,item:'cover',item2:'flash'});
   assert.deepEqual(allItems(q),items);
-  assert.equal(q.items.length,3);
+  assert.equal(q.items.length,2);
 }
 
-// The eight bonuses change actual combat outcomes or timings, including
+// A later carousel can upgrade a teacher, even on a full bench. A reward
+// with no space and no merge converts to the 1-star value plus its item.
+for(const merge of [false,true]){
+  const g=draft(2,918,false);
+  advanceCarousel(g,200);
+  const p=g.players[0];
+  const locked=p.shop[3];
+  ok(g,{type:'lock',i:3});
+  ok(g,{type:'income',id:'coupon'});
+  p.hp=38;
+  g.round=4;
+  g.phase='result';
+  nextRound(g);
+  assert.equal(g.phase,'carousel');
+  assert.equal(owner(g),0);
+  const {id,item}=g.carousel[8],gold=p.gold;
+  const other=T.filter(t=>t.id!==id);
+  p.board.fill(null);
+  p.board[7]={id,star:2,item:'cover'};
+  p.bench=p.bench.map((_,i)=>({id:other[i].id,star:1}));
+  if(merge){
+    p.bench[6]={id,star:2,item:'flash'};
+    p.bench[7]={id,star:1,item:'lunch'};
+    p.bench[8]={id,star:1,item:'watch'};
+  }
+  const bench=structuredClone(p.bench),items=allItems(p);
+  ok(g,{type:'pick',i:8});
+  advanceCarousel(g,g.draft.arrive);
+  assert.equal(g.draft.converted,!merge);
+  assert.deepEqual(allItems(p),items.concat(item).sort());
+  assert.equal(p.gold,gold+(merge?0:3));
+  assert.deepEqual(p.board[7],merge?{id,star:3,item:'cover',item2:'flash'}:{id,star:2,item:'cover'});
+  if(!merge)assert.deepEqual(p.bench,bench);
+  advanceCarousel(g,200);
+  assert.equal(g.phase,'prep');
+  assert.equal(p.shop[3],locked);
+  assert.equal(p.locks[3],true);
+  assert.equal(p.incomeBuff,'coupon');
+  assert.equal(p.freeRolls,1);
+  assert.equal(p.incomeChoices.length,0);
+}
+
+// These bonuses change actual combat outcomes or timings, including
 // invisible battles calculated without a replay.
 {
   const duel=(item,seed=4)=>{
@@ -238,12 +292,16 @@ assert(!itemById('__proto__')&&!buffById('constructor'));
   try {
     host.start();
     assert(sessions.every(s=>s.match.phase==='carousel'&&s.total===CAROUSEL_TIME));
-    const sel={type:'pick',i:1};
-    sessions[1].command(sel);
-    sessions[2].command(sel);
+    const order=host.match.draft.order.slice();
+    sessions[order[1]].command({type:'pick',i:1});
     assert.equal(errors.length,1);
-    assert.equal(sessions[2].match.players[2].pick,-1);
-    sessions.forEach((s,i)=>{if(i!==1)s.command({type:'pick',i})});
+    for(const i of order){
+      assert(sessions.every(s=>owner(s.match)===i));
+      sessions[i].command({type:'pick',i});
+      assert(sessions.every(s=>s.match.players[i].pick===-1));
+      host.anchor-=2.2;host.advance();
+      assert(sessions.every(s=>s.match.players[i].pick===i));
+    }
     assert(sessions.every(s=>s.match.phase==='prep'));
     for(const [i,s] of sessions.entries()) {
       const p=s.match.players[i];
@@ -289,7 +347,7 @@ assert(!itemById('__proto__')&&!buffById('constructor'));
     local.command({type:'pick',i:1});
     assert.equal(local.match.players[0].pick,-1);
     local.pause(false);
-    local.anchor-=CAROUSEL_TIME+1;
+    local.anchor-=200;
     local.advance();
     assert.equal(local.match.phase,'prep');
     assert(local.match.players.every(p=>p.pick!==-1));
@@ -308,20 +366,39 @@ let rounds=0;
 for(let season=0;season<30;season++){
   const g=draft(1,99+season);
   g.players[0].bot=true;
-  advanceCarousel(g,CAROUSEL_TIME);
-  const owned=Array(g.players.length).fill(1);
+  const owned=Array(g.players.length).fill(0);
   while(g.phase!=='end'){
+    assert.equal(g.phase==='carousel',CAROUSEL_ROUNDS.includes(g.round));
+    if(g.phase==='carousel'){
+      const order=g.draft.order.slice();
+      assert.equal(new Set(g.carousel.map(c=>c.item)).size,9);
+      assert.equal(order.length,g.players.filter(p=>p.hp>0).length);
+      if(g.round>1){
+        const hp=order.map(i=>g.players[i].hp);
+        assert.deepEqual(hp,hp.slice().sort((a,b)=>a-b));
+      }
+      advanceCarousel(g,200);
+      assert.equal(g.phase,'prep');
+      for(const i of order){
+        owned[i]++;
+        assert.equal(g.carousel[g.players[i].pick].takenBy,i);
+      }
+    }
     startBattle(g);
     for(const p of g.players) if(p.hp>0){
       assert(p.board.some(u=>u?.item));
+      for(const u of p.board.concat(p.bench))if(u?.item2)assert(u.item&&u.item!==u.item2);
       assert(p.board.filter(Boolean).length<=p.level);
     }
+    const previous=g.players.map(allItems);
     finishBattle(g);
     for(const [i,p] of g.players.entries()){
-      if(g.pve&&g.pairs.some(pair=>pair.a===i)&&p.last.win===1) owned[i]++;
+      if(g.pve&&g.pairs.some(pair=>pair.a===i)&&p.last.win===1){
+        owned[i]++;
+        if(new Set(previous[i]).size<ITEMS.length)assert(!previous[i].includes(p.last.item));
+      }
       const ids=allItems(p);
       assert.equal(ids.length,owned[i]);
-      assert.equal(new Set(ids).size,ids.length);
       assert(ids.every(itemById));
     }
     assert.deepEqual(JSON.parse(JSON.stringify(g)),g);
@@ -330,4 +407,4 @@ for(let season=0;season<30;season++){
   assert.equal(g.players[g.winner].rank,1);
   rounds+=g.round;
 }
-console.log('회전판, 상점 잠금, 수입 3종, 장비 8종, 8인 세션, 봇 30시즌 검증 완료. 평균 라운드',rounds/30);
+console.log('회전판, 상점 잠금, 수입 3종, 장비 12종, 8인 세션, 봇 30시즌 검증 완료. 평균 라운드',rounds/30);

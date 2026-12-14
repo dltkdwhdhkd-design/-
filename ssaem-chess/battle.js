@@ -98,9 +98,64 @@ export const ITEMS = [
   ['lens','정밀 돋보기','치명타 확률 +22%p','aim','#e78ec0',{crit:.22}],
   ['badge','반장 배지','전투 시작 시 10초간 최대 체력의 18%만큼 보호막','star','#efbf58',{barrier:.18}],
   ['flash','암기 카드','기본 공격마다 마나 +4','lightning','#88cb78',{focus:4}],
+  ['ink','증폭 잉크','스킬 피해·회복량·보호막 +28%','science','#ae83f1',{magic:.28}],
+  ['charm','융합 부적','공격력과 스킬 피해·회복량·보호막 +15%','wand','#eab268',{atk:.15,magic:.15}],
+  ['ribbon','연계 리본','스킬을 쓴 뒤 기본 공격 2회 피해 +65%','link','#f881aa',{empower:.65}],
+  ['quill','속기 깃펜','기본 공격마다 공격 속도 +6%, 최대 6회 중첩','beat','#66d8ee',{stack:.06}],
 ].map(([id,name,desc,icon,color,stats])=>({id,name,desc,icon,color,stats}));
 
 export const itemById=id=>ITEMS.find(item=>item.id===id);
+export function equipment(u){
+  const ids=[];
+  if(itemById(u?.item))ids.push(u.item);
+  if(u?.item2!==u?.item&&itemById(u?.item2))ids.push(u.item2);
+  return ids;
+}
+
+const builds=[
+  ['ink','note','flash'],['note','badge','ribbon'],['flash','watch','note'],
+  ['quill','marker','lens'],['ink','note','flash'],['lunch','ink','cover'],
+  ['ribbon','marker','watch'],['ink','flash','note'],['charm','ribbon','watch'],
+  ['cover','note','lunch'],['quill','ribbon','marker'],['ink','flash','note'],
+  ['ink','cover','lunch'],['marker','quill','lens']
+];
+const shooters={
+  3:{style:'평타형',atk:77,speed:.83,mana:90,mpGain:10,
+    passive:'기본 공격 3회마다 해당 공격의 피해가 70% 증가합니다. 기본 공격당 마나 +10.'},
+  4:{style:'스킬형',atk:46,speed:.74,mana:84,mpGain:23,startMp:26,skillBase:[160,232,336],
+    passive:'시작 마나 +26, 기본 공격당 +23. 체력 60% 이상인 적에게 이등분을 맞히면 마나 18을 돌려받습니다. 기본 피해는 160·232·336입니다.'},
+  8:{style:'하이브리드',atk:66,speed:.75,mana:89,mpGain:16,skillBase:[180,225,279],
+    passive:'기본 공격마다 다음 스킬 피해가 5%씩 최대 20% 증가합니다. 스킬 후 기본 공격 2회는 피해 +35%. 음파 피해는 180·225·279입니다.'},
+  11:{style:'스킬형',atk:50,speed:.74,mana:98,mpGain:23,startMp:29,skillBase:[210,326,504],
+    passive:'시작 마나 +29, 기본 공격당 +23. 화학 반응에 맞은 적마다 마나 6을 회복합니다(최대 18). 스킬 피해는 210·326·504입니다.'},
+  13:{style:'평타형',atk:67,speed:.82,mana:96,mpGain:9,
+    passive:'체력이 45% 이하인 적에게 기본 공격 피해가 45% 증가합니다. 기본 공격당 마나 +9.'}
+};
+T.forEach((teacher,id)=>Object.assign(teacher,{
+  style:'',passive:'',mpGain:18,startMp:0,recommend:builds[id]
+},shooters[id]));
+// Explanations follow each teacher's ordered build, including the two
+// alternatives when the preferred item is already taken.
+const reasons=[
+  ['든든한 한 끼의 회복량이 늘어요.','첫 회복과 공격 속도 지원이 빨라져요.','다음 회복까지 필요한 기본 공격을 줄여요.'],
+  ['첫 스매시로 상대의 행동을 일찍 끊어요.','앞줄에서 첫 기절을 넣을 때까지 버텨요.','기절시킨 적을 강화된 기본 공격으로 이어서 압박해요.'],
+  ['합창 지휘를 더 자주 써서 아군 전체의 공격 속도를 높여요.','공격 횟수가 늘어 다음 합창에 필요한 마나를 빨리 모아요.','첫 합창으로 초반부터 아군의 공격을 앞당겨요.'],
+  ['공격 속도가 쌓이면 세 번째 강화 공격이 더 자주 나와요.','세 번째 공격의 추가 피해도 공격력에 비례해 커져요.','세 번째 강화 공격에도 치명타가 적용돼요.'],
+  ['이등분의 현재 체력 비례 피해와 기본 피해를 함께 높여요.','적 체력이 높을 때 첫 이등분을 써서 마나를 돌려받기 쉬워요.','마나 환급과 함께 다음 이등분을 앞당겨요.'],
+  ['앞줄에서 버티며 옆 칸의 아군을 지켜요.','모둠 활동으로 자신과 이웃에게 주는 보호막이 두꺼워져요.','기본 공격 피해가 줄어 보호막이 오래 버텨요.'],
+  ['논설문으로 방어력을 깎은 뒤 강화 공격을 이어 가요.','방어력이 낮아진 적에게 기본 공격 피해를 더 줘요.','방어력 감소가 유지되는 4초 동안 더 자주 공격해요.'],
+  ['시 낭송으로 아군 한 명당 회복하는 체력이 늘어요.','전투가 길어질수록 전체 회복을 더 자주 쓸 수 있어요.','첫 시 낭송을 앞당겨 초반 피해를 회복해요.'],
+  ['음파와 스킬 직후의 강화 공격을 모두 키워요.','스킬 직후 두 번의 기본 공격에 연계 피해가 더해져요.','공격으로 음파의 피해 보너스를 빠르게 쌓아요.'],
+  ['앞줄에서 여러 적의 기본 공격을 견뎌요.','주변 적이 모였을 때 첫 기절을 빨리 걸어요.','체력을 늘려 다음 광역 기절까지 버텨요.'],
+  ['연표 쌓기로 오른 공격력을 빠른 기본 공격에 활용해요.','스킬로 공격력이 오른 직후 두 번을 더 세게 쳐요.','공격력이 오르면 연표 쌓기로 받는 증가량도 커져요.'],
+  ['화학 반응의 폭발에 맞는 모든 적에게 피해가 늘어요.','적중 시 돌려받는 마나에 기본 공격 마나도 보태요.','적들이 흩어지기 전에 첫 폭발을 일으켜요.'],
+  ['반작용의 방벽의 보호막과 주변 피해를 함께 키워요.','기본 공격 피해를 줄여 방벽이 오래 버텨요.','보호막이 꺼진 동안에도 앞줄을 지켜요.'],
+  ['체력이 45% 이하인 적을 마무리하는 공격이 강해져요.','전투 후반에 빨라진 카드로 약해진 적을 노려요.','체력이 낮은 적에게 주는 추가 피해에도 치명타가 적용돼요.']
+];
+export function gearReason(id,itemId){
+  const slot=T[id]?.recommend?.indexOf(itemId)??-1;
+  return slot<0?'':reasons[id][slot];
+}
 
 export const MONSTERS = Object.fromEntries([
   ['doze','졸음 구름','#93A9BD',280,30,8,1,.61,14,7],
@@ -139,6 +194,8 @@ const D=cells.map(i=>cells.map(j=>{
 }));
 const adjacent=cells.map(i=>cells.filter(j=>D[i][j]===1));
 const STEP=18, LIMIT=24*60;
+export const TACTIC_SECONDS=8;
+export const laneOf=column=>column<2?0:column<5?1:2;
 // 스킬 발동부터 도달까지의 틱 수. T12는 18프레임에 던지고 26프레임에 폭발한다.
 const FLIGHT=[18,0,0,9,0,0,0,24,9,0,0,16,0,15];
 
@@ -153,34 +210,46 @@ function seedStream(seed) {
   };
 }
 
-function team(player) {
+function team(player,practice=false) {
   const board=player.monster?monsterBoard(player.monster):player.board;
-  return {board,b:traits(board),perks:new Set(player.perks||[])};
+  if(practice)return {board,practice:true,b:traits([]),perks:new Set(),tactic:null};
+  return {board,b:traits(board),perks:new Set(player.perks||[]),tactic:player.tactic};
 }
 
 function spawn(s,side,p,card,uid) {
   const {id,star=1}=card;
   const data=id<0?MONSTERS[id]:T[id];
-  const gear=id>=0&&card.item?itemById(card.item):undefined;
-  const bonus=gear?.stats;
+  const [item,item2]=id>=0&&!s.practice?equipment(card):[];
+  const gear=item&&itemById(item),gear2=item2&&itemById(item2);
+  const bonus={...gear?.stats};
+  if(gear2)for(const [key,val] of Object.entries(gear2.stats))bonus[key]=(bonus[key]||0)+val;
   const {b,perks}=s;
   const has=id=>perks.has(id);
   const combo=i=>b[i]>=2&&TRAITS[i].ids.includes(id);
   const scale=star===3?3.24:star===2?1.8:1;
-  const maxHp=Math.round(data.hp*scale*(1+(b[4]>=2 ? 0.15 : 0)+(combo(9) ? 0.3 : 0)+(has('health') ? 0.18 : 0)+(bonus?.hp||0)));
-  const maxMp=Math.ceil(data.mana*(combo(7) ? 0.6 : 1));
+  const maxHp=s.practice?5000:Math.round(data.hp*scale*(1+(b[4]>=2 ? 0.15 : 0)+(combo(9) ? 0.3 : 0)+(has('health') ? 0.18 : 0)+(bonus.hp||0)));
+  const maxMp=s.practice?0:Math.ceil(data.mana*(combo(7) ? 0.6 : 1));
   const cell=side?27-p:28+p;
   return {
-    uid,side,id,star,data,perks,gear,cell,origin:cell,moveEnd:0,hp:maxHp,maxHp,maxMp,
-    mp:Math.min(maxMp, (b[0]>=2?40:0)+(has('start')?32:0)+(bonus?.start||0)),
-    atk:Math.round(data.atk*scale)*(1+(combo(6) ? 0.35 : 0)+(has('power') ? 0.22 : 0)+(bonus?.atk||0)),
-    armor:data.armor+(combo(9)?15:0)+(has('armor')?22:0)+(bonus?.armor||0),
-    crit:Math.min(1,(b[1]>=2 ? 0.35 : 0)+(combo(10) ? 0.4 : 0)+(has('crit') ? 0.27 : 0)+(bonus?.crit||0)),
-    power:1+(b[3]>=3 ? 0.4 : b[3]>=2 ? 0.2 : 0)+(has('magic') ? 0.25 : 0),
-    rate:1+(b[2]>=3 ? 0.35 : b[2]>=2 ? 0.15 : 0)+(combo(8) ? 0.4 : 0)+(has('haste') ? 0.2 : 0)+(bonus?.speed||0),
+    uid,side,id,star,data,perks,gear,gear2,bonus,cell,origin:cell,moveEnd:0,step:STEP,hp:maxHp,maxHp,maxMp,
+    lane:laneOf(p%7),depth:row(p),
+    mp:Math.min(maxMp, (data.startMp||0)+(b[0]>=2?40:0)+(has('start')?32:0)+(bonus.start||0)),
+    mpGain:(data.mpGain||0)+(has('focus')?5:0)+(bonus.focus||0),
+    atk:Math.round(data.atk*scale)*(1+(combo(6) ? 0.35 : 0)+(has('power') ? 0.22 : 0)+(bonus.atk||0)),
+    armor:s.practice?30:data.armor+(combo(9)?15:0)+(has('armor')?22:0)+(bonus.armor||0),
+    crit:Math.min(1,(b[1]>=2 ? 0.35 : 0)+(combo(10) ? 0.4 : 0)+(has('crit') ? 0.27 : 0)+(bonus.crit||0)),
+    power:1+(b[3]>=3 ? 0.4 : b[3]>=2 ? 0.2 : 0)+(has('magic') ? 0.25 : 0)+(bonus.magic||0),
+    rate:1+(b[2]>=3 ? 0.35 : b[2]>=2 ? 0.15 : 0)+(combo(8) ? 0.4 : 0)+(has('haste') ? 0.2 : 0)+(bonus.speed||0),
+    echo:0,empowered:0,
     rescued:false,song:0,soup:0,stun:0,broken:0,guard:combo(11),shield:0,layers:[],
     casts:0,swings:0,target:null,active:null,attackReady:0,
   };
+}
+
+// Preview uses the same traits, perks and equipment calculations as combat.
+export function previewBoard(player) {
+  const s=team(player);
+  return s.board.map((u,i)=>u?spawn(s,0,i,u,i):null);
 }
 
 // 너비 우선 탐색으로 우회로까지 확인한다. 아군 뒤에 막히더라도 돌아서 공격할 칸을 찾는다.
@@ -228,7 +297,9 @@ function skillTargets(u,target,friends,foes) {
 // record=false면 화면에 나오지 않는 대전에서 같은 규칙으로 계산만 한다.
 export function fight(a,b,seed=1,record=true) {
   const rand=seedStream(seed);
-  const sides=[team(a),team(b)], units=[], armies=[[],[]], taken=new Uint8Array(56);
+  // Only the explicit right-side training fixture can stand in for a team.
+  const practice=b.practice===true,limit=practice?12*60:LIMIT;
+  const sides=[team(a),team(b,practice)], units=[], armies=[[],[]], taken=new Uint8Array(56);
   sides.forEach((s,side)=>s.board.forEach((card,p)=>{
     if(!card||p>=28) return;
     const u=spawn(s,side,p,card,units.length);
@@ -246,29 +317,34 @@ export function fight(a,b,seed=1,record=true) {
   function snapshot() {
     frames.push({t:tick/60,units:units.map(u=>{
       const {uid,id,star,side,cell,origin,hp,maxHp,mp,maxMp,shield}=u;
-      const y=row(cell), x=cell%7, f=Math.max(0,(u.moveEnd-tick)/STEP);
+      const y=row(cell), x=cell%7, f=Math.max(0,(u.moveEnd-tick)/u.step);
       return {uid,id,star,side,x,y,hp,maxHp,mp,maxMp,shield,...(u.gear?{item:u.gear.id}:{}),
+        ...(u.gear2?{item2:u.gear2.id}:{}),
         px:px(cell)+(px(origin)-px(cell))*f, py:y+(row(origin)-y)*f,
-        moving:f>0&&hp>0,stunned:u.stun>tick,boosted:u.soup>tick||u.song>tick||u.id===10&&u.casts>0,
+        moving:f>0&&hp>0,stunned:u.stun>tick,boosted:u.soup>tick||u.song>tick||u.id===10&&u.casts>0||u.empowered>0,
         broken:u.broken>tick};
     })});
   }
   function later(delta,fn) {
     if(!delta) return fn();
     const t=tick+delta;
-    if(t<=LIMIT) (schedule[t]??=[]).push(fn);
+    if(t<=limit) (schedule[t]??=[]).push(fn);
   }
   function wake(u,t) {
-    if(t<=LIMIT) (ready[t]??=[]).push(u);
+    if(t<=limit) (ready[t]??=[]).push(u);
+  }
+  function health(v,hpBefore,shieldBefore){
+    return record?{hpBefore,hpAfter:v.hp,shieldBefore,shieldAfter:v.shield}:null;
   }
   function barrier(u,v,amount,seconds) {
     if(v.hp<=0) return;
+    const before=v.shield;
     const value=Math.round(amount);
     const layer={left:value,end:tick+60*seconds};
     v.layers.push(layer);
     v.layers.sort((a,b)=>a.end-b.end);
     v.shield+=value;
-    emit('shield',u,v,value,{duration:seconds});
+    emit('shield',u,v,value,{duration:seconds,...health(v,v.hp,before)});
     later(60*seconds,()=>{
       if(layer.left && v.hp>0) {
         v.shield-=layer.left;
@@ -281,8 +357,9 @@ export function fight(a,b,seed=1,record=true) {
     if(v.hp<=0) return;
     const gain=Math.min(v.maxHp-v.hp,Math.round(amount));
     if(gain>0) {
+      const before=v.hp;
       v.hp+=gain;
-      emit('heal',u,v,gain);
+      emit('heal',u,v,gain,health(v,before,v.shield));
     }
   }
   function charge(u,amount) {
@@ -290,6 +367,18 @@ export function fight(a,b,seed=1,record=true) {
   }
   function damage(u,v,amount,skill=false,crit=false) {
     if(v.hp<=0) return;
+    // Only a living, adjacent, unstunned melee guard may intercept a basic
+    // attack. The guard pays the damage once. Skills ignore the interception.
+    let covered;
+    if(!skill&&ward(v.side)===v){
+      const protector=armies[v.side].filter(w=>w.hp>0&&w.stun<=tick&&
+        w.data.range===1&&D[v.cell][w.cell]===1).sort((a,b)=>b.hp-a.hp)[0];
+      if(protector){covered=v.uid;v=protector}
+    }
+    // Cards check the actual recipient at impact, including cover changes
+    // during flight. Shields do not count toward the health threshold.
+    if(!skill&&u.id===13&&v.hp<=v.maxHp*.45)amount*=1.45;
+    const hpBefore=v.hp,shieldBefore=v.shield;
     const armor=v.armor*(v.broken>tick ? 0.5 : 1)*(!skill&&u.perks.has('pierce') ? 0.35 : 1);
     const raw=Math.max(1,Math.round(amount*(skill?1:100/(100+armor))));
     let loss=raw;
@@ -300,7 +389,8 @@ export function fight(a,b,seed=1,record=true) {
     }
     const dealt=Math.min(v.hp,loss);
     v.hp-=dealt;
-    emit('hit',u,v,raw,{skill,crit,blocked:raw-loss});
+    emit('hit',u,v,raw,{skill,crit,blocked:raw-loss,...health(v,hpBefore,shieldBefore),
+      ...(covered==null?{}:{covered})});
     if(!skill&&u.perks.has('lifesteal')) heal(u,u,.38*dealt);
     if(v.hp===0) {
       cancelWindup(v);
@@ -332,31 +422,55 @@ export function fight(a,b,seed=1,record=true) {
   }
   function resolveSkill(u,targets,flight,interval) {
     const n=u.casts++;
-    const power=u.power;
+    const power=u.power*(1+.05*u.echo);
+    const base=u.data.skillBase?.[u.star-1];
+    let refunds=0;
+    u.echo=0;
+    if(u.id===8||u.bonus.empower)u.empowered=2;
     if(u.id===10) u.atk+=.25*u.baseAtk;
     for(let i=0;i<targets.length;i++) {
       const v=targets[i];
       later(flight+i*interval,()=>{
         if(v.hp<=0) return;
-        const hit=base=>damage(u,v,base*power,true);
+        const hit=amount=>damage(u,v,amount*power,true);
         switch(u.id) {
           case 0: heal(u,v,300*power); v.soup=tick+240; break;
           case 1: hit(230); stun(u,v); break;
-          case 2: v.song=tick+300; break;
+          case 2: v.song=tick+300; emit('haste',u,v,40,{duration:5,...health(v,v.hp,v.shield)}); break;
           case 3: hit(150*1.5**n); break;
-          case 4: hit(v.hp*.3+160); break;
+          case 4:
+            if(v.hp>=v.maxHp*.6)charge(u,18);
+            hit(v.hp*.3+base);
+            break;
           case 5: barrier(u,v,240*power,4); break;
           case 6: hit(240); v.broken=tick+240; break;
           case 7: heal(u,v,180*power); break;
-          case 8: hit(180); break;
+          case 8: hit(base); break;
           case 9: hit(90); stun(u,v); break;
           case 10: hit(150); break;
-          case 11: hit(210); break;
+          case 11:
+            hit(base);
+            if(refunds++<3)charge(u,6);
+            break;
           case 12: if(v===u) barrier(u,v,230*power,4); else hit(115); break;
           case 13: hit(165); break;
         }
       });
     }
+  }
+  const orderFor=side=>tick<TACTIC_SECONDS*60?sides[side].tactic:null;
+  const weakest=(a,b)=>a.hp-b.hp||a.uid-b.uid;
+  function ward(side){
+    const o=orderFor(side);
+    if(o?.plan!=='cover')return null;
+    return armies[side].filter(v=>v.hp>0&&v.lane===o.lane).sort(weakest)[0];
+  }
+  function move(u,dest,rush=false){
+    taken[u.cell]=0; taken[dest]=1;
+    u.origin=u.cell; u.cell=dest;
+    u.step=rush?STEP*2/3:STEP;
+    u.moveEnd=tick+u.step;
+    wake(u,u.moveEnd);
   }
   function act(u) {
     if(!u.hp) return;
@@ -365,14 +479,44 @@ export function fight(a,b,seed=1,record=true) {
     if(!foes.length) return;
     const d=u.data;
     const valid=v=>v?.hp>0&&D[u.cell][v.cell]<=d.range;
+    const order=orderFor(u.side);
+    if(order?.plan==='cover'&&d.range===1){
+      const ally=ward(u.side);
+      if(ally&&ally!==u){
+        const close=foes.filter(valid).sort(byDist(ally));
+        if(D[u.cell][ally.cell]===1){
+          if(!close.length)return wake(u,tick+6);
+          u.target=close[0];
+        }else if(close.length&&D[close[0].cell][ally.cell]===1){
+          u.target=close[0];
+        }else{
+          const dest=stepToward(u,[ally],taken,rand);
+          if(dest>=0)return move(u,dest);
+        }
+      }
+    }else if(order&&(order.plan==='focus'||order.plan==='charge'||
+      order.plan==='flank'&&d.range===1)){
+      // Enemy columns are reversed, as in the scout view. The starting
+      // formation fixes lane and depth so a moving target can't switch lanes.
+      const targets=foes.filter(v=>2-v.lane===order.lane);
+      const priority=order.plan==='focus'?weakest:order.plan==='flank'?
+        (a,b)=>b.depth-a.depth||weakest(a,b):(a,b)=>a.depth-b.depth||b.hp-a.hp;
+      const mark=targets.sort(priority)[0];
+      if(mark){
+        if(valid(mark))u.target=mark;
+        else{
+          const dest=stepToward(u,[mark],taken,rand);
+          if(dest>=0)return move(u,dest,order.plan==='charge');
+          // A screened target cannot freeze attackers. Fight the screen.
+        }
+      }
+    }
     if(!valid(u.target)) u.target=foes.filter(valid).sort(byDist(u))[0];
     const target=u.target;
     if(!target) {
       const dest=stepToward(u,foes,taken,rand);
       if(dest===-1) return wake(u,tick+6);
-      taken[u.cell]=0; taken[dest]=1;
-      u.origin=u.cell; u.cell=dest; u.moveEnd=tick+STEP;
-      return wake(u,u.moveEnd);
+      return move(u,dest);
     }
     const canCast=u.maxMp>0&&u.mp>=u.maxMp;
     const healer=u.id===0||u.id===7;
@@ -425,8 +569,22 @@ export function fight(a,b,seed=1,record=true) {
         }
         u.swings++;
         const crit=rand()<u.crit;
-        const amount=u.atk*(crit?1.8:1);
-        charge(u,(u.perks.has('focus')?23:18)+(u.gear?.stats.focus||0));
+        let multiplier=1;
+        if(u.id===3&&u.swings%3===0)multiplier+=.7;
+        if(u.empowered){
+          if(u.id===8)multiplier*=1.35;
+          multiplier*=1+(u.bonus.empower||0);
+          u.empowered--;
+        }
+        if(u.id===8)u.echo=Math.min(4,u.echo+1);
+        if(u.bonus.stack&&u.swings<=6){
+          u.rate+=u.bonus.stack;
+          // Shorten the interval from this attack to the next, without
+          // altering the current animation or interrupting its release.
+          u.attackReady=tick-windup+Math.round(60/(d.speed*(haste+u.bonus.stack)));
+        }
+        const amount=u.atk*multiplier*(crit?1.8:1);
+        charge(u,u.mpGain);
         later(flight,()=>damage(u,target,amount,false,crit));
       }
     });
@@ -437,13 +595,13 @@ export function fight(a,b,seed=1,record=true) {
     u.baseAtk=u.atk;
     if(u.guard) barrier(u,u,u.maxHp*.3,8);
     if(u.perks.has('barrier')) barrier(u,u,u.maxHp*.21,10);
-    if(u.gear?.stats.barrier) barrier(u,u,u.maxHp*u.gear.stats.barrier,10);
-    wake(u,0);
+    if(u.bonus.barrier) barrier(u,u,u.maxHp*u.bonus.barrier,10);
+    if(!sides[u.side].practice)wake(u,0);
   }
 
-  for(;tick<=LIMIT;tick++) {
+  for(;tick<=limit;tick++) {
     if(schedule[tick]) for(const callback of schedule[tick]) callback();
-    const end=!remaining[0]||!remaining[1]||tick===LIMIT;
+    const end=!remaining[0]||!remaining[1]||tick===limit;
     const batch=ready[tick];
     if(!end&&batch) {
       // 한 틱에 같은 칸을 노리거나 동시에 행동할 때 선공 팀이 고정되지 않는다.
@@ -461,5 +619,5 @@ export function fight(a,b,seed=1,record=true) {
   for(const u of units) cancelWindup(u);
   const score=armies.map(group=>group.reduce((sum,u)=>sum+Math.round(u.hp/u.maxHp*10000),0));
   const winner=score[0]===score[1]?-1:score[0]>score[1]?0:1;
-  return {winner,remaining,duration:tick/60+1,frames,events};
+  return {winner,remaining,duration:tick/60+(practice?0:1),frames,events};
 }

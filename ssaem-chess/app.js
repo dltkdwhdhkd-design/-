@@ -1,11 +1,17 @@
+import {planBar,strategy} from './tactics.js';
+import {Duel} from './duel.js';
+import {direct,playhead} from './director.js';
+import {mountLab,damageSummary,analysisView} from './damage.js';
+import {Report} from './report.js';
 import {T,PERKS,TRAITS,traits,fight} from './battle.js';
-import {XP,sellPrice,itemById} from './game.js';
+import {START_HP,XP,sellPrice,itemById} from './game.js';
 import {Session,clean} from './session.js';
 import {Arena} from './arena.js';
 import {Sound} from './sound.js';
 import {icon} from './icons.js';
 import {guide} from './guide.js';
-import {wheel,circleChoice,markCircle,incomeSelection,accounting,fundsChip,
+import {mountWheel} from './draft.js';
+import {incomeSelection,accounting,fundsChip,
   allUnits,bagIcon,badge,unitEquipment,inventory} from './bonusUI.js';
 
 const $=id=>document.getElementById(id);
@@ -27,22 +33,23 @@ function art(id,star=1){
 }
 const arena=new Arena($('arena'),art),sound=new Sound();
 const perkIcons=['heart','shield','sword','lightning','science','timer','aim','chef','book','xp','wand','star'];
+const duel=new Duel($('theater'),sound,art),report=new Report($('report'),duel);
+let cut=null,lastDamage=null,replayRound=0;
+const analysisBtn=()=>lastDamage?block('damage',lastDamage.round+'R 피해 분석','analyze'):'';
 let session=null,modal='',selected=-1,hand=null,lastPhase='',replay=null,watch=-1,silent=false,toastId=0,prevSeconds=0;
 const game=()=>session?.match;
 const player=()=>game()?.players[session.me];
 const canMove=()=>game()?.phase==='prep'&&player()?.hp>0&&!player().ready&&!session.paused;
 const unitAt=i=>i<28?player()?.board[i]:player()?.bench[i-28];
-let unmount=null,choice=0,bagTarget=-1;
-const reduced=window.matchMedia('(prefers-reduced-motion:reduce)');
+let unmount=null,bagTarget=-1;
 const forced=new Set(['perk','income','carousel','end']);
-function updateWheel(){
-  const g=game();
-  markCircle(g,session.me,choice);
-  html('pairinfo',circleChoice(g,session.me,choice));
+function openLab(id,star,u,pos,gear){
+  show('lab','사격 · 장비별 피해 비교','<section class="damage-lab"></section>','wide');
+  unmount=mountLab($('modal').querySelector('.damage-lab'),id,star,u,pos,gear);
 }
 function openBag(i){
   const p=player(),units=allUnits(p);
-  bagTarget=units.find(x=>x.i===i)?.i??units.find(x=>p.items.length?!x.u.item:x.u.item)?.i??units[0]?.i??-1;
+  bagTarget=units.find(x=>x.i===i)?.i??units.find(x=>p.items.length?!x.u.item2:x.u.item)?.i??units[0]?.i??-1;
   if(modal!=='bag'){
     show('bag','장비 가방','<section id="bagcontents"></section>','medium');
     $('modal').querySelector('h2').insertAdjacentHTML('afterend','<small id="bagtime"></small>');
@@ -75,17 +82,18 @@ function show(type,title,body,width='',force=false){
   el.innerHTML='<div class="mhead"><h2>'+esc(title)+'</h2>'+(force?'':btn('close',icon('close'),'close','aria-label="닫기"'))+'</div>'+body;
   el.scrollTop=0;
   $('home').inert=true;$('game').inert=true;
-  session?.pause(!forced.has(type)&&type!=='bag');
+  session?.pause(!forced.has(type)&&type!=='bag'&&type!=='tactics');
   el.focus({preventScroll:true});
 }
 function dismiss(){
   if(forced.has(modal))return;
   if(modal==='lobby')return leave();
+  if(game()?.phase==='end')return endScreen(true);
   closeModal();
 }
 function leave(msg){
-  session?.destroy();session=null;lastPhase='';watch=-1;selected=-1;replay=null;
-  stopDrag();arena.clear();sound.stop();closeModal();
+  session?.destroy();session=null;lastDamage=null;lastPhase='';watch=-1;selected=-1;replay=null;
+  arena.obscured=false;duel.stop();report.clear();stopDrag();arena.clear();sound.stop();closeModal();
   $('home').hidden=false;$('game').hidden=true;$('toast').hidden=true;
   if(location.search)history.replaceState(null,'',location.pathname);
   if(msg)notify(msg,false);
@@ -96,7 +104,7 @@ function connectForm(host,code=''){
     '<form class="form" id="connect">'+
     (host?'':'<label>방 코드<input name="code" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" placeholder="0000" value="'+esc(code)+'" required></label>')+
     '<label>별명<input name="nick" maxlength="8" autocomplete="off" required placeholder="한글 · 영문 · 숫자 8자 이내" value="'+esc(name)+'"></label>'+
-    (host?'<label>라운드 준비 시간<select name="seconds"><option value="25">25초 · 빠르게</option><option value="40" selected>40초 · 기본</option><option value="60">60초 · 천천히</option></select></label>':'')+
+    (host?'<label>라운드 준비 시간<select name="seconds"><option value="35">35초 · 빠르게</option><option value="50" selected>50초 · 기본</option><option value="70">70초 · 천천히</option></select></label>':'')+
     '<p class="note">실명 대신 별명을 사용해 주세요. 방장과 참가자의 기기가 직접 연결됩니다.</p>'+
     '<button type="submit" class="block gold">'+icon(host?'people':'join')+(host?'방 열기':'입장하기')+'</button></form>');
   $('connect').addEventListener('submit',e=>{
@@ -105,7 +113,7 @@ function connectForm(host,code=''){
     try{sessionStorage.setItem('chess:name',nick)}catch{}
     const mode=host?'host':'guest';
     session=new Session(mode,changed,notify);
-    session.connect(nick,host?'':fd.get('code'),host?Number(fd.get('seconds')):40);
+    session.connect(nick,host?'':fd.get('code'),host?Number(fd.get('seconds')):50);
     lobby();
   });
 }
@@ -143,7 +151,7 @@ function menu(){
   show('menu',room?'방 코드 '+room:'혼자 연습',
     '<p class="note">'+(room?'메뉴를 열어도 교실 대전은 계속 진행됩니다.':'잠시 멈췄어요. 돌아가면 경기가 이어집니다.')+'</p>'+
     block('close',icon('play')+'경기 계속하기','gold')+block('book',icon('book')+'선생님 · 조합표')+
-    block('help',icon('help')+'게임 방법')+block('audio','')+
+    analysisBtn()+block('lab','사격 장비 비교')+block('help',icon('help')+'게임 방법')+block('audio','')+
     (document.fullscreenEnabled?block('full',icon('full')+'전체 화면 전환'):'')+
     (room?block('invite',icon('copy')+'초대 링크 복사'):'')+
     block('exit',icon('exit')+'나가기','red'));paintSound();
@@ -165,7 +173,7 @@ function formation(p){
   return '<div class="phead"><span>'+icon('team')+'내 조합</span><em>출전 '+p.board.filter(Boolean).length+' / '+p.level+'</em></div>'+
   (list.length?list.map(({n,i,tr})=>btn('synergy','<i style="--c:'+(n>=2?'#ffce6e':T[tr.ids[0]].light)+'">'+icon(i)+'</i><b>'+tr.name+'</b><small>'+n+' / '+(n===3?3:2)+'</small>','trait '+(n>=2?'on':''),'data-id="'+i+'" title="'+esc(tr.desc)+'"')).join(''):intro)+
   (p.perks.length?'<div class="training">'+p.perks.map(id=>{const k=PERKS.findIndex(p=>p.id===id);return btn('training',icon(perkIcons[k])+PERKS[k].name,'','data-id="'+k+'"')}).join('')+'</div>':'')+
-  fundsChip(p)+'<button data-do="synergies" class="block">'+icon('book')+'조합표</button>';
+  analysisBtn()+fundsChip(p)+'<button data-do="synergies" class="block">'+icon('book')+'조합표</button>';
 }
 function rankList(end=false){
   const g=game(),sorted=g.players.map((p,i)=>({p,i})).sort((a,b)=>(a.p.rank||0)-(b.p.rank||0)||b.p.hp-a.p.hp||b.p.wins-a.p.wins);
@@ -175,13 +183,13 @@ function rankList(end=false){
     const mark=!end&&g.phase==='prep'&&!p.bot&&p.ready?'<span class="okay">✓</span>':'';
     return '<div class="rank '+(i===session.me?'me ':'')+(p.rank&&!end?'out':'')+'"><span class="num">'+(p.rank||k+1)+'</span>'+
       '<div class="place"><div class="line"><b>'+esc(p.name)+(i===session.me&&p.name!=='나'?' (나)':'')+'</b>'+mark+
-      '<span>'+(end?Number(p.wins)+'승 &nbsp; ':'')+icon('heart')+Number(p.hp)+'</span></div><div class="track"><i style="width:'+Math.min(100,p.hp*2.5)+'%"></i></div></div></div>';
+      '<span>'+(end?Number(p.wins)+'승 &nbsp; ':'')+icon('heart')+Number(p.hp)+'</span></div><div class="track"><i style="width:'+Math.min(100,p.hp*100/START_HP)+'%"></i></div></div></div>';
   }).join('');
 }
-function endScreen(){
+function endScreen(quiet=false){
   const p=player(),g=game();
-  sound.ui(p.rank===1?'champion':'lose');
-  show('end','최종 순위 · '+Number(g.round)+'라운드','<div class="result"><img src="art/crest.svg" alt=""><b>'+esc(g.players[g.winner].name)+' 우승</b><span>·</span>내 순위 '+Number(p.rank)+'위</div><div class="endlist">'+rankList(true)+'</div>'+
+  if(!quiet)sound.ui(p.rank===1?'champion':'lose');
+  show('end','최종 순위 · '+Number(g.round)+'라운드','<div class="result"><img src="art/crest.svg" alt=""><b>'+esc(g.players[g.winner].name)+' 우승</b><span>·</span>내 순위 '+Number(p.rank)+'위</div><div class="endlist">'+rankList(true)+'</div>'+analysisBtn()+
     (session.mode==='guest'?'<p class="note" style="margin-top:12px">방장이 다시 시작하면 재경기에 참가합니다.</p>':block('again',icon('roll')+'다시 한 판','gold'))+block('leave','처음으로'),'',true);
 }
 function updateShop(){
@@ -197,8 +205,8 @@ function updateShop(){
     const t=T[id],num=owned.filter(u=>u.id===id&&u.star===1).length,up=num===2,poor=p.gold<3;
     const locked=p.locks[i],label=t.name+' '+(locked?'잠금 해제':'개별 잠금');
     return '<div class="offer'+(locked?' pinned':'')+'">'+btn('buy','<img src="'+artUrl(id)+'" alt=""><span class="subj">'+t.subject+'</span>'+
-      '<span class="cname">'+t.name+'<small>'+t.role+'</small></span>'+price(3)+(num?'<span class="upgrade">'+(up?'승급':'보유')+'</span>':''),
-      'card '+(up?'match ':'')+(poor?'poor':''),'data-id="'+i+'" style="'+colors(t)+'" title="'+t.skill+' · '+t.desc+'" '+dis)+
+      '<span class="cname">'+t.name+'<small'+(t.style?' class="shooter" data-build="'+t.style+'"':'')+'>'+(t.style||t.role)+'</small></span>'+price(3)+(num?'<span class="upgrade">'+(up?'승급':'보유')+'</span>':''),
+      'card '+(up?'match ':'')+(poor?'poor':''),'data-id="'+i+'" style="'+colors(t)+'" title="'+(t.style?t.style+' · '+t.passive+'\n':'')+t.skill+' · '+t.desc+'" '+dis)+
       btn('lock',icon(locked?'lock':'unlock'),'pin','data-id="'+i+'" aria-label="'+label+'" aria-pressed="'+locked+'" title="'+label+' · 구매 또는 해제할 때까지 유지" '+dis)+'</div>';
   }).join(''));
 }
@@ -207,7 +215,10 @@ function refreshBoard(hover=-1){
   if(!g||g.phase!=='prep')return;
   const u=unitAt(selected);
   if(!u||!canMove())selected=-1;
-  arena.prep(p.board,selected,hover,g.pve?g.round:0);
+  const match=g.pairs.find(m=>m.a===session.me||!m.ghost&&m.b===session.me);
+  const foe=match&&(match.a===session.me?match.b:match.a);
+  arena.prep(p.board,selected,hover,g.pve?g.round:0,g.players[foe]?.board||null,p.tactic);
+  $('vs').hidden=selected>=0;
   q('.seat').forEach((el,j)=>{el.classList.toggle('selected',selected===28+j);el.classList.toggle('hover',hover===28+j)});
   const open=selected>=0&&!hand?.dragging;
   $('unitinfo').hidden=!open;
@@ -226,16 +237,21 @@ function render(){
   if(changed){
     selected=-1;stopDrag();closeModal();$('unitinfo').hidden=true;$('outcome').hidden=true;
     $('hint').textContent='';$('vs').textContent='';prevSeconds=0;
+    $('vs').hidden=false;$('vs')._markup=null;
+    arena.obscured=false;duel.stop();
+    if(g.phase!=='result')report.clear();
     sound.stop();lastPhase=key;
     if(g.phase==='carousel'){
-      choice=Math.max(0,g.carousel.findIndex(x=>x.takenBy<0));replay=null;
+      if(g.round===1)lastDamage=null;
+      replay=null;
       arena.clear();sound.ui('start');
-      show('carousel','첫 영입 · 회전초밥',wheel(g),'carousel',true);
+      show('carousel',g.round+'라운드 · 회전초밥','<div id="wheel"></div>','carousel',true);
+      unmount=mountWheel(s,sound);
     }else if(pre){
       replay=null;sound.ui('round');
       if(p.incomeChoices.length&&p.hp>0)show('income','수입 혜택 선택',incomeSelection(p),'wide',true);
       else if(p.choices.length&&p.hp>0)pick();
-      if(g.round>1&&p.hp&&!p.choices.length)notify('+'+p.income+' 골드  ·  경험치 +2',false);
+      if(g.round>1&&p.hp&&!p.choices.length)notify('+'+p.income+' 골드'+(p.last?.bonusGold?' (보너스 '+p.last.bonusGold+' 포함)':'')+'  ·  경험치 +2',false);
     }else if(battle){
       let pair=g.pairs.find(m=>m.a===s.me||!m.ghost&&m.b===s.me)||g.pairs[0];
       const {a,b,ghost,seed}=pair;
@@ -244,18 +260,29 @@ function render(){
       const enemy=side?a:b;
       $('vs').textContent=(watch!==s.me?'관전 · '+g.players[watch].name+' ':'')+'VS  '+(enemy<0?'수업 방해 몬스터':g.players[enemy].name)+(ghost?' · 분신':'');
       replay=fight(g.players[a],b<0?{monster:g.round}:g.players[b],seed);
+      replayRound=g.round;cut=direct(replay);
+      duel.start(cut,side);
+      report.start(replay,side,g.players[watch],g.players[enemy],cut);
       arena.play(replay,side);sound.ui('battle');sound.play(replay,side);
     }else if(g.phase==='result'){
+      if(replay){
+        report.update(replay.duration,true);
+        lastDamage=damageSummary(replay,report.us,g.round,watch!==s.me);
+      }
       if(replay)arena.resultStart=Math.max(replay.duration,arena.clock);
       const r=g.players[watch]?.last||p.last;
       const verdict=r.win===1?'승리':r.win===-1?'패배':'무승부';
       const info=watch!==s.me?'관전 중':p.rank?Number(p.rank)+'위로 탈락':r.damage?'내 체력 −'+Number(r.damage):r.dealt?'상대 체력 −'+Number(r.dealt):g.pve?'몬스터 라운드 종료':'라운드 종료';
       $('outcome').className=r.win===-1?'loss':'';$('outcome').hidden=false;
       const loot=watch===s.me&&r.item?itemById(r.item):null;
-      html('outcome','<h2>'+verdict+'</h2><p>'+info+'</p>'+(loot?'<p class="loot">'+icon(loot.icon)+' '+loot.name+' 획득</p>':''));sound.ui(r.win===1?'win':'lose');
-    }else if(g.phase==='end'){endScreen();return}
+      const bonus=watch===s.me&&r.bonusGold?[r.winBonus?'승리 +1':r.lossBonus?'패배 위로금 +1':'',r.streakBonus?Math.abs(p.streak)+(p.streak>0?'연승':'연패')+' +'+r.streakBonus:''].filter(Boolean).join(' · '):'';
+      html('outcome','<h2>'+verdict+'</h2><p>'+info+'</p>'+(bonus?'<p class="loot"><i class="coin"></i> '+bonus+'</p>':'')+(loot?'<p class="loot">'+icon(loot.icon)+' '+loot.name+' 획득</p>':''));sound.ui(r.win===1?'win':'lose');
+    }else if(g.phase==='end'){
+      if(replay)lastDamage=damageSummary(replay,report.us,replayRound,watch!==s.me);
+      endScreen();return;
+    }
   }
-  if(g.phase==='carousel'){updateWheel();return}
+  if(g.phase==='carousel'){unmount?.refresh?.();return}
   const fielded=p.board.filter(Boolean).length;
   html('bag',bagIcon+'<span>장비</span><b>'+p.items.length+'</b>');
   $('bag').setAttribute('aria-label','장비 가방 · 보관 중 '+p.items.length+'개');
@@ -265,25 +292,30 @@ function render(){
   $('go').disabled=!pre||!p.hp;$('go').classList.toggle('gold',pre&&!p.ready);
   html('go',!p.hp?'관전 중':!pre?(battle?'전투 중':'결과'):(p.ready?'준비 취소':icon(solo?'play':'check')+(solo?'전투 시작':'준비 완료')));
   $('speed').hidden=!solo;$('speed').textContent=s.rate+'×';
-  html('mstat','출전 '+fielded+' / '+Number(p.level)+(p.streak?' · '+Math.abs(p.streak)+(p.streak>0?'연승':'연패'):''));
+  html('mstat',lastDamage&&pre?btn('damage','피해 분석','analyze'):'출전 '+fielded+' / '+Number(p.level)+(p.streak?' · '+Math.abs(p.streak)+(p.streak>0?'연승':'연패'):''));
   html('left',formation(p));
   html('right','<div class="phead"><span>'+icon('trophy')+'순위</span><small>생존 '+g.players.filter(q=>q.hp>0).length+'명</small></div>'+rankList()+
    '<div class="myroom">'+(solo?'혼자 연습':'방 코드 '+esc(s.code))+(p.streak?' · '+Math.abs(p.streak)+(p.streak>0?'연승':'연패'):'')+'</div>');
-  html('bench',p.bench.map((u,i)=>btn('seat',u?'<img src="'+artUrl(u.id,u.star)+'" alt="'+T[u.id].name+'"><span class="stars">'+'★'.repeat(u.star)+'</span><span class="sname">'+T[u.id].name+'</span>'+badge(u.item):i+1,
+  html('bench',p.bench.map((u,i)=>btn('seat',u?'<img src="'+artUrl(u.id,u.star)+'" alt="'+T[u.id].name+'"><span class="stars">'+'★'.repeat(u.star)+'</span><span class="sname">'+T[u.id].name+'</span>'+badge(u.item,u.item2):i+1,
     'seat '+(u?'used':''),'data-slot="'+(i+28)+'" aria-label="대기석 '+(i+1)+(u?' '+T[u.id].name:'')+'" style="'+(u?colors(T[u.id]):'')+'"')).join(''));
+  if(pre){html('vs',planBar(s));duel.prepare(p)}
   refreshBoard();updateShop();
 }
 function frame(){
   requestAnimationFrame(frame);
-  const g=game();if(!g||g.phase==='end')return;
+  const g=game();if(!g||g.phase==='end'||document.hidden)return;
   const t=session.elapsed(),remain=Math.max(0,session.total-t);
   let sec=Math.ceil(remain/session.rateForPhase());
   if(g.phase==='battle'&&replay){
-    arena.seek(t);sound.seek(t);
-    if(t>replay.duration+.1)$('hint').textContent='다른 전투가 끝나기를 기다리고 있어요.';
+    const h=playhead(cut,t);
+    arena.seek(h.t);
+    duel.seek(h,t);arena.obscured=!!h.shot&&duel.enabled;
+    report.update(h.t);
+    sound.update(h.t,h.speed*session.rateForPhase());
+    if(t>cut.duration+.1)$('hint').textContent='다른 전투가 끝나기를 기다리고 있어요.';
   }
   if(g.phase==='result'&&replay)arena.seek(arena.resultStart+t);
-  const urgent=sec<=5&&(g.phase==='prep'||g.phase==='carousel');
+  const urgent=sec<=5&&(g.phase==='prep'||(g.phase==='carousel'&&g.draft.order[g.draft.turn]===session.me&&g.draft.goal<0));
   if(urgent&&prevSeconds!==sec&&sec>0)sound.ui('tick');
   prevSeconds=sec;
   $('timer').textContent=session.paused?'Ⅱ':sec+'초';
@@ -295,11 +327,7 @@ function frame(){
     $('bagtime').textContent=$('phase').textContent+' '+sec+'초';
     $('bagtime').className=urgent?'red':'mint';
   }
-  if(modal==='carousel'){
-    $('wheeltime').textContent=sec+'초';
-    $('wheeltime').classList.toggle('red',urgent);
-    if(!reduced.matches)$('orbit').style.setProperty('--turn',t*6+'deg');
-  }
+
 }
 function stopDrag(){
   hand=null;$('drag').hidden=true;$('sellzone').hidden=true;
@@ -378,13 +406,20 @@ document.addEventListener('click',async e=>{
   if(a==='menu')return menu();
   if(a==='exit')return show('exit','경기를 나갈까요?','<p class="note">'+(session.mode==='host'?'방이 닫히고 참가자 전원의 경기가 끝납니다.':session.mode==='solo'?'연습 경기가 종료됩니다.':'내 자리는 AI가 대신합니다.')+'</p>'+block('close','계속하기','gold')+block('leave','나가기','red'));
   if(a==='close')return dismiss();
-  if(a==='pair'){
-    choice=i;sound.ui('click');updateWheel();return;
+  if(a==='income')return session.command({type:a,i,id:b.dataset.id});
+  if(a==='tactics'&&game()?.phase==='prep'){
+    const a=strategy(session);show('tactics',a.title,a.body,a.width);unmount=a.mount?.($('modal'));return;
   }
-  if(a==='pick'||a==='income')return session.command({type:a,i,id:b.dataset.id});
+  if(a==='cinema'){duel.toggle();report.toggle();return}
   if(a==='bag'||a==='holder')return openBag(i);
-  if(a==='equip')return session.command({type:a,i,to:bagTarget});
-  if(a==='unequip')return session.command({type:a,i});
+  if(a==='equip')return session.command({type:a,i,to:bagTarget,slot:Number(b.dataset.gear||0)});
+  if(a==='unequip')return session.command({type:a,i,slot:Number(b.dataset.gear||0)});
+  if(a==='damage'&&lastDamage)return show('damage',lastDamage.round+'라운드 · 피해 분석',analysisView(lastDamage),'wide');
+  if(a==='lab'){
+    const pos=Number(b.dataset.pos),u=Number.isInteger(pos)?unitAt(pos):null;
+    const gear=u?null:b.dataset.items?.split(',').filter(Boolean);
+    return openLab(i,Number(b.dataset.star)||1,u,pos,gear);
+  }
   if(a==='funds')return show('funds','수입 내역',accounting(player()));
   if(['book','help','synergies','synergy','unit'].includes(a)){
     sound.ui('click');const g=guide(a,i,Number(b.dataset.star)||1);
@@ -414,6 +449,7 @@ try{silent=localStorage.getItem('chess:muted')==='1'}catch{}
 paintSound();
 document.querySelector('.motes').innerHTML=Array.from({length:24},(_,i)=>'<i style="left:'+((i*43)%97)+'%;top:'+((i*59)%103)+'%;animation-delay:-'+i*.78+'s;animation-duration:'+(7+i%7)+'s"></i>').join('');
 if(preset&&/^\d{4}$/.test(preset))connectForm(false,preset);
+else if(new URLSearchParams(location.search).has('lab'))openLab(8,2);
 window.addEventListener('pageshow',e=>{if(e.persisted&&session?.room)leave('방에 다시 참가해 주세요.')});
 window.addEventListener('load',()=>{T.forEach(t=>{art(t.id);art(t.id,0)})});
 requestAnimationFrame(frame);
