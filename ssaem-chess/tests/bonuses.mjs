@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {
   create, startBattle, finishBattle, nextRound, incomeDetails, streakGold,
-  MAX_ROUND, START_HP, EXTRA_DAMAGE_ROUND, PVE
+  startingHp, extraDamage, drawDamage, PVE
 } from '../game.js';
 import {accounting, fundsChip} from '../bonusUI.js';
 
@@ -32,9 +32,19 @@ function pay(g) {
     assert.equal(pending.winBonus+pending.lossBonus,0);
   });
 }
-assert.equal(MAX_ROUND,20);
-assert.equal(START_HP,60);
-assert.equal(EXTRA_DAMAGE_ROUND,7);
+assert.deepEqual([2,3,4,5,6,7,8,9,10,11,12,13,14,15,16].map(startingHp),
+  [120,90,75,70,65,60,55,55,50,50,50,50,45,45,45]);
+for(const n of [2,4,8,16]){
+  const names=Array.from({length:n},(_,i)=>String(i));
+  const g=create(names,153,false);
+  assert.equal(g.startHp,startingHp(n));
+  assert(g.players.every(p=>p.hp===g.startHp));
+  assert.equal(create(names,153,true).startHp,startingHp(Math.max(8,n)));
+}
+for(const round of PVE){
+  const g=duel(round);
+  assert.equal(extraDamage(g),0);assert.equal(drawDamage(g),0);
+}
 for (const sign of [-1,1]) {
   for(const [count,gold] of [0,0,1,1,2,3,3,3].entries()){
     assert.equal(streakGold(sign*count),gold);
@@ -96,14 +106,32 @@ for (const sign of [-1,1]) {
   assert.equal(p.gold,75);
 }
 
-for(const [round,damage] of [[5,1],[7,2],[8,3],[20,15]]) {
+for(const [round,damage] of [[5,1],[7,1],[8,1],[9,2],[10,3],[12,5],[14,7],[15,10],[17,16],[20,25],[21,28],[25,40]]) {
   const g=duel(round);
   result(g);
   assert.equal(g.players[1].last.damage,damage);
-  if(round===MAX_ROUND){
-    assert.equal(g.phase,'end');
-    assert.deepEqual(g.players.map(p=>p.last.bonusGold),[0,0]);
+  assert.equal(g.phase,'result');
+  assert.equal(g.players[0].last.dealt,damage);
+  assert.equal(g.players[1].hp,g.startHp-damage);
+  assert.deepEqual(g.players.map(p=>p.last.bonusGold),[1,1]);
+}
+for(const [round,cost] of [[14,0],[15,0],[17,8],[18,9],[20,12],[21,14]]){
+  const g=duel(round);
+  result(g,-1);
+  assert.equal(g.phase,'result');
+  for(const p of g.players){
+    assert.equal(p.last.win,0);assert.equal(p.hp,g.startHp-cost);
+    assert.equal(p.last.damage,cost);assert.equal(p.last.bonusGold,0);
   }
+}
+{
+  // A ghost draws its own pairing, but the real seat pays just once.
+  const g=create(['가','나','다'],921,false);
+  g.round=21;g.pve=false;
+  result(g,-1);
+  assert.equal(g.pairs.filter(m=>m.ghost).length,1);
+  assert(g.players.every(p=>p.hp===g.startHp-14));
+  assert.equal(g.players.find(p=>p.last.ghost).last.dealt,0);
 }
 {
   const g=duel();

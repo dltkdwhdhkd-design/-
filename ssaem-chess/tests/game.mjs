@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 const path = '..';
-const { XP, MAX_ROUND, START_HP, PVE, create, action, sellPrice, startBattle, finishBattle, nextRound, fastForward } = await import('./'+path+'/game.js');
+const { XP, startingHp, PVE, create, action, sellPrice, startBattle, finishBattle, nextRound, fastForward } = await import('./'+path+'/game.js');
 const { T, traits, fight, PERKS } = await import('./'+path+'/battle.js');
 const u = (id,star=1) => ({id,star});
 const num = a => a.filter(Boolean).length;
@@ -17,9 +17,9 @@ function invariants(g){
   count++;
   assert.deepEqual(g,JSON.parse(JSON.stringify(g)));
   const ranks=new Set();
-  assert.ok(g.round>0 && g.round<=MAX_ROUND);
+  assert.ok(Number.isSafeInteger(g.round) && g.round>0);
   for(const p of g.players){
-    assert.ok(Number.isInteger(p.hp)&&p.hp>=0&&p.hp<=START_HP);
+    assert.ok(Number.isInteger(p.hp)&&p.hp>=0&&p.hp<=g.startHp);
     assert.ok(p.level>=1&&p.level<=9);
     assert.ok(p.xp>=0&&p.xp<(XP[p.level]||1));
     assert.ok(Number.isInteger(p.gold)&&p.gold>=0);
@@ -45,7 +45,7 @@ function invariants(g){
 }
 {
   const g=base(),p=g.players[0];
-  assert.equal(p.hp,START_HP);assert.equal(p.gold,6);assert.equal(p.level,1);assert.equal(p.xp,0);
+  assert.equal(p.hp,startingHp(8));assert.equal(p.gold,6);assert.equal(p.level,1);assert.equal(p.xp,0);
   assert.equal(g.players.length,8);
   assert.deepEqual(g,base());
   assert.throws(()=>create([],12));

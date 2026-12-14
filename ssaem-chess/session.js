@@ -211,9 +211,9 @@ export class Session {
         if(!m.active)return;
         let g=null;
         if(this.match){
-          const {players,round,phase,winner,pve,pairs,carousel,draft}=this.match;
+          const {players,round,phase,winner,pve,pairs,carousel,draft,startHp}=this.match;
           const combat=phase==='battle'||phase==='result'||phase==='end';
-          g={round,phase,winner,pve,endReason:this.match.endReason,quickRound:this.match.quickRound,pairs:combat?pairs:pairs.map(({a,b,ghost})=>({a,b,ghost})),carousel,draft,players:players.map((p,j)=>{
+          g={round,phase,winner,pve,startHp,endReason:this.match.endReason,quickRound:this.match.quickRound,pairs:combat?pairs:pairs.map(({a,b,ghost})=>({a,b,ghost})),carousel,draft,players:players.map((p,j)=>{
             const {name,hp,level,perks,board,rank,streak,ready,bot,last,wins,pick,incomeBuff}=p;
             const pub={name,hp,level,perks,board,rank,streak,ready,bot,last,wins,pick,incomeBuff};
             // Only permanent bots show their plan early. A disconnected

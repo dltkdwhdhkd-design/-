@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {T, TRAITS, traits, fight, previewBoard, gearReason, itemById} from '../battle.js';
 import {
   create, action, startBattle, finishBattle, nextRound, advanceCarousel, endMatch,
-  MAX_PLAYERS, MAX_ROUNDS, MAX_ROUND, PVE, EXTRA_DAMAGE_ROUND, XP, ITEMS
+  MAX_PLAYERS, PVE, XP, ITEMS
 } from '../game.js';
 import {owner, ring, seat} from '../orbit.js';
 
@@ -154,9 +154,6 @@ for(const [n,rate] of [1,1,1.15,1.35,1.35,1.5].entries()){
 }
 
 const game=(opening=false)=>create(['가','나','다','라'],7711,false,opening);
-assert.equal(MAX_ROUNDS,20);
-assert.equal(MAX_ROUNDS,MAX_ROUND);
-assert.equal(EXTRA_DAMAGE_ROUND,7);
 assert.equal(XP.reduce((a,b)=>a+b),84);
 for(const phase of ['carousel','prep','battle','result']){
   const g=game(phase==='carousel');
@@ -173,7 +170,7 @@ for(const phase of ['carousel','prep','battle','result']){
   g.players.forEach((p,i)=>assert.deepEqual({...p,rank:0},before.players[i]));
   endMatch(copy);
   assert.deepEqual(g,copy);
-  assert.equal(endMatch(g,'limit'),false);
+  assert.equal(endMatch(g,'host'),false);
   advanceCarousel(g,1e5);
   startBattle(g);finishBattle(g);nextRound(g);
   assert.deepEqual(g,copy);
@@ -190,22 +187,28 @@ for(const phase of ['carousel','prep','battle','result']){
   assert.equal(g.winner,1);
 }
 {
-  // A drawn match cannot run forever. HP still breaks the tie on round 20.
+  // Repeated draws drain HP in late PvP. No round number ends the game.
   const g=game();
-  for(const p of g.players)p.hp=50;
-  g.players[2].hp=59;
+  for(const p of g.players)p.hp=g.startHp-5;
+  g.players[2].hp=g.startHp;
   while(g.phase!=='end'){
-    assert(g.round<=MAX_ROUNDS);
+    assert(g.round<=22);
     assert.equal(g.pve,PVE.includes(g.round));
-    startBattle(g);finishBattle(g);nextRound(g);
+    startBattle(g);finishBattle(g);
+    if(g.round===20){
+      assert.equal(g.phase,'result');
+      assert.deepEqual(g.players.map(p=>p.hp),[11,11,16,11]);
+    }
+    nextRound(g);
   }
-  assert.equal(g.round,20);
-  assert.equal(g.endReason,'limit');
+  assert.equal(g.round,21);
+  assert.deepEqual(g.players.map(p=>p.hp),[0,0,2,0]);
+  assert.equal(g.endReason,'elimination');
   assert.equal(g.winner,2);
   assert.equal(g.players[2].rank,1);
   assert(g.players.every(p=>!p.last.bonusGold));
 }
-for(const [round,loss] of [[5,1],[7,2],[8,3],[20,15]]){
+for(const [round,loss] of [[5,1],[9,2],[15,10],[20,25],[21,28]]){
   const g=create(['가','나'],132,false);
   g.round=round;g.pve=false;
   g.players[0].board[0]=unit(18);
@@ -266,9 +269,9 @@ for(let n=8;n<=16;n++){
 for(const n of [15,16]){
   // Without eliminations, fifteen PvP rounds fit a full round-robin.
   const g=create(names(n),713,false,true),met=new Set();
-  while(g.phase!=='end'){
+  while(g.round<=20){
     if(g.phase==='carousel')advanceCarousel(g,1e5);
-    for(const p of g.players){p.board.fill(null);p.bench.fill(null)}
+    for(const p of g.players){p.board.fill(null);p.bench.fill(null);p.hp=g.startHp}
     startBattle(g);
     if(!g.pve){
       const active=[];
@@ -285,10 +288,13 @@ for(const n of [15,16]){
       assert.equal(active.length,n);
       assert.equal(new Set(active).size,n);
     }
-    finishBattle(g);nextRound(g);
+    finishBattle(g);assert.equal(g.phase,'result');nextRound(g);
   }
+  assert.equal(g.round,21);
   assert.equal(met.size,n*(n-1)/2);
-  assert(g.players.every(p=>p.ghostRounds===n%2));
+  assert.equal(g.players.reduce((s,p)=>s+p.ghostRounds,0),16*(n%2));
+  assert(Math.max(...g.players.map(p=>p.ghostRounds))-Math.min(...g.players.map(p=>p.ghostRounds))<=1);
+  endMatch(g);
   assert.equal(new Set(g.players.map(p=>p.rank)).size,n);
 }
 {
@@ -307,7 +313,7 @@ for(const n of [15,16]){
   endMatch(g);
   assert.deepEqual(out.map(p=>p.rank),[16,15,14,13,12,11]);
 }
-console.log('교사 19명, 시너지 19종, 적중 시점, 20라운드와 방장 종료, 16인 회전판·대진 검증 완료');
+console.log('교사 19명, 시너지 19종, 적중 시점, 20라운드 이후 생존과 방장 종료, 16인 회전판·대진 검증 완료');
 
 // A different skill target must also drive the model's turn and gaze.
 {

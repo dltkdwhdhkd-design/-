@@ -1,8 +1,8 @@
 // Store only single-player matches, never lobby codes, user nicknames or network state.
-import {nextRound,MAX_ROUND} from './game.js';
+import {nextRound} from './game.js';
 import {T,itemById} from './battle.js';
 const slot='ssaem-chess:practice:v1';
-const valid=n=>Number.isInteger(n)&&n>=1&&n<=MAX_ROUND;
+const valid=n=>Number.isSafeInteger(n)&&n>=1;
 const card=u=>u===null||Number.isInteger(u?.id)&&T[u.id]&&[1,2,3].includes(u.star)&&(!u.item||itemById(u.item))&&(!u.item2||itemById(u.item2));
 function validSave(data){
   const {g,total,elapsed,rate,rounds}=data;

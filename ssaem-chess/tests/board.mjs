@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {Session} from '../session.js';
-import {create,MAX_ROUND} from '../game.js';
+import {create,teamHp} from '../game.js';
 import {fight,T} from '../battle.js';
 import {storePractice,readPractice,resumePractice} from '../practice.js';
 import {damageSummary} from '../damage.js';
@@ -63,17 +63,28 @@ const replay=fight(s.match.players[0],{monster:1},a.seed);
 assert.equal(s.total,replay.duration+.15);
 s.anchor-=100;s.advance();assert.equal(s.match.phase,'result');
 cycle([{round:1,win:1,summary:damageSummary(replay,0,1)}]);
-// A result saved under the previous round limit must not pay out round 21.
+// A result checkpoint pays the next round once, including at the old boundary.
 {
   const data=readPractice(),restored=make();
-  data.g.round=MAX_ROUND;
-  const gold=data.g.players.map(p=>p.gold);
+  data.g.round=20;
+  const hero=data.g.players[0],gold=hero.gold;
   resumePractice(restored,data);
-  assert.equal(restored.match.round,MAX_ROUND);
-  assert.equal(restored.match.phase,'end');
-  assert.equal(restored.match.endReason,'limit');
-  assert.deepEqual(restored.match.players.map(p=>p.gold),gold);
-  restored.destroy();
+  assert.equal(restored.match.round,21);
+  assert.equal(restored.match.phase,'prep');
+  assert.equal(hero.gold,gold+hero.income);
+  assert(hero.last.paid);
+  const records=[{round:21,win:1,summary:damageSummary(replay,0,21)}];
+  assert(storePractice(restored,records));
+  const saved=readPractice();
+  assert.equal(saved.g.round,21);
+  assert.equal(saved.rounds[0].round,21);
+  const next=make();
+  resumePractice(next,saved);
+  assert.equal(next.match.players[0].gold,hero.gold);
+  assert.equal(teamHp(next.match),55);
+  delete next.match.startHp;
+  assert.equal(teamHp(next.match),60);
+  next.destroy();restored.destroy();
 }
 assert.equal(storePractice({mode:'host',match:s.match},[]),false);
 s.match.phase='end';storePractice(s,[]);assert.equal(readPractice(),null);

@@ -55,7 +55,7 @@ export function finale(session,history=[],rankingHTML=''){
   const action=session.mode==='guest'?'<p>방장이 재경기를 시작하면 함께 참가합니다.</p>':
     `<button data-do="again" class="gold">${icon('roll')}다시 한 판</button>`;
   return `<div class="finale${p.rank===1?' fin-won':''}">
-    ${g.endReason==='host'||g.endReason==='limit'?`<p class="fin-rule">${g.endReason==='host'?'방장이 경기를 종료했습니다.':'최종전이 끝났습니다.'} 체력 → 대전 승수 → 출전 전력 순으로 순위를 정하고, 모두 같으면 추첨합니다.</p>`:''}
+    ${g.endReason==='host'||g.players.every(p=>p.hp===0)?`<p class="fin-rule">${g.endReason==='host'?'방장이 경기를 종료했습니다.':'마지막 팀들이 동시에 탈락했습니다.'} 체력 → 대전 승수 → 출전 전력 순으로 순위를 정하고, 모두 같으면 추첨합니다.</p>`:''}
     <section class="fin-banner"  aria-label="경기 결과">
       <div class="fin-place">${icon(p.rank===1?'crown':'medal')}<small>${host?'우승 팀':'내 순위'}</small><strong>${Number(p.rank)}<span>위</span></strong>${eliminated}</div>
       <div class="fin-record">

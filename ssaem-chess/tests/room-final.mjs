@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {Session} from '../session.js';
 import {classroom} from './classroom.js';
 import {Room} from '../net.js';
-import {create,MAX_ROUND} from '../game.js';
+import {create} from '../game.js';
 import {fight} from '../battle.js';
 
 const nop=()=>{};
@@ -14,10 +14,12 @@ const nop=()=>{};
     host.start();
     const old=host.match;
     host.anchor-=1000;host.advance();
-    old.round=MAX_ROUND;old.pve=false;
+    old.round=21;old.pve=false;
+    for(const p of old.players){p.board.fill(null);p.bench.fill(null);p.hp=1}
+    old.players[0].board[3]={id:1,star:1};
     host.begin();
     host.anchor-=1000;host.advance();
-    assert.equal(old.phase,'end');
+    assert.equal(old.phase,'end');assert.equal(old.endReason,'elimination');assert.equal(old.winner,0);
     assert.equal(guest.match.winner,old.winner);
     assert.equal(guest.epoch,1);
     host.members[1].active=false;

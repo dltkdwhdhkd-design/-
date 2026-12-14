@@ -2,7 +2,7 @@
 // Movement paths and interception points are computed once by the host.
 const tau=Math.PI*2;
 export const CAROUSEL_TIME=10;
-export const CAROUSEL_ROUNDS=Object.freeze([1,5,10,15,20]);
+export const isCarouselRound=round=>round===1||round>0&&round%5===0;
 export const owner=g=>g.draft.order[g.draft.turn];
 export const canCollect=(g,i)=>g.phase==='carousel'&&owner(g)===i&&g.draft.taken===-1;
 const polar=(a,r)=>({x:.5+Math.sin(a)*r,y:.5-Math.cos(a)*r});

@@ -18,6 +18,10 @@ for(const s of ['3승 1무 1패','3회','배혜진','t09_s2.webp','1,218','채�
 const losing=history.map(r=>({...r,hp:r.round===6?0:60}));
 assert(renders('guest',losing).includes('6R 탈락'));
 assert(!renders('guest',[{...losing.at(-1),round:7}]).includes('탈락'));
+for(const p of players)p.hp=0;
+assert(renders('guest',losing).includes('동시에 탈락'));
+players[1].hp=1;
+assert(!renders('guest',losing).includes('동시에 탈락'));
 const empty=renders('guest',[],1);
 assert(!empty.includes('data-do="again"')&&!empty.includes('data-do="recap"'));
 assert(empty.includes('방장이 재경기')&&empty.includes('data-do="leave"')&&empty.includes('출전한 선생님이 없습니다'));

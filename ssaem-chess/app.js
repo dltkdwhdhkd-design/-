@@ -5,7 +5,7 @@ import {finale} from './finale.js';
 import {mountLab,damageSummary,analysisView} from './damage.js';
 import {Report} from './report.js';
 import {T,PERKS,TRAITS,traits,fight,TACTIC_SECONDS} from './battle.js';
-import {MAX_PLAYERS,MAX_ROUND,START_HP,XP,sellPrice,itemById} from './game.js';
+import {MAX_PLAYERS,startingHp,teamHp,extraDamage,drawDamage,XP,sellPrice,itemById} from './game.js';
 import {listGuests,forgetGuest} from './guest-backup.js';
 import {listHosts,claimHost,attachHost} from './host-backup.js';
 import {Session,clean} from './session.js';
@@ -285,11 +285,13 @@ function lobby(){
     return '<div '+attr+' class="'+(!p?'muted':p===me?'mine':'')+'">'+num+(p?'<b>'+esc(p.name)+'</b>'+(p===me?'<small>나</small>':''):'빈자리')+'</div>';
   }).join('');
   const min=s.fill?1:2,short=s.members.length<min,scroll=modal==='lobby'?$('modal').scrollTop:0;
+  const teamCount=s.fill?Math.max(8,s.members.length):s.members.length;
+  const health=short?'':'<small>시작 체력 '+startingHp(teamCount)+'</small>';
   show('lobby',host?'대기실 · 방장 관전':'대기실 · 참가자',
     '<section class="lobby"><p class="tiny">방 코드</p><div class="roomcode"><b class="code">'+(host&&!share?'····':esc(s.code))+'</b>'+btn('invite',icon('copy')+'고정 주소 복사','',share?'':'disabled')+'</div>'+
     '<p class="note" role="status"><span class="'+color+'">'+esc(s.detail)+'</span></p>'+
     (host&&share?'<p class="desk-help">모두 같은 주소로 접속하고 위 방 코드를 입력하세요. 이 PC에서는 빈자리를 누르면 학생용 새 탭이 열립니다.</p>':'')+
-    '<div class="phead"><span>참가자 '+s.members.length+' / '+MAX_PLAYERS+'</span><small>준비 '+Number(s.roundTime)+'초</small></div><div class="guests">'+list+'</div>'+
+    '<div class="phead"><span>참가자 '+s.members.length+' / '+MAX_PLAYERS+'</span>'+health+'<small>준비 '+Number(s.roundTime)+'초</small></div><div class="guests">'+list+'</div>'+
     (host?'<label class="check"><input type="checkbox" id="fill" '+(s.fill?'checked':'')+'>8명 미만이면 AI로 8명까지 채우기</label><p class="note">'+
       (short?'참가자 '+min+'명부터 시작할 수 있습니다. ':'')+'경기가 끝날 때까지 방장 화면을 열어 두세요.</p>'+
       btn('begin',icon('play')+'경기 시작','block gold',short||s.status==='error'?'disabled':''):
@@ -325,13 +327,13 @@ function changed(kind,fx){
 // This dialog can open over the live carousel without unmounting it.
 function manage(action=''){
   if(!observing()||!game()||game().phase==='end')return;
-  const dialog=$('control'),g=game(),final=g.round===MAX_ROUND;
+  const dialog=$('control'),g=game();
   const text=action==='match'?'경기를 지금 끝낼까요?':action==='round'?'이번 라운드를 끝낼까요?':'방장 진행 관리';
   const choice=action==='match'?
     '<p>진행 중인 전투는 반영하지 않고, 지금까지의 성적으로 전원에게 최종 순위를 보여 줍니다. 같은 방에서 다시 시작할 수 있습니다.</p><p>체력 → 대전 승수 → 출전 전력 순으로 비교하고 모두 같으면 추첨합니다.</p>'+block('finishMatch','경기 종료 확정','red'):
-    action==='round'?'<p>남은 선택은 자동으로 처리하고 이번 전투의 승패, 피해, 보상을 바로 계산합니다.</p><p>'+(final?'최종전입니다. 정산 후 최종 순위를 발표합니다.':'결과를 보여 준 뒤 다음 라운드로 넘어갑니다. 생존 팀이 한 팀 이하면 경기가 끝납니다.')+'</p>'+block('finishRound','라운드 종료 확정','gold'):
+    action==='round'?'<p>남은 선택은 자동으로 처리하고 이번 전투의 승패, 피해, 보상을 바로 계산합니다.</p><p>두 팀 이상 살아남으면 다음 라운드로 이어집니다.</p>'+block('finishRound','라운드 종료 확정','gold'):
     '<p>라운드 종료는 이번 전투를 정산합니다. 경기 종료는 즉시 최종 순위를 확정합니다.</p>'+block('askRound','이번 라운드 종료','gold')+block('askMatch','경기 종료','red');
-  dialog.innerHTML='<small>방 '+esc(session.code)+' &nbsp; · &nbsp; '+g.round+' / '+MAX_ROUND+' 라운드</small><h2 id="controlTitle">'+text+'</h2>'+choice+block('keepPlaying',action?'취소':'관전 계속하기');
+  dialog.innerHTML='<small>방 '+esc(session.code)+' &nbsp; · &nbsp; '+g.round+'라운드</small><h2 id="controlTitle">'+text+'</h2>'+choice+block('keepPlaying',action?'취소':'관전 계속하기');
   dialog.dataset.round=g.round;dialog.dataset.epoch=session.epoch;
   if(!dialog.open)dialog.showModal();
   dialog.querySelector('[data-do=keepPlaying]').focus({preventScroll:true});
@@ -382,7 +384,7 @@ function rankList(end=false){
     const focus=observing()&&!end?i===watch:i===session.me;
     return '<div class="rank '+(focus?'me ':'')+(p.rank&&!end?'out':'')+'"><span class="num">'+(p.rank||k+1)+'</span>'+
       '<div class="place"><div class="line"><b>'+esc(p.name)+(i===session.me&&p.name!=='나'?' (나)':'')+'</b>'+mark+
-      '<span>'+(end?Number(p.wins)+'승 &nbsp; ':'')+icon('heart')+Number(p.hp)+'</span></div><div class="track"><i style="width:'+Math.min(100,p.hp*100/START_HP)+'%"></i></div></div></div>';
+      '<span>'+(end?Number(p.wins)+'승 &nbsp; ':'')+icon('heart')+Number(p.hp)+'</span></div><div class="track"><i style="width:'+Math.min(100,p.hp*100/teamHp(g))+'%"></i></div></div></div>';
   }).join('');
 }
 function finishRecord(){
@@ -592,7 +594,10 @@ function render(){
     $('go').disabled=!pre||!p.hp;$('go').classList.toggle('gold',pre&&!p.ready);
     html('go',!p.hp?'관전 중':!pre?(battle?'전투 중':'결과'):(p.ready?'준비 취소':icon(solo?'play':'check')+(solo?'전투 시작':'준비 완료')));
   }
-  html('round',(g.round===MAX_ROUND?'최종전':Number(g.round)+' / '+MAX_ROUND+'R')+'<em>'+(host?'방장 관전':g.pve?'몬스터':'대전')+'</em>');
+  const extra=extraDamage(g),draw=drawDamage(g);
+  const mode=host?'방장 관전':g.pve?'몬스터':'대전';
+  html('round',Number(g.round)+'R<em>'+mode+(extra?' · 패배 피해 +'+extra:'')+'</em>');
+  $('round').title='시작 체력 '+teamHp(g)+' · 패배 시 남은 적 수만큼 피해'+(extra?' + '+extra:'')+(draw?' · 무승부 시 양쪽 체력 −'+draw:'');
   $('phase').textContent=pre?'준비':battle?'전투':'결과';
   $('speed').hidden=!solo;$('speed').textContent=s.rate+'×';
   html('mstat',lastDamage&&pre?btn('damage','피해 분석','analyze'):'출전 '+fielded+' / '+Number(p.level)+(p.streak?' · '+Math.abs(p.streak)+(p.streak>0?'연승':'연패'):''));

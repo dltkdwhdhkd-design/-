@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {T,fight} from '../battle.js';
-import {create,MAX_ROUND} from '../game.js';
+import {create} from '../game.js';
 import {damageSummary,practice,analysisView} from '../damage.js';
 import {Session} from '../session.js';
 
@@ -18,7 +18,7 @@ for(let k=0;k<32;k++){
   const s=new Session('solo',()=>{},()=>{});
   try{
     const g=s.match=create(['A','B'],7218+k,false,false);
-    g.round=k===0?MAX_ROUND:4;g.pve=false;g.pairRound=g.round;
+    g.round=k===0?21:4;g.pve=false;g.pairRound=g.round;
     g.pairs=[{a:0,b:1,ghost:false,seed:4059+k}];
     g.players.forEach((p,i)=>{
       p.level=4;
@@ -49,8 +49,7 @@ for(let k=0;k<32;k++){
     assert.equal(g.phase,'battle');
     s.elapsed=()=>s.total+.01;
     s.advance();
-    if(!k)assert.equal(g.phase,'end');
-    else assert.equal(g.phase,'result');
+    assert.equal(g.phase,'result');
   }finally{s.destroy()}
 }
 console.log('42 training scenarios, 32 battles,',contacts,'hits, exact HP totals and round clocks verified');

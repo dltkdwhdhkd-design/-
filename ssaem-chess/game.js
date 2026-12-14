@@ -2,8 +2,8 @@
 import { T, TRAITS, PERKS, ITEMS, itemById, equipment, traits, fight, monsterBoard, previewBoard, planFlank } from './battle.js';
 
 export { ITEMS, itemById };
-import {owner,openTurn,pursue,CAROUSEL_TIME,CAROUSEL_ROUNDS} from './orbit.js';
-export {CAROUSEL_TIME,CAROUSEL_ROUNDS};
+import {owner,openTurn,pursue,CAROUSEL_TIME,isCarouselRound} from './orbit.js';
+export {CAROUSEL_TIME,isCarouselRound};
 export const INCOME_BUFFS = [
   ['grant','학급 지원금','지금 1골드를 받고 매 라운드 1골드를 더 받습니다.','coin','#ffbf59'],
   ['interest','저축 장려금','다음 라운드부터 보유한 10골드마다 추가 이자 1골드를 받습니다. 최대 3골드입니다.','savings','#65d1a3'],
@@ -32,11 +32,14 @@ export function incomeDetails(p) {
 
 export const XP = Object.freeze([0, 2, 4, 6, 8, 10, 14, 18, 22, 0]);
 export const MAX_PLAYERS = 16;
-export const MAX_ROUNDS = 20;
-export const MAX_ROUND = MAX_ROUNDS;
-export const START_HP = 60;
-export const EXTRA_DAMAGE_ROUND = 7;
 export const PVE = Object.freeze([1, 2, 6, 11, 16]);
+// Short fields concentrate losses on fewer teams. Set the health budget
+// once at creation, including fill bots. Never rescale it on elimination.
+export const startingHp=count=>5*Math.round(7+33/count);
+// Old checkpoints predate the per-room budget. Keep their original scale.
+export const teamHp=g=>g.startHp??60;
+export const extraDamage=g=>g.pve?0:Math.max(0,g.round-8)+2*Math.max(0,g.round-14);
+export const drawDamage=g=>g.round>=17?Math.ceil(extraDamage(g)/2):0;
 const TRAINING = [3, 7, 12];
 const LEVEL_CAP = XP.length - 1;
 const B = 28, S = 9, N = B + S;
@@ -96,7 +99,7 @@ export function create(names, seed, fill = true, opening = false) {
   const count = fill || names.length === 1 ? Math.max(8,names.length) : names.length;
   const g = {
     seed: Number(seed) >>> 0, rng: (Number(seed) >>> 0) || 0xa4c31ef7,
-    round: 1, pve: true, phase: 'prep', winner: -1, pairs: [], players: [],
+    round: 1, pve: true, phase: 'prep', winner: -1, pairs: [], players: [], startHp:startingHp(count),
     meetings: Array.from({ length: count }, () => Array(count).fill(0))
   };
   const plans = shuffle(g, PLANS.map((_, i) => i));
@@ -106,7 +109,7 @@ export function create(names, seed, fill = true, opening = false) {
     let name = bot ? bots.shift() : String(names[i]).trim().slice(0, 16) || '참가자 ' + (i + 1);
     if (bot) while (names.includes(name) || g.players.some(q => name === q.name)) name += '봇';
     const p = {
-      name, bot, hp: START_HP, gold: 6, income: 6, level: 1, xp: 0,
+      name, bot, hp: g.startHp, gold: 6, income: 6, level: 1, xp: 0,
       board: Array(B).fill(null), bench: Array(S).fill(null),
       shop: [], locked: false, locks: Array(5).fill(false), streak: 0, perks: [], choices: [], ready: bot,
       items: [], pick: -1, incomeBuff: null, incomeChoices: [], freeRolls: 0,
@@ -454,7 +457,7 @@ function arrange(p, plan) {
 function shopBot(g, index) {
   const p = g.players[index], plan = PLANS[p.plan] ?? PLANS[index % PLANS.length];
   p.ready = false;
-  const urgent = p.hp <= START_HP * .3 || g.round >= MAX_ROUNDS - 4;
+  const urgent = p.hp <= teamHp(g) * .3 || g.round >= 16;
   // A free reroll provides extra buying opportunities, so leave enough gold
   // for interest and XP before filling the bench with distant upgrades.
   const coupon = p.incomeBuff === 'coupon' && !urgent;
@@ -699,13 +702,15 @@ export function endMatch(g, reason = 'host') {
 export function finishBattle(g) {
   if (g.phase !== 'battle') return;
   const live = g.players.filter(p => p.hp > 0 && !p.rank);
-  const extra = g.pve ? 0 : Math.max(0, g.round - EXTRA_DAMAGE_ROUND + 1);
+  const extra=extraDamage(g),draw=drawDamage(g);
   for (const { a, b, seed, ghost } of g.pairs) {
     const pa = g.players[a], pb = b < 0 ? { monster: g.round } : g.players[b];
     const { winner, remaining } = fight(pa, pb, seed, false);
     const win = winner < 0 ? 0 : winner === 0 ? 1 : -1;
-    const aDamage = win < 0 ? remaining[1] + extra : 0;
-    const bDamage = win > 0 && !ghost && b >= 0 ? remaining[0] + extra : 0;
+    // Late draws chip away at both teams, even on two empty boards.
+    // A ghost can never cost its owner HP in someone else's fight.
+    const aDamage = win < 0 ? remaining[1] + extra : win === 0 ? draw : 0;
+    const bDamage = ghost || b < 0 ? 0 : win > 0 ? remaining[0] + extra : win === 0 ? draw : 0;
     settle(pa, b, win, aDamage, bDamage, ghost, g.pve);
     if (g.carousel && g.pve && win === 1) {
       // Draw from equipment not yet owned, so the five monster rewards offer
@@ -719,8 +724,7 @@ export function finishBattle(g) {
     }
     if (b >= 0 && !ghost) settle(pb, a, win ? -win : 0, bDamage, aDamage, false, false);
   }
-  if (g.round >= MAX_ROUNDS) endMatch(g, 'limit');
-  else if (live.filter(p => p.hp > 0).length < 2) endMatch(g, 'elimination');
+  if (live.filter(p => p.hp > 0).length < 2) endMatch(g, 'elimination');
   else {
     rankPlayers(g, false);
     g.phase = 'result';
@@ -739,8 +743,6 @@ export function finishBattle(g) {
 
 export function nextRound(g) {
   if (g.phase !== 'result') return;
-  // Older practice saves can already contain a settled final round.
-  if (g.round >= MAX_ROUNDS) { endMatch(g, 'limit'); return; }
   g.round++;
   g.pve = PVE.includes(g.round);
   g.pairs = [];
@@ -760,17 +762,20 @@ export function nextRound(g) {
       p.choices = shuffle(p, options).slice(0, 3);
     } else p.choices = [];
   }
-  if (g.carousel && CAROUSEL_ROUNDS.includes(g.round)) openCarousel(g);
+  if (g.carousel && isCarouselRound(g.round)) openCarousel(g);
   else prepare(g);
 }
 
 // Once the last human is out, compute the final standings without replaying bots.
 export function fastForward(g) {
   if (g.players.some(p => !p.bot && p.hp > 0 && !p.rank)) return;
-  for (let i = 0; i <= MAX_ROUND && g.phase !== 'end'; i++) {
+  // After the final PvE wave every pairing costs at least one team HP,
+  // including draws. Resolve the remaining games until elimination.
+  while (g.phase !== 'end') {
     if (g.phase === 'result') nextRound(g);
     if (g.phase === 'carousel') advanceCarousel(g,1e5);
     if (g.phase === 'prep') startBattle(g);
-    if (g.phase === 'battle') finishBattle(g);
+    if (g.phase !== 'battle') throw new Error('진행할 수 없는 경기 상태입니다.');
+    finishBattle(g);
   }
 }

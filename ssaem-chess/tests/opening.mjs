@@ -5,7 +5,7 @@ import {classroom} from './classroom.js';
 import {owner} from '../orbit.js';
 import {
   create,action,startBattle,finishBattle,nextRound,advanceCarousel,CAROUSEL_TIME,
-  CAROUSEL_ROUNDS,ITEMS,INCOME_BUFFS,itemById,buffById,incomeDetails
+  isCarouselRound,ITEMS,INCOME_BUFFS,itemById,buffById,incomeDetails
 } from '../game.js';
 
 const names=Array.from({length:8},(_,i)=>'참가자'+i);
@@ -42,7 +42,7 @@ assert(!itemById('__proto__')&&!buffById('constructor'));
   const g=draft(8);
   assert.equal(g.phase,'carousel');
   assert.deepEqual(g,draft(8));
-  assert.deepEqual(CAROUSEL_ROUNDS,[1,5,10,15,20]);
+  assert.deepEqual(Array.from({length:32},(_,i)=>i+1).filter(isCarouselRound),[1,5,10,15,20,25,30]);
   assert.equal(new Set(g.carousel.map(x=>x.id)).size,9);
   assert.equal(new Set(g.carousel.map(x=>x.item)).size,9);
   const [first,second]=g.draft.order;
@@ -359,7 +359,7 @@ for(let season=0;season<30;season++){
   g.players[0].bot=true;
   const owned=Array(g.players.length).fill(0);
   while(g.phase!=='end'){
-    assert.equal(g.phase==='carousel',CAROUSEL_ROUNDS.includes(g.round));
+    assert.equal(g.phase==='carousel',isCarouselRound(g.round));
     if(g.phase==='carousel'){
       const order=g.draft.order.slice();
       assert.equal(new Set(g.carousel.map(c=>c.item)).size,9);
