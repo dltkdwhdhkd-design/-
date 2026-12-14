@@ -106,14 +106,16 @@ var Net = (function(){
     if(r.host)out.set(new Uint8Array(await sub.sign(sig,r.sign.key,out.subarray(0,-64))),out.length-64);
     return out;
   }
-  async function unpack(r,b){
-    if(b.length>96000 || b.length<(r.host?29:93) || b[0]>1)return;
-    const raw=r.host?b:b.subarray(0,-64);
+  async function unpack(r,b,live=false){
+    const fromPlayer=r.host || live;
+    if(b.length>96000 || b.length<(fromPlayer?29:93) || b[0]>1 || (live&&(b.length>2500||b[0])))return;
+    const raw=fromPlayer?b:b.subarray(0,-64);
     let data=new Uint8Array(await sub.decrypt({name:'AES-GCM',iv:raw.slice(1,13),additionalData:raw.slice(0,1)},r.key,raw.slice(13)));
     if(raw[0])data=await unzip(data);
     const msg=JSON.parse(dec.decode(data));
     if(!msg || !validId(msg.id) || !Number.isSafeInteger(msg.b) || !Number.isSafeInteger(msg.n))return;
-    if(!r.host){
+    if(live && (msg.t!=='p' || !msg.p?.c || msg.p.st!=='race'))return;
+    if(!fromPlayer){
       let key=r.verifier;
       if(!key){
         if(msg.t!=='ok'||msg.to!==r.id||msg.echo!==r.nonce||typeof msg.pub!=='string'|| !/^04[0-9a-f]{128}$/.test(msg.pub))return;
@@ -255,8 +257,8 @@ var Net = (function(){
   }
   function connect(r,i){
     if(dead(r)||r.sockets.has(i))return;
-    const topics=(r.host?['up']:['to/'+r.id,'down']).map(t=>r.topic+t);
-    const s=GPBroker(servers[i],topics,(topic,b)=>incoming(r,i,b),up=>{
+    const topics=(r.host?['up','live']:['to/'+r.id,'down','live']).map(t=>r.topic+t);
+    const s=GPBroker(servers[i],topics,(topic,b)=>incoming(r,i,b,null,topic===r.topic+'live'),up=>{
       if(dead(r))return;
       if(up && !r.host)hello(r,i);
       status(r);
@@ -299,11 +301,74 @@ var Net = (function(){
       if(!r.closed)publish(r,i,'up',b);
     }
   }
-  async function incoming(r,via,bytes,rtcSide){
+  // While the roster is small a driver's existing encrypted uplink doubles
+  // as a motion update for classmates on that broker. Only a pose for a
+  // confirmed driver in this race can be previewed. The host still owns
+  // the roster, clock, grid, crew orders, lap count, finishes and results.
+  function preview(r,id,boot,v){
+    const old=r.byId.get(id);
+    if(!old || old.boot!==boot || old.isMe || old.p.host || !old.p.c || !v?.c ||
+       old.p.rid!==v.rid || old.p.st!=='race' || old.p.fin || old.p.sq>=v.sq ||
+       v.sq>old.base+25 || (old.preview && old.preview.sq>=v.sq))return;
+    old.preview={sq:v.sq,c:v.c,d:v.d};
+    if(!r.previewTimer)r.previewTimer=setTimeout(()=>{
+      r.previewTimer=0;
+      if(!r.closed && r.lastRows)display(r);
+    },12);
+  }
+  function display(r){
+    r.onSnap(r.lastRows.map(x=>({id:x.id,isMe:x.isMe,p:x.preview?
+      Object.assign({},x.p,{c:x.preview.c,d:x.preview.d,sq:'v'+x.preview.sq}):x.p})));
+  }
+  function install(r,rows){
+    if(r.previewTimer){clearTimeout(r.previewTimer);r.previewTimer=0}
+    const byId=new Map();
+    for(const row of rows){
+      const prev=r.byId.get(row.id);
+      row.base=row.p.sq;
+      if(prev && prev.boot===row.boot && prev.p.rid===row.p.rid && row.p.st==='race' &&
+         !row.p.fin && prev.preview && prev.preview.sq>row.base)row.preview=prev.preview;
+      byId.set(row.id,row);
+    }
+    r.byId=byId;r.lastRows=rows;display(r);
+  }
+  // Bundle only changed positions between full snapshots. For larger rooms
+  // this saves every device from decrypting a separate stream for each car.
+  function enqueue(r,p){
+    if(r.pres.st!=='race' || p.p.st!=='race' || !p.p.c || p.p.fin)return;
+    r.moved.set(p.id,[p.id,p.boot,p.p.sq,p.p.rid,p.p.c,p.p.d,p.route]);
+    if(r.flush || r.sendingDelta)return;
+    const wait=r.people.size>8?34:17;
+    if(Date.now()-r.sent+wait>=94)return;
+    r.flush=setTimeout(async()=>{
+      r.flush=0;
+      if(r.closed || !r.moved.size || r.pres.st!=='race' || Date.now()-r.sent>91)return;
+      const batch=Array.from(r.moved.values());
+      r.moved.clear();
+      for(const [id,boot,sq,rid,c,d] of batch)preview(r,id,boot,{sq,rid,c,d});
+      const directPeers=[],relays=new Set();
+      for(const other of r.people.values()){
+        if(!other.p || other.p.st!=='race' || (batch.length===1&&batch[0][0]===other.id))continue;
+        if(other.dc || peerRoute(other.route))directPeers.push(other);
+        else if(r.people.size>8 || batch.some(x=>x[6]!==other.route))relays.add(other.route);
+      }
+      if(!directPeers.length && !relays.size)return;
+      r.sendingDelta=true;
+      try{
+        const data=await pack(r,frame(r,'move',{v:batch.map(x=>x.slice(0,6))}));
+        if(r.closed)return;
+        for(const other of directPeers){
+          if(peerRoute(other.route))publish(r,other.route,'down',data);else direct(other,data);
+        }
+        for(const i of relays)publish(r,i,'down',data);
+      }finally{r.sendingDelta=false}
+    },wait);
+  }
+  async function incoming(r,via,bytes,rtcSide,live=false){
     if(r.closed || r.pending>=96 || (!r.host && r.server.route!==null && via!=='rtc' && via!==r.server.route))return;
     r.pending++;
     try{
-      const m=await unpack(r,bytes);
+      const m=await unpack(r,bytes,live);
       if(!m||r.closed||m.id===r.id)return;
       const now=Date.now();
       if(r.host){
@@ -336,8 +401,14 @@ var Net = (function(){
         p.delay=Number.isSafeInteger(m.delay) && m.delay>0 && m.delay<10000 && v.st==='race'?m.delay:0;
         if(!p.p || v.st!==p.p.st || v.sa!==p.p.sa || String(v.seat)!==String(p.p.seat))r.changed=true;
         p.p=v;
+        enqueue(r,p);
       }else{
         const s=r.server;
+        if(live){
+          const base=r.byId.get(m.id);
+          if(base && base.boot===m.b && m.id!==s.id)preview(r,m.id,m.b,gpValidate(m.p,false,m.id));
+          return;
+        }
         if(s.id && (m.id!==s.id || m.b<s.boot))return;
         if(m.t==='ok' && m.to===r.id && m.echo===r.nonce && via!=='rtc'){
           if(s.route!==null && s.route!==via)return;
@@ -353,13 +424,23 @@ var Net = (function(){
         if(m.t==='answer' && s.pc && m.a===s.attempt && m.to===r.id && typeof m.sdp==='string' && m.sdp.length<12000){
           s.pc.setRemoteDescription({type:'answer',sdp:m.sdp}).catch(()=>{});return;
         }
+        if(m.t==='move' && m.n>s.last && Array.isArray(m.v) && m.v.length<=16){
+          for(const row of m.v){
+            if(!Array.isArray(row) || row.length!==6)continue;
+            const [id,boot,sq,rid,c,d]=row;
+            if(!validId(id) || !Number.isSafeInteger(sq) || !Array.isArray(c) || c.length!==6 ||
+               !c.every(Number.isFinite) || Math.abs(c[2])>7 || !Number.isFinite(d))continue;
+            preview(r,id,boot,{sq,rid,c,d});
+          }
+          return;
+        }
         if(m.t!=='snap'||m.n<=s.last||!Array.isArray(m.rows)||!m.rows.length||m.rows.length>49)return;
         const list=[],ids=new Set();
         for(const row of m.rows){
           if(!Array.isArray(row)||!validId(row[0])||ids.has(row[0]))return;
           const [id,p]=row,v=gpValidate(p,id===s.id,id);
           if(!v)continue;
-          ids.add(id);list.push({id,isMe:id===r.id,p:v});
+          ids.add(id);list.push({id,isMe:id===r.id,p:v,boot:row[2]});
           // Only the first echo of a given update counts. Both timestamps use
           // the same local monotonic clock, including the host's send interval.
           if(id===r.id && v.st==='race' && r.times.has(v.sq)){
@@ -376,7 +457,8 @@ var Net = (function(){
         s.seen=now;s.last=m.n;
         if(via==='rtc')s.rtcAt=now;
         if(!r.open)status(r);
-        r.onSnap(list);
+        r.share=m.share===true;
+        install(r,list);
       }
     }catch{ /* Unrelated, malformed, stale, or unauthenticated packets are dropped. */ }
     finally{r.pending--}
@@ -389,12 +471,14 @@ var Net = (function(){
       const age=now-p.seen;
       if(age>(p.p?.st==='left'?650:15000)){stopDirect(p);r.people.delete(id);continue}
       if(!p.p)continue;
-      rows.push([id,p.p]);
+      rows.push([id,p.p,p.boot]);
       if(p.p.st!=='left')people.push(p);
     }
-    r.onSnap(rows.map(([id,p])=>({id,isMe:id===r.id,p})));
+    r.moved.clear();
+    if(r.flush){clearTimeout(r.flush);r.flush=0}
+    install(r,rows.map(([id,p,boot])=>({id,isMe:id===r.id,p,boot})));
     if(!people.length)return;
-    const msg=frame(r,'snap',{rows});
+    const msg=frame(r,'snap',{rows,share:r.people.size<=8});
     const data=await pack(r,msg,people.every(x=>x.zip));
     if(r.closed)return;
     const relays=new Set();
@@ -410,11 +494,12 @@ var Net = (function(){
     }else if(r.delay){r.samples=[];r.delay=0;r.times.clear()}
     const b=await pack(r,msg);
     if(r.closed)return;
-    if(!direct(s,b) || now-(s.rtcAt||0)>1800 || r.pres.st==='left')publish(r,s.route,'up',b);
+    const live=r.share && msg.p.st==='race' && !!msg.p.c && !peerRoute(s.route) && b.length<2500;
+    if(!direct(s,b) || now-(s.rtcAt||0)>1800 || r.pres.st==='left')publish(r,s.route,live?'live':'up',b);
   }
   function pump(r){
     const now=Date.now();
-    if(r.closed||!r.key||r.sending||now-r.sent<93||(!r.host && !r.opened))return;
+    if(r.closed||!r.key||r.sending||now-r.sent<(r.host?93:65)||(!r.host && !r.opened))return;
     if(!r.pres.st && !r.pres.tv)return;
     const racing=r.pres.st==='race'||r.pres.race||r.pres.st==='left';
     if(!racing && !r.changed && now-r.sent<(r.host?600:1000))return;
@@ -443,7 +528,7 @@ var Net = (function(){
     let resolve,reject;
     const ready=new Promise((ok,bad)=>{resolve=ok;reject=bad});
     const r={code,id,host,onSnap,open:false,opened:false,closed:false,dirty:true,changed:true,seq:0,sq:0,sent:0,
-      ready,resolve,reject,label:'온라인 방 여는 중…',boot:Date.now(),nonce:random(12),people:new Map(),sockets:new Map(),times:new Map(),samples:[],delay:0,
+      ready,resolve,reject,label:'온라인 방 여는 중…',boot:Date.now(),nonce:random(12),people:new Map(),sockets:new Map(),times:new Map(),byId:new Map(),moved:new Map(),samples:[],delay:0,
       pres:{},server:{route:null,seen:0,last:0},pending:0,helloAt:0};
     r.setPresence=p=>{
       if(!r.host || !tv || p.st!==r.pres.st || p.rid!==r.pres.rid || p.race!==r.pres.race || p.ended!==r.pres.ended)r.changed=true;
@@ -454,7 +539,7 @@ var Net = (function(){
     r.advertise=()=>{};
     let tick,health;
     r.close=()=>{
-      r.closed=true;sessions.delete(r);clearInterval(tick);clearInterval(health);
+      r.closed=true;sessions.delete(r);clearInterval(tick);clearInterval(health);clearTimeout(r.flush);clearTimeout(r.previewTimer);
       for(const s of r.sockets.values())s.close();
       for(const x of r.people.values())stopDirect(x);
       stopDirect(r.server);
