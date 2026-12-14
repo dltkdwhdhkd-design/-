@@ -54,8 +54,10 @@ export class Session {
             forgetGuest(this.lastSaved||ticket);
           }
         }
-        if(!this.match)this.change('lobby');
-        else if(kind==='error')this.change('leave',detail);
+        // Keep the code-entry retry controls for a failed first join. Once
+        // seated, leave an expired room just as we do during a match.
+        if(kind==='error'&&(this.match||this.me>=0))this.change('leave',detail);
+        else if(!this.match)this.change('lobby');
         else if(kind==='disconnected')this.notify(detail);
       },
       onOpen:key=>{

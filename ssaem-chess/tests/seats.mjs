@@ -169,3 +169,15 @@ function check(host,...clients){
   }finally{teardown()}
 }
 console.log('방장 관전 전용, 16개 좌석 배정·이동·충돌 처리, 첫 좌석 조작, 접속 복구와 재경기 통과');
+
+// A closed room cannot leave a seated student waiting for the host to start.
+{
+  const {peers,leaves,teardown}=classroom(['여름']);
+  try{
+    const student=peers[0];
+    assert.equal(student.me,0);
+    student.room.failure='closed';
+    student.room.onStatus('error','방장이 방을 닫았습니다.');
+    assert.deepEqual(leaves,['방장이 방을 닫았습니다.']);
+  }finally{teardown()}
+}
