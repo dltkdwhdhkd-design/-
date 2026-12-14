@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import {fight,previewBoard,TACTIC_SECONDS,monsterBoard} from '../battle.js';
 import {create,action,advanceCarousel,startBattle,finishBattle,nextRound} from '../game.js';
 import {Session} from '../session.js';
-import {direct} from '../director.js';
 
 const order=(plan,lane=1)=>({type:'tactic',plan,lane});
 function team(cards,plan,lane=1,perks=[]){
@@ -63,7 +62,7 @@ assert.equal(TACTIC_SECONDS,8);
   assert(blocks.length>0);
   assert(blocks.every(e=>e.t<TACTIC_SECONDS&&e.to===0&&e.covered===1&&!e.skill));
   assert(escort.events.some(e=>e.type==='hit'&&e.to===1&&e.skill));
-  assert(direct(escort).shots.length>0);
+  assert(escort.frames.at(-1).units.some(u=>u.hp<u.maxHp));
 
   const left=plan=>team([[3,1],[24,3]],plan);
   const right=plan=>team([[3,5],[24,8]],plan);
@@ -181,7 +180,6 @@ assert.equal(TACTIC_SECONDS,8);
           assert.deepEqual(s.match.players.map(p=>p.tactic),g.players.map(p=>p.tactic));
           const remote=duel(s.match,m);
           assert.deepEqual(remote,r);
-          assert.deepEqual(direct(remote),direct(r));
         }
       }
       skip();

@@ -3,7 +3,6 @@ import {T,fight} from '../battle.js';
 import {create,MAX_ROUND} from '../game.js';
 import {damageSummary,practice,analysisView} from '../damage.js';
 import {Session} from '../session.js';
-import {direct} from '../director.js';
 
 let contacts=0;
 for(const t of T.filter(t=>t.style)){
@@ -31,9 +30,9 @@ for(let k=0;k<32;k++){
       });
     });
     s.begin();
-    const replay=fight(...g.players,g.pairs[0].seed),cut=direct(replay);
-    contacts+=cut.shots.length;
-    assert(Math.abs(s.total-(cut.duration+.15))<1e-6,'phase clock must include closeups');
+    const replay=fight(...g.players,g.pairs[0].seed);
+    contacts+=replay.events.filter(e=>e.type==='hit').length;
+    assert(Math.abs(s.total-(replay.duration+.15))<1e-6,'room clock must follow the board');
     const summary=damageSummary(replay,0,g.round);
     assert.deepEqual(damageSummary(replay,1,g.round).teams,summary.teams.slice().reverse());
     assert(analysisView(summary).includes('받은 피해'));
@@ -54,4 +53,4 @@ for(let k=0;k<32;k++){
     else assert.equal(g.phase,'result');
   }finally{s.destroy()}
 }
-console.log('30 training scenarios, 32 battles,',contacts,'closeups, exact HP totals and round clocks verified');
+console.log('30 training scenarios, 32 battles,',contacts,'hits, exact HP totals and round clocks verified');

@@ -12,9 +12,11 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="bonus.css">
 <link rel="stylesheet" href="draft.css">
-<link rel="stylesheet" href="combat.css">
+<link rel="stylesheet" href="combat.css?v=board1">
 <link rel="stylesheet" href="tactics.css">
 <link rel="stylesheet" href="damage.css">
+<link rel="stylesheet" href="finale.css">
+<link rel="stylesheet" href="league.css">
 </head>
 <body>
 <div id="home" class="page">
@@ -65,7 +67,6 @@
       <div id="bench"></div>
     </section>
     <aside class="panel" id="right"></aside>
-    <div id="theater" hidden><canvas width="1280" height="640" aria-label="전투 확대 장면"></canvas></div>
   </section>
   <section id="market">
     <div id="wallet"></div>
@@ -78,5 +79,18 @@
 <div id="toast" hidden role="status"></div>
 <div id="drag" hidden></div>
 <noscript>이 게임을 실행하려면 자바스크립트를 켜 주세요.</noscript>
-<script type="module" src="app.js"></script>
+<script type="importmap">
+{
+  "imports": {
+    "./arena.js": "./arena.js?v=board1",
+    "./live3d.js": "./live3d.js?v=board1",
+    "./report.js": "./report.js?v=board1",
+    "./session.js": "./session.js?v=board1",
+    "./net.js": "./net.js?v=board1",
+    "./sound.js": "./sound.js?v=board1",
+    "./guide.js": "./guide.js?v=board1"
+  }
+}
+</script>
+<script type="module" src="app.js?v=board1"></script>
 </body></html>

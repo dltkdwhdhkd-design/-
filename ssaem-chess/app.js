@@ -1,6 +1,6 @@
 import {planBar,strategy} from './tactics.js';
-import {Duel} from './duel.js';
-import {direct,playhead} from './director.js';
+import {readPractice,storePractice,resumePractice} from './practice.js';
+import {finale} from './finale.js';
 import {mountLab,damageSummary,analysisView} from './damage.js';
 import {Report} from './report.js';
 import {T,PERKS,TRAITS,traits,fight} from './battle.js';
@@ -33,8 +33,8 @@ function art(id,star=1){
 }
 const arena=new Arena($('arena'),art),sound=new Sound();
 const perkIcons=['heart','shield','sword','lightning','science','timer','aim','chef','book','xp','wand','star'];
-const duel=new Duel($('theater'),sound,art),report=new Report($('report'),duel);
-let cut=null,lastDamage=null,replayRound=0;
+const report=new Report($('report'));
+let lastDamage=null,replayRound=0,records=[],fixture=null;
 const analysisBtn=()=>lastDamage?block('damage',lastDamage.round+'R 피해 분석','analyze'):'';
 let session=null,modal='',selected=-1,hand=null,lastPhase='',replay=null,watch=-1,silent=false,toastId=0,prevSeconds=0;
 const game=()=>session?.match;
@@ -91,11 +91,38 @@ function dismiss(){
   if(game()?.phase==='end')return endScreen(true);
   closeModal();
 }
+let hiddenPause=null;
+function homePractice(){
+  const saved=readPractice();
+  document.querySelector('#home [data-do=solo] .small').textContent=saved?saved.g.round+'R 이어하기':'AI 7명과 대결';
+}
+function startSolo(saved){
+  closeModal();
+  session=new Session('solo',changed,notify);
+  if(!saved){session.start();return}
+  records=saved.rounds;lastDamage=records.at(-1)?.summary||null;
+  try{resumePractice(session,saved)}
+  catch{
+    session.destroy();session=null;records=[];lastDamage=null;
+    leave('저장 경기를 열 수 없습니다. 새 게임을 선택해 주세요.');
+  }
+}
+function chooseSolo(){
+  const data=readPractice();
+  if(!data)return startSolo();
+  const g=data.g,p=g.players[0],phase={carousel:'회전초밥',prep:'준비',battle:'전투',result:'라운드 완료'}[g.phase];
+  show('continue','혼자 연습','<p class="note">'+g.round+'라운드 · '+phase+'<br>남은 체력 '+p.hp+' · '+p.gold+'골드 · '+Number(p.wins)+'승</p>'+
+    block('resume',icon('play')+'이어하기','gold')+block('newSolo','새 게임')+
+    '<p class="tiny">새 게임을 시작하면 이 브라우저에 저장된 경기를 덮어씁니다.</p>');
+}
 function leave(msg){
-  session?.destroy();session=null;lastDamage=null;lastPhase='';watch=-1;selected=-1;replay=null;
-  arena.obscured=false;duel.stop();report.clear();stopDrag();arena.clear();sound.stop();closeModal();
+  if(session?.mode==='solo')storePractice(session,records);
+  hiddenPause=null;
+  session?.destroy();session=null;lastDamage=null;records=[];fixture=null;lastPhase='';watch=-1;selected=-1;replay=null;
+  report.clear();stopDrag();arena.clear();sound.stop();closeModal();
   $('home').hidden=false;$('game').hidden=true;$('toast').hidden=true;
   if(location.search)history.replaceState(null,'',location.pathname);
+  homePractice();
   if(msg)notify(msg,false);
 }
 function connectForm(host,code=''){
@@ -145,6 +172,7 @@ function changed(kind,fx){
     if(gear&&modal==='bag')openBag(bagTarget);
   }
   render();
+  if(session.mode==='solo')storePractice(session,records);
 }
 function menu(){
   const room=session.code;
@@ -154,7 +182,7 @@ function menu(){
     analysisBtn()+block('lab','사격 장비 비교')+block('help',icon('help')+'게임 방법')+block('audio','')+
     (document.fullscreenEnabled?block('full',icon('full')+'전체 화면 전환'):'')+
     (room?block('invite',icon('copy')+'초대 링크 복사'):'')+
-    block('exit',icon('exit')+'나가기','red'));paintSound();
+    block('exit',icon('exit')+(room?'나가기':'저장하고 나가기'),'red'));paintSound();
 }
 function pick(){
   const choices=player().choices.map(id=>{
@@ -186,11 +214,28 @@ function rankList(end=false){
       '<span>'+(end?Number(p.wins)+'승 &nbsp; ':'')+icon('heart')+Number(p.hp)+'</span></div><div class="track"><i style="width:'+Math.min(100,p.hp*100/START_HP)+'%"></i></div></div></div>';
   }).join('');
 }
+function finishRecord(){
+  if(!replay||!fixture)return;
+  const p=player();
+  lastDamage=damageSummary(replay,fixture.side,replayRound,watch!==session.me);
+  if(watch!==session.me||!p.last||records.at(-1)?.round>=replayRound)return;
+  records.push({...fixture,hp:p.hp,win:p.last.win,units:lastDamage.teams[0],summary:lastDamage});
+}
 function endScreen(quiet=false){
   const p=player(),g=game();
   if(!quiet)sound.ui(p.rank===1?'champion':'lose');
-  show('end','최종 순위 · '+Number(g.round)+'라운드','<div class="result"><img src="art/crest.svg" alt=""><b>'+esc(g.players[g.winner].name)+' 우승</b><span>·</span>내 순위 '+Number(p.rank)+'위</div><div class="endlist">'+rankList(true)+'</div>'+analysisBtn()+
-    (session.mode==='guest'?'<p class="note" style="margin-top:12px">방장이 다시 시작하면 재경기에 참가합니다.</p>':block('again',icon('roll')+'다시 한 판','gold'))+block('leave','처음으로'),'',true);
+  show('end','최종 순위 · '+Number(g.round)+'라운드',finale(session,records,rankList(true)),'wide',true);
+}
+function recap(round){
+  const selected=records.find(r=>r.round===round)||records.at(-1);
+  if(!selected)return;
+  const {hp,win,foe,tactic,summary}=selected;
+  const names={focus:'집중 공격',flank:'후방 침투',cover:'호위',charge:'돌격'};
+  const tacticText=tactic?['왼쪽','중앙','오른쪽'][tactic.lane]+' '+names[tactic.plan]:'기본 전투';
+  const options=records.map(r=>'<option value="'+r.round+'" '+(r===selected?'selected':'')+'>'+r.round+'R · '+(r.win===1?'승':r.win===-1?'패':'무')+' · '+esc(r.foe)+'</option>').join('');
+  const j=records.indexOf(selected);
+  show('recap','경기 기록','<div class="round-picker">'+btn('recap','‹','','aria-label="이전 라운드" data-id="'+records[j-1]?.round+'" '+(!j?'disabled':''))+'<select id="roundPicker" aria-label="전투 라운드">'+options+'</select>'+btn('recap','›','','aria-label="다음 라운드" data-id="'+records[j+1]?.round+'" '+(j===records.length-1?'disabled':''))+'<span>'+tacticText+' · 남은 체력 '+Number(hp)+'</span></div>'+analysisView(summary)+block('close','최종 순위로'),'wide');
+  $('roundPicker').onchange=e=>recap(+e.target.value);
 }
 function updateShop(){
   const p=player(),active=canMove(),dis=active?'':'disabled',owned=p.board.concat(p.bench).filter(Boolean);
@@ -235,14 +280,15 @@ function render(){
   const key=s.epoch+'/'+g.round+'/'+g.phase,changed=lastPhase!==key;
   $('home').hidden=true;$('game').hidden=false;
   if(changed){
+    clearTimeout(toastId);$('toast').hidden=true;
     selected=-1;stopDrag();closeModal();$('unitinfo').hidden=true;$('outcome').hidden=true;
     $('hint').textContent='';$('vs').textContent='';prevSeconds=0;
     $('vs').hidden=false;$('vs')._markup=null;
-    arena.obscured=false;duel.stop();
+    
     if(g.phase!=='result')report.clear();
     sound.stop();lastPhase=key;
     if(g.phase==='carousel'){
-      if(g.round===1)lastDamage=null;
+      if(g.round===1){lastDamage=null;records=[];fixture=null}
       replay=null;
       arena.clear();sound.ui('start');
       show('carousel',g.round+'라운드 · 회전초밥','<div id="wheel"></div>','carousel',true);
@@ -260,14 +306,14 @@ function render(){
       const enemy=side?a:b;
       $('vs').textContent=(watch!==s.me?'관전 · '+g.players[watch].name+' ':'')+'VS  '+(enemy<0?'수업 방해 몬스터':g.players[enemy].name)+(ghost?' · 분신':'');
       replay=fight(g.players[a],b<0?{monster:g.round}:g.players[b],seed);
-      replayRound=g.round;cut=direct(replay);
-      duel.start(cut,side);
-      report.start(replay,side,g.players[watch],g.players[enemy],cut);
+      replayRound=g.round;
+      fixture={side,round:g.round,foe:enemy<0?'몬스터':g.players[enemy].name+(ghost?' 분신':''),pve:g.pve,tactic:p.tactic};
+      report.start(replay,side,g.players[watch],g.players[enemy]);
       arena.play(replay,side);sound.ui('battle');sound.play(replay,side);
     }else if(g.phase==='result'){
       if(replay){
         report.update(replay.duration,true);
-        lastDamage=damageSummary(replay,report.us,g.round,watch!==s.me);
+        finishRecord();
       }
       if(replay)arena.resultStart=Math.max(replay.duration,arena.clock);
       const r=g.players[watch]?.last||p.last;
@@ -278,7 +324,7 @@ function render(){
       const bonus=watch===s.me&&r.bonusGold?[r.winBonus?'승리 +1':r.lossBonus?'패배 위로금 +1':'',r.streakBonus?Math.abs(p.streak)+(p.streak>0?'연승':'연패')+' +'+r.streakBonus:''].filter(Boolean).join(' · '):'';
       html('outcome','<h2>'+verdict+'</h2><p>'+info+'</p>'+(bonus?'<p class="loot"><i class="coin"></i> '+bonus+'</p>':'')+(loot?'<p class="loot">'+icon(loot.icon)+' '+loot.name+' 획득</p>':''));sound.ui(r.win===1?'win':'lose');
     }else if(g.phase==='end'){
-      if(replay)lastDamage=damageSummary(replay,report.us,replayRound,watch!==s.me);
+      if(replay)finishRecord();
       endScreen();return;
     }
   }
@@ -293,12 +339,13 @@ function render(){
   html('go',!p.hp?'관전 중':!pre?(battle?'전투 중':'결과'):(p.ready?'준비 취소':icon(solo?'play':'check')+(solo?'전투 시작':'준비 완료')));
   $('speed').hidden=!solo;$('speed').textContent=s.rate+'×';
   html('mstat',lastDamage&&pre?btn('damage','피해 분석','analyze'):'출전 '+fielded+' / '+Number(p.level)+(p.streak?' · '+Math.abs(p.streak)+(p.streak>0?'연승':'연패'):''));
+  if(!pre)return;
   html('left',formation(p));
   html('right','<div class="phead"><span>'+icon('trophy')+'순위</span><small>생존 '+g.players.filter(q=>q.hp>0).length+'명</small></div>'+rankList()+
    '<div class="myroom">'+(solo?'혼자 연습':'방 코드 '+esc(s.code))+(p.streak?' · '+Math.abs(p.streak)+(p.streak>0?'연승':'연패'):'')+'</div>');
   html('bench',p.bench.map((u,i)=>btn('seat',u?'<img src="'+artUrl(u.id,u.star)+'" alt="'+T[u.id].name+'"><span class="stars">'+'★'.repeat(u.star)+'</span><span class="sname">'+T[u.id].name+'</span>'+badge(u.item,u.item2):i+1,
     'seat '+(u?'used':''),'data-slot="'+(i+28)+'" aria-label="대기석 '+(i+1)+(u?' '+T[u.id].name:'')+'" style="'+(u?colors(T[u.id]):'')+'"')).join(''));
-  if(pre){html('vs',planBar(s));duel.prepare(p)}
+  html('vs',planBar(s));
   refreshBoard();updateShop();
 }
 function frame(){
@@ -307,12 +354,10 @@ function frame(){
   const t=session.elapsed(),remain=Math.max(0,session.total-t);
   let sec=Math.ceil(remain/session.rateForPhase());
   if(g.phase==='battle'&&replay){
-    const h=playhead(cut,t);
-    arena.seek(h.t);
-    duel.seek(h,t);arena.obscured=!!h.shot&&duel.enabled;
-    report.update(h.t);
-    sound.update(h.t,h.speed*session.rateForPhase());
-    if(t>cut.duration+.1)$('hint').textContent='다른 전투가 끝나기를 기다리고 있어요.';
+    arena.seek(t);
+    report.update(t);
+    sound.update(t,session.rateForPhase());
+    if(t>replay.duration+.1)$('hint').textContent='다른 전투가 끝나기를 기다리고 있어요.';
   }
   if(g.phase==='result'&&replay)arena.seek(arena.resultStart+t);
   const urgent=sec<=5&&(g.phase==='prep'||(g.phase==='carousel'&&g.draft.order[g.draft.turn]===session.me&&g.draft.goal<0));
@@ -394,7 +439,12 @@ document.addEventListener('click',async e=>{
   if(a==='seat'){if(!e.detail)choose(+b.dataset.slot);return}
   if(a==='audio'){silent=!silent;try{localStorage.setItem('chess:muted',Number(silent))}catch{}paintSound();sound.ui('click');return}
   if(a==='full'){try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{notify('이 브라우저에서는 전체 화면을 사용할 수 없습니다.')}return}
-  if(a==='solo'){session=new Session('solo',changed,notify);session.start();return}
+  if(a==='solo')return chooseSolo();
+  if(a==='resume')return startSolo(readPractice());
+  if(a==='newSolo')return startSolo();
+  if(a==='exit'&&session?.mode==='solo'&&!storePractice(session,records)){
+    return show('exit','저장할 수 없습니다','<p class="note">브라우저 저장 공간이 부족하거나 차단되었습니다. 나가면 현재 진행 상황이 사라질 수 있습니다.</p>'+block('close','계속하기','gold')+block('leave','저장 없이 나가기','red'));
+  }
   if(a==='host'||a==='join'){sound.ui('click');return connectForm(a==='host')}
   if(a==='leave')return leave();
   if(a==='begin'||a==='again'){session.start();return}
@@ -404,16 +454,16 @@ document.addEventListener('click',async e=>{
     catch{notify('방 코드 '+session.code+'를 알려 주세요.',false)}return;
   }
   if(a==='menu')return menu();
-  if(a==='exit')return show('exit','경기를 나갈까요?','<p class="note">'+(session.mode==='host'?'방이 닫히고 참가자 전원의 경기가 끝납니다.':session.mode==='solo'?'연습 경기가 종료됩니다.':'내 자리는 AI가 대신합니다.')+'</p>'+block('close','계속하기','gold')+block('leave','나가기','red'));
+  if(a==='exit')return show('exit','경기를 나갈까요?','<p class="note">'+(session.mode==='host'?'방이 닫히고 참가자 전원의 경기가 끝납니다.':session.mode==='solo'?'이 브라우저에서 혼자 연습을 누르면 이어서 할 수 있어요.':'내 자리는 AI가 대신합니다.')+'</p>'+block('close','계속하기','gold')+block('leave','나가기','red'));
   if(a==='close')return dismiss();
   if(a==='income')return session.command({type:a,i,id:b.dataset.id});
   if(a==='tactics'&&game()?.phase==='prep'){
     const a=strategy(session);show('tactics',a.title,a.body,a.width);unmount=a.mount?.($('modal'));return;
   }
-  if(a==='cinema'){duel.toggle();report.toggle();return}
   if(a==='bag'||a==='holder')return openBag(i);
   if(a==='equip')return session.command({type:a,i,to:bagTarget,slot:Number(b.dataset.gear||0)});
   if(a==='unequip')return session.command({type:a,i,slot:Number(b.dataset.gear||0)});
+  if(a==='recap')return recap(i);
   if(a==='damage'&&lastDamage)return show('damage',lastDamage.round+'라운드 · 피해 분석',analysisView(lastDamage),'wide');
   if(a==='lab'){
     const pos=Number(b.dataset.pos),u=Number.isInteger(pos)?unitAt(pos):null;
@@ -446,7 +496,20 @@ for(const x of q('[data-icon]')){
 }
 if(!document.fullscreenEnabled)q('[data-do="full"]').forEach(b=>b.hidden=true);
 try{silent=localStorage.getItem('chess:muted')==='1'}catch{}
-paintSound();
+paintSound();homePractice();
+window.addEventListener('storage',()=>{if(!session)homePractice()});
+function hidePractice(){
+  if(session?.mode!=='solo'||!game()||game().phase==='end')return;
+  if(!session.paused){session.pause(true);hiddenPause=session}
+  storePractice(session,records);
+}
+function showPractice(){
+  if(hiddenPause&&hiddenPause===session)session.pause(false);
+  hiddenPause=null;
+}
+window.addEventListener('pagehide',hidePractice);
+window.addEventListener('pageshow',()=>{if(!document.hidden)showPractice()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)hidePractice();else showPractice()});
 document.querySelector('.motes').innerHTML=Array.from({length:24},(_,i)=>'<i style="left:'+((i*43)%97)+'%;top:'+((i*59)%103)+'%;animation-delay:-'+i*.78+'s;animation-duration:'+(7+i%7)+'s"></i>').join('');
 if(preset&&/^\d{4}$/.test(preset))connectForm(false,preset);
 else if(new URLSearchParams(location.search).has('lab'))openLab(8,2);

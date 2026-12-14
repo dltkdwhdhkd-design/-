@@ -5,6 +5,7 @@ import {T} from './battle.js';
 function actor(p,m,t,still){
   const {id,star,key,foe,u,action,dead,impact,victory}=p;
   let act='Idle',frame=still?0:(t*30+key*13)%60,variant=0,yaw=foe?-.37:.37;
+  if(p.yaw!=null&&victory<0)yaw=p.yaw;
   if(!still){
     if(dead>=0){act='Down';frame=dead*30}
     else if(victory>=0){act='Victory';frame=victory*30;yaw*=.63}
@@ -15,12 +16,8 @@ function actor(p,m,t,still){
       variant=(e.variant||0)%(id===6?3:id===1||id===12?2:1);
       const land=skill?spec.castFrame:spec.hitFrame,duration=skill?spec.skillFrames:spec.attackFrames;
       frame=age<e.delay?age*land/e.delay:land+(age-e.delay)*(duration-land)/Math.max(.001,e.duration-e.delay);
-      const target=m[e.aim],delta=target?target.x-p.x:0;
-      const toward=Math.abs(delta)>p.rad*.7?Math.sign(delta):Math.sign(yaw);
-      const turn=Math.min(1,age/.085,(e.duration-age)/.11);
-      yaw+=(toward*(.48+.34*Math.min(1,Math.abs(delta)/p.high))-yaw)*turn;
     }else if(impact>=0&&impact<8/30){act='Hit';frame=impact*30}
-    else if(u.moving){act='Move';frame=t*30%20;yaw*=1.63}
+    else if(u.moving){act='Move';frame=t*30%20}
   }
   return {id,star,key,foe,action:act,frame,variant,yaw};
 }

@@ -1,6 +1,5 @@
 // Authoritative match clock and lobby. Only player commands cross the network
 // during preparation. Battles send formations and seeds, never frame streams.
-import {direct} from './director.js';
 import {Room} from './net.js';
 import {fight} from './battle.js';
 import {create,action,startBattle,finishBattle,nextRound,fastForward,advanceCarousel} from './game.js';
@@ -38,7 +37,8 @@ export class Session {
       onStatus:(kind,detail)=>{
         this.status=kind;this.detail=detail;
         if(!this.match)this.change('lobby');
-        else if(kind==='disconnected'||kind==='error')this.notify(detail);
+        else if(kind==='error')this.change('leave',detail);
+        else if(kind==='disconnected')this.notify(detail);
       },
       onOpen:key=>{
         if(host)return;
@@ -89,7 +89,7 @@ export class Session {
     }
     if(idx<1||!this.members[idx].active)return;
     if(data.op==='act'&&this.match&&data.round===this.match.round&&data.epoch===this.epoch&&
-      (data.phase==null||data.phase===this.match.phase)){
+      data.phase===this.match.phase){
       const error=this.perform(idx,data.cmd);
       if(error)this.room.send(key,{op:'error',msg:error});
     }
@@ -145,9 +145,10 @@ export class Session {
   }
   start(){
     if(this.mode==='guest')return;
-    this.members=this.members.filter(m=>m.active);
-    if(!this.members.length)this.members=[{key:'self',name:'나',active:true}];
-    if(this.mode==='host'&&this.members.length<2){this.notify('친구가 한 명 이상 참가해야 시작할 수 있어요.');return}
+    // A failed rematch must leave the old seats intact for reconnects.
+    const active=this.members.filter(m=>m.active);
+    if(this.mode==='host'&&active.length<2){this.notify('친구가 한 명 이상 참가해야 시작할 수 있어요.');return}
+    this.members=active.length?active:[{key:'self',name:'나',active:true}];
     this.epoch++;
     this.match=create(this.members.map(m=>m.name),random(),this.fill,true);
     this.setClock(this.match.draft.until);
@@ -202,14 +203,14 @@ export class Session {
     const g=this.match;
     if(g.phase!=='prep')return;
     const pairs=startBattle(g);
-    // The slowest human duel determines the room clock.
+    // Eliminated participants watch the first pairing, even if both are bots.
+    const watching=g.players.some(p=>!p.bot&&p.hp<=0);
     let length=1;
     for(const pair of pairs){
       const {a,b,ghost,seed}=pair;
-      if(g.players[a].bot&&(b<0||ghost||g.players[b].bot))continue;
-      // The director needs recorded contacts to include the hold on each hit.
-      const r=fight(g.players[a],b<0?{monster:g.round}:g.players[b],seed);
-      length=Math.max(length,direct(r).duration);
+      if(g.players[a].bot&&(b<0||ghost||g.players[b].bot)&&!(watching&&pair===pairs[0]))continue;
+      const r=fight(g.players[a],b<0?{monster:g.round}:g.players[b],seed,false);
+      length=Math.max(length,r.duration);
     }
     this.setClock(length+.15);this.sync();
   }

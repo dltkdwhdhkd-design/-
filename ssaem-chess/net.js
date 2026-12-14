@@ -19,6 +19,17 @@ export class Room {
     this.localLinks = new Map();
     this.tab = nonce();
     this.pageLeave = () => this.destroy();
+    this.wake = () => {
+      if (this.done || !this.clock || document.hidden) return;
+      // On return from a suspended tab, allow the heartbeat to arrive
+      // before treating the time spent asleep as a network failure.
+      const t = now();
+      for (const link of this.links.values()) {
+        link.last = Math.max(link.last, t - 20000);
+        link.ping = 0;
+      }
+      this._tick();
+    };
   }
 
   host(code) { this._start(code, true); }
@@ -41,9 +52,12 @@ export class Room {
     if (this.done) return;
     this.done = true;
     removeEventListener('pagehide', this.pageLeave);
+    globalThis.document?.removeEventListener('visibilitychange', this.wake);
     clearInterval(this.clock);
     clearTimeout(this.boot);
-    for (const link of this.links.values()) this._write(link, ['bye']);
+    // Closing the host tab terminates the match. A dropped heartbeat is
+    // different: 'bye' without this marker permits reconnecting.
+    for (const link of this.links.values()) this._write(link, this.hosting ? ['bye','closed'] : ['bye']);
     this.bc?.close();
     this.links.clear();
     this.pending.clear();
@@ -73,6 +87,7 @@ export class Room {
     this.nextDial = this.nextSignal = 0;
     this.failures = 0;
     addEventListener('pagehide', this.pageLeave);
+    globalThis.document?.addEventListener('visibilitychange', this.wake);
     this._status('retry', hosting ? '방을 여는 중입니다.' : '방을 찾는 중입니다.');
     if (hosting) this._begin();
     else this._identity();
@@ -177,6 +192,7 @@ export class Room {
     if (old && old !== link) this._drop(old);
     if (!this.hosting) {
       this.wasConnected = true;
+      this.lostAt = null;
       this._status(link.tab ? 'local' : 'online', link.tab ? '같은 브라우저에서 연결됐습니다.' : '방장과 연결됐습니다.');
     }
     if (!this.done) this.onOpen(id);
@@ -198,6 +214,7 @@ export class Room {
       return;
     }
     if (!this.hosting) {
+      this.lostAt = now();
       this.nextDial = 0;
       this._status('disconnected', '방장과 연결이 끊겨 다시 연결하고 있습니다.');
     }
@@ -236,6 +253,10 @@ export class Room {
     }
     if (this.links.get(link.id) !== link) return;
     link.last = now();
+    if (type === 'bye' && n === 'closed' && !this.hosting) {
+      this.onData('host', {op:'closed'});
+      return this.destroy();
+    }
     if (type === 'bye') return this._drop(link);
     if (type === 'ping') return this._write(link, ['pong']);
     if (type !== 'data' || !Number.isSafeInteger(n) || n <= link.rx) return;
@@ -345,6 +366,10 @@ export class Room {
     }
     if (!this.hosting) {
       if (this.links.size) return;
+      if (this.lostAt != null && t - this.lostAt > 45000) {
+        this._status('error', '방장과 다시 연결할 수 없습니다. 방이 열려 있다면 같은 탭에서 다시 참가하세요.');
+        return this.destroy();
+      }
       if (!this.wasConnected && t - this.started > 18000) {
         this._status('error', '방에 연결할 수 없습니다. 방 코드와 네트워크를 확인하세요.');
         return this.destroy();

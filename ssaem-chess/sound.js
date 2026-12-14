@@ -225,61 +225,21 @@ function patch(context, kind, id, variant) {
       noise(.004,2900,395,.085,.94,.001);tone(.007,167,.126,.81,73,.001,.24)
       mallet(.018,209,.047,.29)
     }
-  } else if(kind==='duel'){
-    // Short, independent phrases leave the release point free to move with
-    // the replay clock. No baked-in impact on the end of a charge.
-    switch(id){
-      case 'entrance':
-        noise(0,1370,163,.27,.7,.012)
-        tone(0,121,.38,.65,66,.006,.32)
-        tone(.016,182,.31,.31,100,.008,.28)
-        noise(.03,310,1240,.36,.35,.25,.49)
-        break
-      case 'charge':
-        tone(.01,147,.47,.4,294,.26,.53,1)
-        tone(.014,221,.49,.21,441,.27,.33,1)
-        noise(.008,266,2300,.46,.27,.32,.57)
-        sparks(.08,5,.24,.13)
-        break
-      case 'swing':
-        rush(0,.165,.78,932)
-        tone(0,226,.134,.52,76,.004,.24)
-        noise(.009,6200,1320,.073,.56,.002)
-        break
-      case 'launch':
-        noise(0,4200,1320,.097,.61,.002)
-        noise(.006,940,2750,.128,.58,.043,.37)
-        tone(.01,851,.16,.27,204,.004,.32)
-        break
-      case 'smash':
-        noise(0,3740,465,.061,1.35,.0006)
-        tone(0,226,.057,.96,67,.0008,.53)
-        tone(.008,97,.32,1.14,48,.003,.17)
-        tone(.013,184,.23,.67,107,.003,.21)
-        noise(.022,514,97,.26,.58,.014,.62)
-        mallet(.029,174,.08,.53)
-        break
-      case 'critical':
-        clang(0,645,.17,.66);sparks(.018,8,.13,.52)
-        tone(0,1075,.084,.8,324,.001,.91)
-        break
-      case 'finish':
-        drum(.016,60,.46,.83)
-        noise(.026,1770,287,.39,.65,.04)
-        tone(.038,276,.37,.36,84,.018,.24)
-        tone(.069,414,.34,.23,126,.018,.24)
-        break
-      case 'guard':
-        clang(0,361,.25,.61)
-        tone(.008,196,.27,.55,392,.082,.43)
-        chime(.052,784,.34,.38)
-        break
-      case 'heal':
-        rush(0,.28,.35,953)
-        motif([G/2,C,E,G],.055,.42,.39)
-        tone(.02,261.63,.49,.39,261.63,.086,.29,1)
-        break
-      default: return null
+  } else if(kind==='accent'){
+    // A single short accent can rise above overlapping board hits.
+    if(id==='guard'){
+      clang(0,361,.14,.61)
+      tone(.008,196,.16,.55,392,.04,.43)
+      chime(.03,784,.15,.38)
+    }else if(id==='critical'){
+      clang(0,645,.17,.66);sparks(.018,8,.13,.52)
+      tone(0,1075,.084,.8,324,.001,.91)
+    }else{
+      noise(0,3740,465,.061,1.35,.0006)
+      tone(0,226,.057,.96,67,.0008,.53)
+      tone(.008,97,.19,1.14,48,.003,.17)
+      tone(.013,184,.17,.67,107,.003,.21)
+      mallet(.029,174,.08,.53)
     }
   } else if(kind==='stun') {
     motif([1047,1318,1175],.061,.171,.52)
@@ -299,7 +259,7 @@ function patch(context, kind, id, variant) {
   }
   if(!end)return null
   // Quiet early reflections give the longer cues a little space.
-  if(kind==='skill' || kind==='ui' || kind==='stars' || kind==='duel'){
+  if(kind==='skill' || kind==='ui' || kind==='stars'){
     const ms=Math.round(.079*RATE)
     for(let i=end-1;i>=0;i--)data[i+ms]+=.105*data[i]
     end+=ms
@@ -307,7 +267,7 @@ function patch(context, kind, id, variant) {
   let peak=.0001
   for(let i=0;i<end;i++)peak=Math.max(peak,Math.abs(data[i]))
   const dst=context.createBuffer(1,end,RATE),mono=dst.getChannelData(0)
-  const factor=(kind==='skill' || kind==='ui' || kind==='duel' ? .631 : .355)/peak
+  const factor=(kind==='skill' || kind==='ui' ? .631 : .355)/peak
   for(let i=0;i<end;i++)mono[i]=factor*data[i]
   data.fill(0,0,end)
   return dst
@@ -324,8 +284,18 @@ function timeline({events,frames},side) {
     while(frames[frame+1]?.t<=t)frame++
     const units=frames[frame].units, actor=units[from], target=units[to]
     function add(kind,time,who=actor,code=id,volume=1,variant=0,rate=1){
-      const pan=((who?.x??3)-3)*(side?-1:1)*.16
-      cues.push({kind,t:time,id:code,source:id,event:e,pan,volume:volume*(who?.side===side?1:.73),variant,rate})
+      const dx=who?.px==null ? (who?.x??3)-3 : who.px-3.25
+      const pan=dx*(side?-1:1)*.17
+      cues.push({kind,t:time,id:code,pan,volume:volume*(who?.side===side?1:.82),variant,rate})
+    }
+    // Support spells can be interrupted or lose their target mid-flight.
+    // Tie their impact to the first actual recipient, once per cast.
+    if(e.type==='shield'||e.type==='heal'||e.type==='haste'){
+      const cast=current[from]
+      if(cast&&!cast.sounded&&Math.abs(cast.land-t)<.0001&&cast.targets.includes(to)){
+        add('impact',t,target,id,.66)
+        cast.sounded=true
+      }
     }
     switch(e.type){
       case 'attack': {
@@ -334,8 +304,9 @@ function timeline({events,frames},side) {
         break
       }
       case 'hit': {
-        if(e.blocked>0 && (e.blocked<e.value || target.shield===0))add('break',t,target,0,.6)
-        if(!e.skill)add('hit',t,target,id,e.crit?.82:.52,0,.96+Math.random()*.08)
+        const blocked=e.blocked>0 && e.blocked>=e.value
+        if(e.blocked>0 && e.shieldAfter===0)add('break',t,target,0,.63)
+        if(!e.skill)add('hit',t,target,id,blocked?.23:e.crit?.73:.5,0,.96+Math.random()*.08)
         // The actual hit is authoritative. Skip cracks for targets that die
         // before a projectile arrives, and separate each real ricochet.
         const cast=current[from]
@@ -346,28 +317,29 @@ function timeline({events,frames},side) {
             cast.sounded=true
           }
         }
-        const material=e.blocked>0||[5,12,-5,-6].includes(target.id)?1:[2,7,8,9,13].includes(target.id)?2:0
-        const level=e.crit?.61:e.skill?.49:.35
-        add('contact',t,target,material,level,0,e.crit?.84:.95+Math.random()*.1)
+        // The actual recipient determines the pan, even after an interception.
+        if(blocked||e.covered!=null)add('accent',t,target,'guard',.61)
+        else if(e.crit)add('accent',t,target,'critical',.69)
+        else if(!e.hpAfter||e.skill)add('accent',t,target,'strong',e.hpAfter?.53:.7,0,e.hpAfter?1:.88)
+        else{
+          const material=e.blocked>0||[5,12,-5,-6].includes(target.id)?1:[2,7,8,9,13].includes(target.id)?2:0
+          add('contact',t,target,material,.39,0,.95+Math.random()*.1)
+        }
         break
       }
       case 'skill': {
-        const release=t+e.delay, land=release+e.flight, stack=casts[from]||0
+        const release=t+e.delay, stack=casts[from]||0
         add('cast',t,actor,id,id===1?.23:.49,0,id===3?pitch(3*Math.min(stack,5)):1)
         if(e.cancelAt!=null || deaths[from]<release-1e-5 || release>frames.at(-1).t+1e-5)break
         casts[from]=stack+1
         add('skill',release+(id===9?.15:0),actor,id,.65)
         if(star>1)add('stars',release,actor,0,.55,star)
-        current[from]={targets:e.targets,stack,sounded:false}
-        if([0,2,5,7,12].includes(id)){
-          add('impact',land,target,id,.63)
-          current[from].sounded=true
-        }
+        current[from]={targets:e.targets,stack,sounded:false,land:release+e.flight}
         break
       }
       case 'shield':
         if(!t)add('shield',t,target,0,.28)
-        if(id===12){
+        if(t>0&&id===12){
           for(let j=0;j<e.duration;j++){
             if(j&&!frames.find(f=>f.t>=t+j)?.units[to]?.shield)break
             add('hum',t+j,target,0,.057)
@@ -384,8 +356,8 @@ function timeline({events,frames},side) {
   return cues.sort((a,b)=>a.t-b.t)
 }
 
-const burst = {attack:2,hit:2,contact:2,heal:1,shield:1,stun:1,death:2,cast:3,impact:4,skill:4,stars:2,break:1,hum:1}
-const priority = {skill:9,death:8,impact:7,stars:6,cast:5,stun:4,break:4,contact:3,hit:3,attack:2,heal:1,shield:1,hum:0}
+const burst = {attack:2,hit:2,contact:2,heal:1,shield:1,stun:1,death:2,cast:2,impact:3,skill:3,stars:1,break:1,hum:1,accent:1}
+const priority = {impact:10,skill:9,death:8,accent:7,cast:6,stars:5,break:5,hit:4,stun:3,contact:2,attack:2,heal:1,shield:1,hum:0}
 const uiGain = {tick:.16,click:.27,lock:.32,sell:.35,roll:.38,move:.42,error:.36,ready:.45,buy:.45,champion:.79}
 
 export class Sound {
@@ -434,8 +406,6 @@ export class Sound {
         limiter.release.value=.14
         master.connect(limiter)
         limiter.connect(ctx.destination)
-        this.battle=ctx.createGain()
-        this.battle.connect(master)
         this.master=master
         this.ctx=ctx
         if(ctx.decodeAudioData && globalThis.document?.createElement('audio').canPlayType('audio/ogg; codecs="vorbis"')){
@@ -474,7 +444,7 @@ export class Sound {
     if(!ctx || ctx.state==='closed' || this.muted)return
     const buffer=this._sample(cue)
     if(!buffer)return
-    const bus=cue.kind==='ui'||cue.foreground?this.master:this.battle
+    const bus=this.master
     const src=ctx.createBufferSource(), gain=ctx.createGain()
     src.buffer=buffer
     src.playbackRate.value=cue.rate
@@ -486,7 +456,7 @@ export class Sound {
       gain.connect(p)
       p.connect(bus)
     } else gain.connect(bus)
-    const voice={src,gain,ui:cue.kind==='ui',foreground:cue.foreground}
+    const voice={src,gain,ui:cue.kind==='ui'}
     this.voices.add(voice)
     src.onended=()=>this.voices.delete(voice)
     // T10's rest is in the replay timeline, never a wall-clock delay.
@@ -507,80 +477,21 @@ export class Sound {
     // Warm distinct samples in idle time, without blocking the first frame.
     if(!this.ctx || this.muted || !globalThis.requestIdleCallback)return
     const queue=this.cues
-    const effects=['entrance','charge','launch','swing','smash','critical','finish','guard','heal']
-    const samples=[...effects.map(id=>({kind:'duel',id})),...queue]
     let i=0
     const warm=deadline=>{
       if(this.cues!==queue || this.muted)return
       const start=performance.now()
-      while(i<samples.length && deadline.timeRemaining()>2 && performance.now()-start<3)this._sample(samples[i++])
-      if(i<samples.length)requestIdleCallback(warm)
+      while(i<queue.length && deadline.timeRemaining()>2 && performance.now()-start<3)this._sample(queue[i++])
+      if(i<queue.length)requestIdleCallback(warm)
     }
     requestIdleCallback(warm)
   }
-  _duck(level,hold) {
-    const now=this.ctx.currentTime,param=this.battle.gain
-    const old=param.value
-    param.cancelScheduledValues(now)
-    param.setValueAtTime(old,now)
-    param.setTargetAtTime(level,now,.013)
-    param.setTargetAtTime(1,now+hold,.15)
-  }
-  cueDuel(info,phase){
-    if(!info||!this.battle||!audible(this.ctx)||this.muted)return
-    const {id,skill,crit,kill,heal,guard}=info
-    const now=this.ctx.currentTime
-    if((this.foreground.get(phase+'/'+id)??-1)>now)return
-    this.foreground.set(phase+'/'+id,now+.1)
-    // Toggling the theater mid-shot or catching up after a long frame can
-    // cross multiple markers at once. Keep just the most recent accent.
-    if(this.focus?.id===id&&now-this.focus.at<.016){
-      for(const v of this.voices)if(v.foreground){
-        v.gain.gain.setTargetAtTime(0,now,.002)
-        v.src.stop(now+.009)
-        this.voices.delete(v)
-      }
-    }
-    this.focus={id,phase,at:now,action:info.action,hit:info.e,contact:false}
-    const play=(kind,id,volume,pan,rate=1)=>{
-      if(kind!=='duel')this.foreground.set(kind+'/'+id,now+.125)
-      this._voice({kind,id,volume,pan,rate,foreground:true})
-    }
-    const accent=(name,volume,pan=0,rate=1)=>play('duel',name,volume,pan,rate)
-    // The foreground always travels from the left to the right of the duel.
-    // Ambient battle sound stays spatially tied to the underlying board.
-    if(phase==='start'){
-      this._duck(.33,1.1)
-      accent('entrance',.69,-.22)
-      if(skill){
-        accent('charge',.43,-.26,heal?1.18:1)
-        play('cast',id,id===1?.33:.62,-.35)
-      }
-    }else if(phase==='release'){
-      this._duck(.23,.62)
-      accent([1,5,6,9,12,-5].includes(id)?'swing':'launch',(heal||guard) ? .24 : .51,-.21)
-      if(!skill||id!==9)play(skill?'skill':'attack',id,skill?.66:.82,-.24)
-    }else if(phase==='impact'){
-      this._duck(.17,kill?.52:.32)
-      if(heal||guard||(info.blocked>0&&!info.amount)){
-        accent(heal?'heal':'guard',.83,.14)
-      }else{
-        if(info.covered||info.blocked>0)accent('guard',.32,.38,1.3)
-        accent('smash',(skill||crit||kill) ? .94 : .72,.09,kill ? .86 : 1)
-        if(crit)accent('critical',.63,.32)
-        if(kill)accent('finish',.61,-.06)
-      }
-      play(skill?'impact':'hit',id,(id===9&&skill) ? .22 : .7,.28)
-    }
-  }
-  // The caller passes simulation seconds, never wall time. Emit only after
-  // crossing a marker so hit stops, camera cuts and speed changes cannot
-  // leave pre-scheduled sounds playing ahead of the animation.
+  // Read the shared board clock on every frame. Crossing a marker emits one
+  // cue at most, even after pausing, resuming or changing playback speed.
   update(t,rate=1){
     if(!this.cues.length||!Number.isFinite(t))return
     if(t<this.last-.04){
-      this._fade();this.i=0;this.used={};this.resetAt=0;this.focus=null;this.foreground.clear()
-      this._resetBattle()
+      this._fade();this.i=0;this.used={};this.resetAt=0
     }
     this.last=t
     const clock=this.ctx,enabled=audible(clock)&&!this.muted
@@ -597,41 +508,23 @@ export class Sound {
       this.resetAt=now+.06
       this.used={}
     }
-    const focus=this.focus
-    // Dampen pitch moderately in slow motion. Attack timing still follows
-    // the replay exactly, and speed-up never turns instruments into chirps.
-    const bend=Math.max(.81,Math.min(1.095,speed**.12))
+    // Preserve the pitch of each attack. At higher playback rates lower
+    // the level of simultaneous effects and reserve voices for key skills.
+    const crowded=1/Math.sqrt(Math.max(1,speed**.5,pending.length/7))
     pending.sort((a,b)=>priority[b.kind]-priority[a.kind] || b.volume-a.volume)
     for(const cue of pending){
       const {kind,id,variant}=cue
-      if(focus&&cue.event===focus.action){
-        if(kind==='attack'||kind==='cast'||kind==='skill'&&id!==9)continue
-      }
-      if((this.foreground.get(kind+'/'+id)??-1)>now)continue
-      if(kind==='contact'&&focus?.phase==='impact'&&(focus.hit?cue.event===focus.hit:cue.source===focus.id)&&now-focus.at<.13){
-        if(!focus.contact)this._voice({...cue,pan:.38,foreground:true,volume:.48})
-        focus.contact=true
-        continue
-      }
       const count=this.used[kind]||0,key=kind+'/'+id+'/'+variant
       if(this.used[key]||count>=burst[kind]||this.voices.size>=(priority[kind]<5?14:20))continue
       this.used[key]=true
       this.used[kind]=count+1
-      this._voice({...cue,volume:cue.volume/(1+count*.63),rate:cue.rate*bend})
+      const scale=priority[kind]>=7?Math.max(.78,crowded):Math.max(.48,crowded)
+      this._voice({...cue,volume:cue.volume*scale/(1+count*.63)})
     }
   }
   seek(t,rate){this.update(t,rate)}
-  _resetBattle(){
-    if(!this.battle)return
-    const now=this.ctx.currentTime
-    this.battle.gain.cancelScheduledValues(now)
-    this.battle.gain.setValueAtTime(1,now)
-  }
   stop(){
     this._fade()
-    this.focus=null
-    this.foreground=new Map()
-    this._resetBattle()
     this.cues=[]
     this.i=0
     this.last=-1
