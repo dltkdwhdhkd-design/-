@@ -21,7 +21,7 @@ assert.equal(T.length,19);
 assert.equal(TRAITS.length,19);
 assert.deepEqual(T.slice(14).map(t=>t.name),['남정삼','황석중','최희경','조홍범','강미정']);
 assert.deepEqual(T.slice(14).map(t=>t.subjectLabel),['수학','수학','일본어','미술','영어']);
-assert.deepEqual(T.slice(14).map(t=>t.style),['','스킬형','','하이브리드','']);
+assert.deepEqual(T.slice(14).map(t=>t.style),['','스킬형','','하이브리드','스킬형']);
 
 // The server, renderer and scorecard agree on when each new attack lands.
 for(const [j,[frames,hit,castFrames,launch,flight,effect,values]] of [
@@ -29,7 +29,7 @@ for(const [j,[frames,hit,castFrames,launch,flight,effect,values]] of [
   [20,10,44,19,18,'hit',[460,460,460]],
   [18,8,40,16,14,'heal',[215]],
   [16,7,36,15,10,'hit',[242,242]],
-  [16,7,36,17,0, 'hit',[323]],
+  [16,7,36,17,0, 'hit',[390]],
 ].entries()){
   const id=14+j,t=T[id],r=match([id]);
   const [attack]=from(r,'attack'),[cast]=from(r,'skill');
@@ -56,10 +56,11 @@ for(const [j,[frames,hit,castFrames,launch,flight,effect,values]] of [
   assert.equal(from(match([15],dummy),'hit').find(e=>e.skill).value,644);
 
   const cranes=match([16,10,10]),[letter]=from(cranes,'skill');
-  assert.deepEqual(letter.targets,[2,0]);
+  assert.deepEqual(letter.targets,[2,1]);
   const i=cranes.frames.findIndex(f=>tick(f.t)>=impact(letter));
   const diff=uid=>cranes.frames[i].units[uid].mp-cranes.frames[i-1].units[uid].mp;
   assert.equal(diff(2),12);
+  assert.equal(diff(1),12);
   assert.equal(diff(0),0);
 
   const paint=match([17],dummy),splash=from(paint,'hit').find(e=>e.skill);
@@ -76,7 +77,7 @@ for(const [j,[frames,hit,castFrames,launch,flight,effect,values]] of [
   assert.deepEqual([allyHits[0].value,allyHits.find(e=>e.t>splash.t).value],[135,159]);
 
   const stamp=match([18],dummy);
-  assert.equal(from(stamp,'hit').find(e=>e.skill).value,215);
+  assert.equal(from(stamp,'hit').find(e=>e.skill).value,390);
   const [stun]=from(stamp,'stun');
   assert.equal(stun.duration,1);
   assert.equal(tick(stun.t),impact(from(stamp,'skill')[0]));
@@ -115,7 +116,7 @@ for(const [n,rate] of [1,1,1.08,1.16,1.16,1.28].entries()){
   assert.equal(preview[0].atk,T[14].atk);
   near(preview[14].atk,T[17].atk*1.08);
   assert.equal(preview[14].armor,T[17].armor);
-  assert.deepEqual(stats(16,18,5).map(u=>u.mpGain),[24,24,18]);
+  assert.deepEqual(stats(16,18,5).map(u=>u.mpGain),[24,26,18]);
   assert.deepEqual(stats(17,10,5).map(u=>u.lifesteal),[0,.22,0]);
   near(previewBoard(team([17,10],1,['lifesteal']))[1].lifesteal,.60);
   const trip=match([17,10]),[heal]=from(trip,'heal',1);

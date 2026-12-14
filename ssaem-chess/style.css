@@ -40,3 +40,9 @@ header{display:flex;gap:clamp(8px,1.4vw,28px);align-items:center;} .wordmark{dis
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.motes{display:none}}
 
 #timer.red{color:var(--red)}
+/* Keep the combat role readable even on the five-column phone shop. */
+#cards .card .cname .shooter{display:block;margin:.12em 0 0;font-size:clamp(10px,.78em,13px);line-height:1.15;letter-spacing:-.03em}
+#cards .shooter[data-build="tank"]{color:#ace1ff}
+#cards .shooter[data-build="healer"]{color:#b9f4ae}
+#cards .shooter[data-build="buffer"]{color:#ffbedd}
+@media(max-width:480px){#cards .card .cname .shooter{font-size:clamp(9px,2.55vw,11px);letter-spacing:-.06em}}

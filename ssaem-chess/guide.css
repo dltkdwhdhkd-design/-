@@ -112,17 +112,52 @@
 }
 @media(max-width:400px){.angles span svg{display:none}.angles button[data-zoom]{padding-inline:.4em}}
 
-/* The same badges identify a firing style in the roster and the teacher's file. */
+/* Role filters and specializations */
+.role-filters{margin:-4px 0 .7em}
+.job-options,.support-options{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px}
+.support-options{grid-template-columns:repeat(3,minmax(0,1fr));margin:6px 0 0 auto;max-width:24em}
+.role-filters button{min-height:36px;font-size:.89em;padding:.4em .12em;color:#d0e6e0;border-color:#cdefe72e;background:#031e2447}
+.role-filters button[aria-pressed=true]{background:#ffe3a21f;border-color:var(--gold);color:var(--gold);box-shadow:inset 0 -2px #ffda8680}
+.support-options button[aria-pressed=true]{background:#7ee4bd1a;border-color:var(--mint);color:var(--mint);box-shadow:inset 0 -2px #7ee4bd80}
+.role-filters [role=status]{display:flex;align-items:center;gap:1em;font-weight:700;font-size:.86em;line-height:1.3;margin-top:.85em;color:var(--mint)}
+.role-filters [role=status]::after{content:'';height:1px;flex:1;background:#cdefe729}
+@media(max-width:800px){
+  .job-options{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .support-options{max-width:none}
+  .role-filters button{min-height:38px}
+}
+@media(max-width:440px){
+  #teacher-list{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .role-filters button{font-size:clamp(11px,3.3vw,13px);letter-spacing:-.042em}
+  .job-options{column-gap:3px}
+  .tabs[aria-label="도감"] button{padding-inline:4px;gap:4px}
+}
+@media(max-width:360px){#modal:has(.role-filters){padding-inline:12px}}
+.shooter-tag[data-style="tank"]{--tag:#9ed9ff}
+.shooter-tag[data-style="healer"]{--tag:#abefae}
+.shooter-tag[data-style="buffer"]{--tag:#ffbcd3}
 .shooter-tag{--tag:#ffce80;display:inline-flex;align-items:center;gap:.32em;white-space:nowrap;line-height:1.24;font-size:.83em;letter-spacing:-.026em;color:var(--tag);background:#082029f2;border:1px solid color-mix(in srgb,var(--tag) 50%,transparent);border-radius:1em;padding:.26em .6em}
 .shooter-tag[data-style="스킬형"]{--tag:#c2beff}
 .shooter-tag[data-style="하이브리드"]{--tag:#83eecf}
 .shooter-tag svg{width:1.08em;height:1.08em}
 .roster button[data-do=unit]{position:relative;justify-content:flex-start}
+.roster button>b{max-width:96%;overflow-wrap:anywhere}
+.roster .card-tip{display:none}
+#teacher-list.filtered{grid-template-columns:repeat(2,minmax(0,1fr))}
+#teacher-list.filtered button{display:grid;grid-template-columns:clamp(88px,13vw,118px) minmax(0,1fr);align-content:center;justify-items:start;column-gap:.8em;padding:.6em;text-align:left;background:linear-gradient(110deg,color-mix(in srgb,var(--d) 45%,#102529),#102529)}
+#teacher-list.filtered .guide-portrait{grid-row:1/4;border-radius:6px;background:linear-gradient(var(--d),#102529);overflow:hidden}
+#teacher-list.filtered .card-tip{display:block;font-weight:500;font-size:.84em;color:#d9eae3;line-height:1.48;overflow-wrap:anywhere}
+@media(max-width:740px){
+  #teacher-list.filtered{grid-template-columns:1fr}
+  #teacher-list.filtered .card-tip{font-size:.94em}
+}
 .guide-portrait{display:block;position:relative;width:100%}
 .guide-portrait img{display:block}
 .roster .shooter-tag{position:absolute;bottom:.36em;left:50%;transform:translateX(-50%);font-size:.76em;box-shadow:0 2px 9px #03161e66}
 .roster button small{overflow-wrap:anywhere;padding-inline:.17em}
-.guide-passive{padding:.78em .95em;margin:0 0 10px;border-radius:10px;background:linear-gradient(110deg,color-mix(in srgb,var(--light) 13%,transparent),#001c2370);border:1px solid color-mix(in srgb,var(--light) 28%,transparent)}
+.guide-role{padding:.78em .95em;margin:0 0 10px;border-radius:10px;background:linear-gradient(110deg,color-mix(in srgb,var(--light) 13%,transparent),#001c2370);border:1px solid color-mix(in srgb,var(--light) 28%,transparent)}
+.guide-role .shooter-tag{font-size:.94em}
+.guide-passive{border-top:1px solid #cdefe729;padding-top:.5em;margin-top:.6em}
 .guide-passive>div,.loadout-title,.guide-loadout li>div,.gear-label{display:flex;align-items:center;gap:.52em}
 .guide-passive>div{flex-wrap:wrap;justify-content:space-between;margin:0 0 .43em}
 .guide-passive h4{color:var(--pale);margin:0;font-size:.94em}
@@ -144,17 +179,19 @@
 .guide-loadout li>span{display:block;font-size:.83em;line-height:1.46;color:#9be2ca;margin:.43em 0 .24em}
 .guide-loadout li p{font-size:.87em;line-height:1.5;color:#d8ebe4}
 .guide-gear-list{margin-top:.72em;overflow-wrap:anywhere}
+.guide-recipes small{grid-column:1/-1;font-size:.96em;line-height:1.55;color:#c3dad5}
+.guide-recipes small b{display:block;color:var(--gold)}
 .guide-gear-list summary{color:var(--mint);font-weight:700;font-size:.9em;cursor:pointer;padding:.42em 0}
 .guide-gear-list summary:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
 .guide-gear-list>div{display:grid;grid-template-columns:minmax(9em,1fr) 1.84fr;align-items:center;gap:.66em;font-size:.86em;line-height:1.4;padding:.54em 0;border-top:1px solid #e4fff01a;color:#c7ded9}
 @media(min-width:661px){
   .folio[data-view=triple] .specs section{grid-row:1/span 3}
-  .folio[data-view=triple] .guide-passive{margin:0}
+  .folio[data-view=triple] .guide-role{margin:0}
 }
 @media(max-width:760px){
   .roster .shooter-tag{font-size:10.5px;padding:.22em .42em}
   .roster .shooter-tag svg{display:none}
-  .guide-passive{padding:.7em}
+  .guide-role{padding:.7em}
 }
 @media(max-width:660px){
   .guide-loadout ol{grid-template-columns:1fr}
@@ -166,4 +203,9 @@
   .how .trow:has(.guide-gear-list){display:block}
   .how .trow:has(.guide-gear-list) .seal{display:none}
   .guide-gear-list>div{grid-template-columns:8.5em 1fr}
+}
+@media(max-width:480px){
+  .guide-gear-list.guide-recipes>div{grid-template-columns:1fr;gap:.38em;padding:.72em 0}
+  .guide-recipes .gear-label{font-size:1.06em}
+  .guide-recipes small b{display:inline-block;margin-right:.4em}
 }

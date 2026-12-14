@@ -1,5 +1,5 @@
 // Classroom league. The host is the only writer. All state is JSON serializable.
-import { T, unitValue, TRAITS, PERKS, ITEMS, GEAR_KEYS, itemById, equipment, traits, fight, monsterBoard, previewBoard, planFlank } from './battle.js';
+import { T, unitValue, TRAITS, PERKS, ITEMS, GEAR_KEYS, itemById, combineResult, equipment, traits, fight, monsterBoard, previewBoard, planFlank } from './battle.js';
 
 export { ITEMS, itemById };
 import {owner,openTurn,pursue,CAROUSEL_TIME,isCarouselRound} from './orbit.js';
@@ -163,18 +163,26 @@ function collect(g,t){
 }
 
 function gearFit(item,unit) {
-  const {recommend,role,style}=T[unit.id];
+  const {recommend,upgrade,role,style,job}=T[unit.id];
+  if (item===upgrade) return 10;
+  // Scores above the three recommended base items also mark worthwhile crafts.
+  if (item==='fortress') return job==='tank' ? 8 : isFront(unit) ? 7 : 2;
+  if (item==='ace'||item==='swift') return style==='평타형' ? 8 : job==='hybrid' ? 7 : 2;
+  if (item==='spectrum') return style==='스킬형' ? 8 : job==='hybrid'||recommend.includes('ink') ? 7 : 2;
+  if (item==='council') return job==='support' ? 8 : job==='tank' ? 3 : 2;
   const rank=recommend.indexOf(item);
   if (rank>=0) return 6-rank;
   // Fallbacks stay below all three personal recommendations.
-  if (['flask','ruler','bell'].includes(item))
-    return role==='돌격'||style==='평타형' ? 3 : style==='하이브리드' ? 2 : 1;
+  if (['flask','ruler','bell','quill','marker','watch','lens','ribbon'].includes(item))
+    return style==='평타형' ? 3 : role==='돌격'||job==='hybrid' ? 2 : 1;
   if (item==='prism') return style==='스킬형' ? 3 : role==='사격'||role==='돌격' ? 2 : 0;
-  if (item==='memo') return role==='지원'||style==='스킬형' ? 3 : style==='하이브리드' ? 2 : 1;
+  if (item==='memo') return role==='지원' ? 3 : style==='스킬형'||job==='hybrid' ? 2 : 1;
   if (item==='flag') return role==='지원' ? 3 : role==='탱커' ? 2 : 1;
   if (item==='mat'||item==='kit') return role==='탱커' ? 3 : role==='돌격' ? 2 : 1;
   if (['lunch','badge','cover'].includes(item)) return isFront(unit) ? 2 : 0;
-  if (['note','flash','ink'].includes(item)) return role === '지원' ? 2 : 1;
+  if (item==='ink' && job==='support' && !T[unit.id].skillBase) return 0;
+  if (['note','flash','ink'].includes(item)) return job==='support'||style==='스킬형' ? 3 : job==='tank'||job==='hybrid' ? 2 : 1;
+  if (item==='charm') return job==='hybrid' ? 3 : style==='스킬형' ? 2 : 1;
   return role === '사격' ? 2 : 1;
 }
 
@@ -311,6 +319,8 @@ export function actionTarget(p,a) {
     case 'move': return JSON.stringify([unit(a.from),unit(a.to)]);
     case 'sell': case 'unequip': return JSON.stringify(unit(a.i));
     case 'equip': return JSON.stringify([p.items[a.i],unit(a.to)]);
+    // Removing a component shifts later slots, even among identical copies.
+    case 'craft': return JSON.stringify(p.items);
     case 'roll': return JSON.stringify([p.freeRolls,p.shop]);
     case 'ready': return String(p.ready);
   }
@@ -341,6 +351,16 @@ export function action(g, index, a, elapsed = g.draft?.start) {
       p.gold += sellPrice(get(p, a.i));
       returnAll(p,get(p,a.i));
       put(p, a.i, null);
+      return;
+    }
+    case 'craft': {
+      const {i,other}=a;
+      if (!valid(i,p.items.length) || !valid(other,p.items.length) || i===other)
+        return '가방에서 서로 다른 두 칸을 골라 주세요.';
+      const result=combineResult(p.items[i],p.items[other]);
+      if (!result) return '같은 계열의 기본 장비 두 개만 합성할 수 있어요.';
+      p.items[Math.min(i,other)]=result.id;
+      p.items.splice(Math.max(i,other),1);
       return;
     }
     case 'equip': {
@@ -435,7 +455,7 @@ function arrange(p, plan) {
   const synergy = [.6, 1.4, 2][p.style];
   const pool = p.board.concat(p.bench).filter(Boolean);
   const team = [], own = new Set();
-  let front = 0;
+  let front = 0, supports = 0;
   while (pool.length && team.length < p.level) {
     let high = -Infinity, pick = 0;
     for (let i = 0; i < pool.length; i++) {
@@ -444,7 +464,10 @@ function arrange(p, plan) {
       // language bonus. The plan can still favor a stepping stone.
       const bonus = traits([...team, u]).reduce((n, v, j) =>
         n + TRAITS[j].tiers.reduce((sum, threshold) => sum + Number(v >= threshold), 0), 0);
-      const score = u.star * 6 + (isFront(u) === wanted ? 1.2 : 0) +
+      const balance = p.level < 3 ? 0 :
+        !front && isFront(u) ? 1.5 :
+        T[u.id].job==='support' && supports>=Math.ceil(p.level/4) ? -2 : 0;
+      const score = u.star * 6 + balance + (isFront(u) === wanted ? 1.2 : 0) +
         (plan.includes(u.id) ? 1.5 : 0) + bonus * synergy - (own.has(u.id) ? 2 : 0);
       if (score > high) { high = score; pick = i; }
     }
@@ -452,6 +475,7 @@ function arrange(p, plan) {
     team.push(u);
     own.add(u.id);
     if (isFront(u)) front++;
+    if (T[u.id].job==='support') supports++;
   }
   p.board.fill(null);
   p.bench.fill(null);
@@ -468,6 +492,48 @@ function arrange(p, plan) {
   }
   pool.forEach((u, i) => p.bench[i] = u);
 }
+
+// Evaluate a finished item and its ingredients against the same open slots.
+// Only craft for an actual wearer. Existing copies get first priority, then
+// use the least useful pair, preserving strong alternatives for other units.
+function equipBot(g,index) {
+  const p=g.players[index];
+  for (const u of [...p.bench,...p.board]) if (u) returnAll(p,u);
+  while (p.items.length) {
+    const choices=new Map();
+    function wearer(id){
+      if (choices.has(id)) return choices.get(id);
+      let best={score:0,fit:0};
+      p.board.forEach((u,to)=>{
+        if (!u || GEAR_KEYS.some(key=>u[key]===id)) return;
+        const slot=GEAR_KEYS.findIndex(key=>!u[key]);
+        if (slot<0) return;
+        const fit=gearFit(id,u),score=fit+u.star*.3-slot*.1;
+        if (score>best.score) best={score,fit,to,slot};
+      });
+      choices.set(id,best);
+      return best;
+    }
+    let high=0,best;
+    p.items.forEach((id,i)=>{
+      const {score,to,slot}=wearer(id);
+      if (score>high) { high=score; best={type:'equip',i,to,slot}; }
+    });
+    for (let i=0;i<p.items.length;i++) for (let other=i+1;other<p.items.length;other++){
+      const a=p.items[i],b=p.items[other],result=combineResult(a,b);
+      if (!result || p.items.includes(result.id)) continue;
+      const {score,fit}=wearer(result.id);
+      if (fit<7) continue;
+      const cost=wearer(a).score+wearer(b).score;
+      if (fit<10 && cost>score+1) continue;
+      const value=score-cost*.08;
+      if (value>high) { high=value; best={type:'craft',i,other}; }
+    }
+    // Both actions shrink the bag by one. Re-evaluate after every change.
+    if (!best || action(g,index,best)) break;
+  }
+}
+
 function shopBot(g, index) {
   const p = g.players[index], plan = PLANS[p.plan] ?? PLANS[index % PLANS.length];
   p.ready = false;
@@ -529,20 +595,7 @@ function shopBot(g, index) {
     const i = p.shop.findIndex(id=>id!=null && team.filter(u=>u?.id===id && u.star===1).length===2);
     if (i>=0 && !p.locks[i]) action(g,index,{type:'lock',i});
   }
-  // Prefer deployed units that benefit from this gear. The bench and the
-  // backpack stay available for future turns, including after a disconnect.
-  for (const u of [...p.bench,...p.board]) if (u) returnAll(p,u);
-  while (p.items.length) {
-    let high = -1, best;
-    p.items.forEach((id,i)=>p.board.forEach((u,to)=>{
-      if (!u || GEAR_KEYS.some(key => u[key]===id)) return;
-      const slot = GEAR_KEYS.findIndex(key => !u[key]);
-      if (slot < 0) return;
-      const score = gearFit(id,u) + u.star*.3 - slot*.1;
-      if (score > high) { high=score;best={type:'equip',i,to,slot}; }
-    }));
-    if (!best || action(g,index,best)) break;
-  }
+  equipBot(g,index);
   p.ready = true;
 }
 

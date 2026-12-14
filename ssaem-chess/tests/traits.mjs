@@ -66,7 +66,7 @@ for(const math of [3,4,14,15])for(const science of [11,12]){
   const {frames}=fight(team([5,8,9,18,1]),team([8]),42);
   for(const u of frames[0].units){
     assert.equal(u.shield,!u.side&&[5,9,18].includes(u.id)?Math.round(u.maxHp*.18):0);
-    assert.equal(u.mp,0);
+    assert.equal(u.mp,T[u.id].startMp);
   }
 }
 

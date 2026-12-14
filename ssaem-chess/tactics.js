@@ -6,9 +6,9 @@ const lanes=['왼쪽','중앙','오른쪽'];
 const plans={
   focus:{name:'집중 공격',icon:'aim',short:'전원 · 낮은 체력',
     effect:'체력이 가장 낮은 적을 노립니다. 목표가 멀면 사거리 안의 적부터 공격해요.',
-    risk:'사격 선생님을 목표가 사거리에 들어오는 칸에 배치하세요.'},
-  flank:{name:'후방 침투',icon:'sword',short:'돌격 1명 · 빈틈',
-    effect:'돌격 역할 한 명만 빈길을 따라 적 뒷줄을 노려요. 나머지는 가까운 적과 싸워요.',
+    risk:'원거리 딜러를 목표가 사거리에 들어오는 칸에 배치하세요.'},
+  flank:{name:'후방 침투',icon:'sword',short:'근접 딜러 1명',
+    effect:'근접 딜러 한 명만 빈길을 따라 적 뒷줄을 노려요. 나머지는 가까운 적과 싸워요.',
     risk:'적과 맞닿거나 길이 막히면 침투를 멈춰요.'},
   cover:{name:'호위',icon:'shield',short:'근접 · 아군 보호',
     effect:'근접 선생님이 이 구역에서 체력이 가장 낮은 아군 곁으로 가서 기본 공격을 대신 맞습니다.',
@@ -120,10 +120,10 @@ function opening(u){
 }
 function describe(u){
   const info=u.data;
-  const heading=[info.name,info.role,info.style].filter(Boolean).join(' · ');
+  const heading=[info.name,info.roleName||info.role,info.specialty].filter(Boolean).join(' · ');
   const stats='체력 '+u.hp+' · 공격력 '+Math.round(u.atk)+' · 방어력 '+u.armor+' · 사거리 '+info.range;
   const gear=u.items.map(item=>item.name+' · '+item.desc);
-  return esc([heading,stats,opening(u),...gear,info.skill&&info.skill+' · '+skillDescription(info,u.star)].filter(Boolean).join('\n'));
+  return esc([heading,stats,opening(u),info.roleTip,...gear,info.skill&&info.skill+' · '+skillDescription(info,u.star)].filter(Boolean).join('\n'));
 }
 function piece(u){
   const summary=describe(u);
@@ -138,8 +138,8 @@ function detail(u){
   const items=u.items.map(item=>'<span title="'+esc(item.desc)+'" style="--gear:'+item.color+'">'+
     glyph(item.icon)+esc(item.name)+'</span>').join('');
   return '<div class="tc-photo" style="--suit:'+d.dark+'">'+portrait(u)+'</div><div class="tc-info"><div class="tc-who"><b>'+esc(d.name)+'</b> '+
-    (u.id>=0?'<small>'+'★'.repeat(u.star)+'</small> ':'')+esc(d.role)+
-    (d.style?'<em>'+esc(d.style)+'</em>':'')+'</div>'+
+    (u.id>=0?'<small>'+'★'.repeat(u.star)+'</small> ':'')+esc(d.shortRole||d.role)+
+    (d.style?'<em>'+esc(d.specialty)+'</em>':'')+'</div>'+
     '<div class="tc-stats">'+glyph('heart')+u.hp+glyph('sword')+Math.round(u.atk)+glyph('shield')+u.armor+glyph('aim')+'사거리 '+d.range+'</div>'+
     (u.id>=0?'<div class="tc-opening" title="전투 시작 마나 / 스킬 비용 (평타당 마나) · 초당 공격 횟수 · 평타 치명타 확률 · 스킬 효과">'+opening(u)+'</div>':'')+
     (items?'<div class="tc-equipped">'+items+'</div>':'')+'</div>';
@@ -235,7 +235,7 @@ export function strategy(session){
       const squad=plan==='flank'?(run?[run.runner]:[]):cover?allies.filter(u=>u!==aim):own;
       const problem=!own.length?'출전할 선생님이 없어요.':!aim?(cover?'호위할 아군이':'노릴 적이')+' 없는 구역입니다.':
         !squad.length?(cover?'호위할 다른 근접 선생님이 필요해요.':!allies.some(u=>u.data.role==='돌격')?
-          '돌격 역할이 필요해요.':!aim.depth?'이 구역에는 앞줄만 있어요.':'침투할 길이 막혀 있어요.'):'';
+          '근접 딜러가 필요해요.':!aim.depth?'이 구역에는 앞줄만 있어요.':'침투할 길이 막혀 있어요.'):'';
       editable=!locked&&!waiting;
       const same=chosen?.plan===plan&&chosen?.lane===lane;
       root.classList.toggle('tc-cover',cover);

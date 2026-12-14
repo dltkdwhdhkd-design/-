@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {T,GEAR_KEYS,equipment} from '../battle.js';
+import {T,GEAR_KEYS,equipment,itemById,combineResult} from '../battle.js';
 import {ITEMS,create,action,advanceCarousel,startBattle,finishBattle,nextRound} from '../game.js';
 import {storePractice,readPractice,resumePractice} from '../practice.js';
 
@@ -174,8 +174,8 @@ for(const scenario of ['new','empty','duplicate','distinct','third','overflow'])
   assert.deepEqual(p.items,scenario==='duplicate'||scenario==='overflow'?[item]:[]);
 }
 
-// All teachers prefer their three highest ranked items, even when the bag
-// lists them last. Multiple copies of the same item never stall the bot.
+// With a full set of components each teacher makes their own upgrade first.
+// Multiple copies must neither stall the bot nor consume extra materials.
 for(const t of T){
   const g=newGame(),p=g.players[0];
   p.bot=true;p.gold=0;
@@ -184,8 +184,36 @@ for(const t of T){
   p.items=ids.filter(id=>!t.recommend.includes(id)).concat(t.recommend.slice().reverse().flatMap(id=>[id,id]));
   const before=inventory(p);
   startBattle(g);
-  assert.deepEqual(equipment(p.board.find(Boolean)),t.recommend);
-  assert.deepEqual(inventory(p),before);
+  const worn=equipment(p.board.find(Boolean));
+  assert.equal(worn[0],t.upgrade);
+  assert.equal(worn.length,3);
+  const after=inventory(p);
+  const spent=after.filter(id=>itemById(id).parts);
+  assert.deepEqual(spent.sort(),worn.filter(id=>itemById(id).parts).sort());
+  for(const id of after.filter(id=>!itemById(id).parts)){
+    assert(before.includes(id));
+    before.splice(before.indexOf(id),1);
+  }
+  for(const id of spent){
+    const parts=itemById(id).parts;
+    for(let n=0;n<2;n++){
+      const i=before.findIndex(part=>parts.includes(part));
+      assert(i>=0);
+      before.splice(i,1);
+    }
+  }
+  assert.deepEqual(before,[]);
+  // Without a matching pair the original recommendations keep their order.
+  for(let i=0;i<t.recommend.length;i++){
+    const g=newGame(),p=g.players[0];
+    p.bot=true;p.gold=0;
+    p.board[3]={id:t.id,star:1};
+    const order=[];
+    for(const id of t.recommend.slice(i))if(!order.some(x=>combineResult(x,id)))order.push(id);
+    p.items=order.slice().reverse();
+    startBattle(g);
+    assert.deepEqual(equipment(p.board.find(Boolean)),order);
+  }
 }
 
 // When the new item is not a personal recommendation, the bot still

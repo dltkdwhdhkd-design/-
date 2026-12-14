@@ -84,7 +84,7 @@ for(const ribbon of [false,true]){
 // have the left-hand animation and carry the reaction bonus.
 {
   const b={board:Array(28).fill(null)};
-  b.board[3]=card(1);
+  b.board[3]=card(1,1,['watch']);
   const r=fight(side(2),b,77);
   const a=r.events.filter(e=>e.type==='attack'&&e.from===0);
   const canceled=a.findIndex(e=>e.cancelAt!=null);

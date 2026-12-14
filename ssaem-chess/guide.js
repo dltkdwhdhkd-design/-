@@ -1,4 +1,4 @@
-import { T, TRAITS, ITEMS, itemById, gearReason, skillDescription } from './battle.js';
+import { T, TRAITS, ITEMS, ADVANCED_ITEMS, ROLE_NAMES, itemById, gearReason, skillDescription } from './battle.js';
 import { icon } from './icons.js';
 
 const esc = value => String(value).replace(/[&<>"']/g, c =>
@@ -12,18 +12,68 @@ const tabs = current => `<nav class="tabs" aria-label="도감">
     `<button data-do="${key}" class="${current === key ? 'active' : ''}" aria-pressed="${current === key}">${icon(glyph)}${title}</button>`).join('')}
 </nav>`;
 
-function styleBadge(style) {
-  if(!style)return '';
-  const glyph = {'평타형':'aim','스킬형':'wand','하이브리드':'link'}[style];
-  return `<span class="shooter-tag" data-style="${esc(style)}">${icon(glyph)}${esc(style)}</span>`;
+const roles = [
+  ['all','전체'], ['tank','탱커'], ['meleeBasic','근접 평타'], ['meleeSkill','근접 스킬'],
+  ['rangedBasic','원거리 평타'], ['rangedSkill','원거리 스킬'], ['hybrid','하이브리드'], ['support','지원가']
+];
+const supports = [['support','지원가 전체'], ['healer','힐러'], ['buffer','버퍼']];
+const roleIcon = {tank:'shield', meleeBasic:'sword', meleeSkill:'wand', rangedBasic:'aim',
+  rangedSkill:'wand', hybrid:'link', healer:'heart', buffer:'lightning'};
+const matches = (t,role) => role==='all' || t.job===role || t.supportType===role;
+const isSupport = role => supports.some(([key])=>key===role);
+const roleLabel = role => ROLE_NAMES[role] || supports.find(([key])=>key===role)?.[1] || '전체';
+let bookRole = 'all';
+
+function roleBadge(t,label) {
+  const kind=t.supportType || t.job;
+  return `<span class="shooter-tag" data-style="${esc(t.style || kind)}">${icon(roleIcon[kind])}${esc(label)}</span>`;
+}
+
+function book() {
+  const buttons = options => options.map(([key,label])=>
+    `<button data-role-filter="${key}" aria-controls="teacher-list" aria-label="${esc(key==='support' ? label : roleLabel(key))}">${label}</button>`).join('');
+  return `<div class="role-filters">
+    <div class="job-options" role="group" aria-label="전투 역할">${buttons(roles)}</div>
+    <div class="support-options" role="group" aria-label="지원가 주특기" hidden>${buttons(supports)}</div>
+    <p role="status" aria-atomic="true"></p>
+  </div>
+  <div class="roster" id="teacher-list">${T.map(t=>card(t.id)).join('')}</div>`;
+}
+
+function mountBook(modal) {
+  const filters=modal.querySelector('.role-filters'), support=filters.querySelector('.support-options');
+  const cards=modal.querySelectorAll('#teacher-list [data-do="unit"]');
+  function select(role) {
+    bookRole=role;
+    modal.querySelector('#teacher-list').classList.toggle('filtered',role!=='all');
+    support.hidden=!isSupport(role);
+    for(const b of filters.querySelectorAll('button')) {
+      const active=!support.hidden && !support.contains(b) ? 'support' : role;
+      b.setAttribute('aria-pressed',String(b.dataset.roleFilter===active));
+    }
+    let count=0;
+    for(const card of cards) {
+      card.hidden=!matches(T[card.dataset.id],role);
+      if(!card.hidden)count++;
+    }
+    filters.querySelector('[role="status"]').textContent=roleLabel(role)+' · '+count+'명';
+  }
+  const change=e=>{
+    const b=e.target.closest('button[data-role-filter]');
+    if(b)select(b.dataset.roleFilter);
+  };
+  select(bookRole);
+  filters.addEventListener('click',change);
+  return ()=>filters.removeEventListener('click',change);
 }
 
 function card(id) {
   const t = T[id];
-  return `<button data-do="unit" data-id="${id}" data-star="1" style="${colors(t)}">
-    <span class="guide-portrait"><img src="${art(id)}.webp" alt="">${styleBadge(t.style)}</span>
-    <b style="max-width:96%;overflow-wrap:anywhere">${esc(t.name)}</b>
-    <small>${esc(t.subjectLabel||t.subject)} · ${esc(t.role)}</small>
+  return `<button data-do="unit" data-id="${id}" data-star="1" style="${colors(t)}" title="${esc(t.roleTip)}" aria-label="${esc([t.name,t.subjectLabel||t.subject,t.roleName,t.specialty].join(' · '))}">
+    <span class="guide-portrait"><img src="${art(id)}.webp" alt="">${roleBadge(t,t.shortRole)}</span>
+    <b>${esc(t.name)}</b>
+    <small>${esc(t.subject)} · ${esc(t.style ? t.specialty : t.roleName)}</small>
+    <span class="card-tip">${esc(t.roleTip)}</span>
   </button>`;
 }
 
@@ -32,6 +82,7 @@ function gearLabel(item) {
 }
 
 function loadout(t) {
+  const upgrade=itemById(t.upgrade);
   const picks = t.recommend.map(itemById).map((item,i)=>{
     const reason=gearReason(t.id,item.id);
     return `<li>
@@ -45,6 +96,10 @@ function loadout(t) {
       <h4>${icon('medal')}추천 장비</h4><span>서로 다른 장비 최대 3개</span>
     </div>
     <ol>${picks.join('')}</ol>
+    <details class="guide-gear-list guide-recipes">
+      <summary>추천 상위 장비 · ${esc(upgrade.name)}</summary>
+      ${recipe(upgrade)}
+    </details>
   </section>`;
 }
 
@@ -56,8 +111,21 @@ function passiveDescription(t,star) {
 
 function gearList() {
   return `<details class="guide-gear-list">
-    <summary>장비 ${ITEMS.length}종 효과 보기</summary>
+    <summary>기본 장비 ${ITEMS.length}종 효과 보기</summary>
     ${ITEMS.map(item=>`<div>${gearLabel(item)}<span>${esc(item.desc)}</span></div>`).join('')}
+  </details>`;
+}
+
+function recipe(item) {
+  return `<div>${gearLabel(item)}<span>${esc(item.desc)}</span>
+      <small><b>${esc(item.family)} 계열 중 2개</b> ${item.parts.map(id=>esc(itemById(id).name)).join(' · ')}</small>
+    </div>`;
+}
+
+function recipes() {
+  return `<details class="guide-gear-list guide-recipes">
+    <summary>상위 장비 ${ADVANCED_ITEMS.length}종 효과와 재료 보기</summary>
+    ${ADVANCED_ITEMS.map(recipe).join('')}
   </details>`;
 }
 
@@ -79,7 +147,7 @@ function profile(id, star) {
     <div class="identity">
       <div class="who">
         ${neighbor(-1)}
-        <div><h3>${esc(t.name)}</h3><p>${esc(t.subjectLabel||t.subject)} · ${esc(t.role)}</p></div>
+        <div><h3>${esc(t.name)}</h3><p>${esc(t.subjectLabel||t.subject)} · ${esc(t.roleName)}</p></div>
         ${neighbor(1)}
       </div>
       <nav class="tiers" aria-label="승급 단계">${[1,2,3].map(s=>
@@ -111,13 +179,17 @@ function profile(id, star) {
     </section>
     <div class="specs">
       <div class="stats">${stats.map(([k,v])=>`<div>${k}<b>${esc(v)}</b></div>`).join('')}</div>
-      ${t.style ? `<aside class="guide-passive">
+      <aside class="guide-role" aria-label="주특기와 전투 요령">
+        <h4>${roleBadge(t,t.specialty)}</h4>
+        <p>${esc(t.roleTip)}</p>
+      ${t.style ? `<div class="guide-passive">
         <div>
-          <h4>${styleBadge(t.style)}고유 효과</h4>
+          <h4>${esc(t.style)} 고유 효과</h4>
           <button data-do="lab" data-id="${t.id}" data-star="${star}">${icon('beat')}장비별 피해 비교</button>
         </div>
         <p>${passiveDescription(t,star)}</p>
-      </aside>` : ''}
+      </div>` : ''}
+      </aside>
       <section>
         <h4>${icon('sword')}${esc(t.weapon)}</h4>
         <p>${esc(t.attackDesc)}</p>
@@ -211,16 +283,19 @@ function instructions() {
     ['star', '회전초밥은 한 명씩 차례대로', '장비를 든 선생님이 생존 인원보다 한 명 더 돌아요. 최소 9명, 최대 17명이에요. 내 차례가 되면 10초 안에 원하는 선생님을 누르세요. 내 마스코트가 달려가 닿으면 영입해요. 빈 곳을 누르거나 방향키로 직접 움직여도 돼요.', '첫 순서는 무작위예요. 5라운드부터 다섯 라운드마다 체력이 낮은 사람부터 골라요. 시간이 끝나면 남은 선생님 중 한 명을 자동으로 영입해요.'],
     ['people', '처음 고른 선생님은 바로 출전해요', '이후 회전초밥에서 영입한 선생님은 대기석에 오거나 승급에 합류해요. 대기석이 꽉 차고 승급도 안 되면 장비와 3골드를 받아요.'],
     ['coin', '첫 6골드와 수입 혜택', '학급 지원금은 지금 1골드와 매 라운드 1골드, 저축 장려금은 10골드당 추가 이자 1골드로 최대 3골드, 교환권은 매 라운드 첫 새로고침 무료예요. 이 중 한 가지를 고르세요.', '골드 버튼을 누르면 다음 수입을 미리 볼 수 있어요.'],
-    ['shield', '장비 20종 중 한 명에게 세 개까지', '몬스터를 이기면 장비 하나를 더 받아요. 준비 시간에 가방을 열어 선생님 한 명에게 서로 다른 장비를 최대 세 개까지 장착하세요.', '승급하면 서로 다른 장비 세 개까지 유지해요. 중복되거나 남는 장비는 가방으로 돌아와요. 판매하면 장착했던 장비를 모두 돌려받아요.', gearList()],
-    ['aim', '평타형 · 스킬형 · 하이브리드', '평타형 이상조는 근접전에서, 황민지와 야기우라는 원거리에서 기본 공격이 강해요. 스킬형 민정은, 안정효, 황석중은 마나를 빠르게 모아 스킬로 큰 피해를 줘요. 하이브리드 배혜진과 조홍범은 기본 공격과 스킬을 연계하면 더 강해져요.', '도감에서 선생님을 누르면 고유 효과와 추천 장비 세 가지, 추천 이유를 볼 수 있어요.'],
+    ['shield', '장비는 선생님 한 명당 세 개까지', '몬스터를 이기면 장비 하나를 더 받아요. 준비 시간에 가방을 열어 선생님 한 명에게 서로 다른 장비를 최대 세 개까지 장착하세요.', '승급하면 서로 다른 장비 세 개까지 유지해요. 중복되거나 남는 장비는 가방으로 돌아와요. 판매하면 장착했던 장비를 모두 돌려받아요.', gearList()],
+    ['gear', '기본 장비 두 개로 상위 장비 만들기', '장비 가방에서 장비 조합을 열고 같은 계열의 기본 장비 두 개를 골라요. 같은 장비 두 개도 쓸 수 있어요. 착용한 장비는 먼저 빼서 가방에 넣으세요.', '골드는 들지 않아요. 재료 두 개는 사라지고 상위 장비 하나가 생겨요. 상위 장비도 세 칸 중 한 칸을 쓰고, 다시 조합할 수 없어요.', recipes()],
+    ['shield', '탱커가 앞줄을 지켜요', '적이 몰린 곳에 김혜진을 세우면 주변 적을 기절시켜요. 정선민은 옆 칸의 아군을, 남정삼은 체력 비율이 가장 낮은 다른 아군을 보호해요.'],
+    ['aim', '근접 딜러와 원거리 딜러', '근접 딜러는 탱커 옆에서, 원거리 딜러는 뒤에서 공격해요. 평타 딜러는 공격 속도를, 스킬 딜러는 마나 회복과 스킬 피해를 높여 보세요.', '원거리 하이브리드인 배혜진과 조홍범은 평타와 스킬을 연계해요. 도감에서 역할별로 선생님을 고르면 주특기와 추천 장비를 볼 수 있어요.'],
+    ['heart', '지원가는 힐러와 버퍼로 나뉘어요', '한 명이 집중 공격을 받으면 신주희의 단일 회복이, 여러 명이 함께 다치면 장예원의 전체 회복이 좋아요. 신주희는 치료한 아군의 공격 속도도 높여요.', '평타 딜러가 많다면 아군 전체의 공격 속도를 높이는 김태규를 고르세요. 최희경은 다친 아군을 치료하고 다른 아군에게 마나도 줘요.'],
     ['lightning', '이상조와 장유진으로 운동 역학을 완성하세요', '장유진과 함께 출전하면 이상조의 공격 속도가 40% 올라 두 번째 평타마다 터지는 전기 공격이 더 자주 나가요. 작용 반작용을 쓰면 다음 네 번의 평타가 더 강해져요.', '속기 깃펜으로 연타를 늘리고 채점 펜으로 피해를 높여 보세요. 보온 물병은 평타로 깎은 체력의 일부를 회복시켜요.'],
-    ['beat', '장비별 피해 비교와 피해 분석', '이상조나 사격 선생님의 도감에서 별 단계를 고르고 장비별 피해 비교를 누르세요. 허수아비 셋을 12초씩 12번 공격한 평균으로 장비 효과를 비교해요. 표적 수를 하나로 바꿀 수도 있어요.', '다음 준비 시간에 피해 분석을 열면 직전 전투에서 누가 기본 공격과 스킬로 얼마나 피해를 줬는지 볼 수 있어요.'],
-    ['people', '대기석에서 칠판으로', '상점에서 3골드로 영입한 선생님을 누르고 칠판 아래쪽 네 줄 중 한 칸을 누르세요. 직접 끌어다 놓아도 돼요. 다른 선생님이 있는 칸에 놓으면 자리를 바꿔요.', '앞줄은 탱커와 돌격, 뒷줄은 사격과 지원에 어울려요.'],
+    ['beat', '장비별 피해 비교와 전투 분석', '딜러의 도감에서 별 단계를 고르고 장비별 피해 비교를 누르세요. 허수아비 셋을 12초씩 12번 공격한 평균으로 장비 효과를 비교해요. 표적 수를 하나로 바꿀 수도 있어요.', '다음 준비 시간에 전투 분석을 열면 직전 전투의 평타·스킬 피해, 보호막으로 막은 피해, 실제 회복량과 마나 지원량을 볼 수 있어요.'],
+    ['people', '대기석에서 칠판으로', '상점에서 3골드로 영입한 선생님을 누르고 칠판 아래쪽 네 줄 중 한 칸을 누르세요. 직접 끌어다 놓아도 돼요. 다른 선생님이 있는 칸에 놓으면 자리를 바꿔요.', '앞줄에는 탱커와 근접 딜러를, 뒷줄에는 원거리 딜러와 지원가를 배치해 보세요.'],
     ['star', '같은 선생님 셋을 모으세요', '칠판과 대기석을 합쳐 1성 셋이 모이면 2성, 2성 셋이 모이면 3성이 돼요. 한 단계마다 체력과 공격력이 1.8배가 돼요.'],
     ['team', '조합은 칠판에서만', '체육과 음악을 함께 세우면 처음 세 번의 적 처치마다 아군 전체가 자기 최대 체력의 4%씩 회복해요. 같은 선생님을 여러 명 세워도 조합에는 한 명으로 계산해요.'],
     ['link', '교체 전에 조합을 비교하세요', '준비 중 내 조합에서 조합 설계를 열면 새로 발동할 효과와 사라지는 효과가 함께 보여요. 상점의 조합 +숫자는 기존 조합 단계를 잃지 않고 추가하거나 강화할 수 있는 효과의 수예요.', '입체 도형이 발동하면 앞줄의 남정삼은 방어력이, 뒷줄의 조홍범은 공격력과 스킬 피해가 올라요. 전술 설정에서 선생님을 누르면 적용된 능력치를 볼 수 있어요.'],
     ['eye', '상대를 정찰하고 전술을 정해요', '준비 중 전술 설정을 열어 이번 상대의 배치와 장비를 확인하세요. 왼쪽·중앙·오른쪽 중 한 구역과 전술을 골라 적용하면 전투 첫 8초 동안 지시를 따라요.', '빈자리를 채운 AI의 전술은 준비 중에 볼 수 있어요. 학생의 전술은 전투가 시작되면 공개돼요. 좌우는 내 칠판 기준이에요.'],
-    ['aim', '집중 공격과 후방 침투', '집중 공격은 체력이 가장 낮은 적을 노려요. 목표가 멀면 사거리 안의 적부터 공격해요. 후방 침투는 돌격 역할 한 명만 빈길을 따라 뒷줄을 노려요.', 'AI의 침투 방향을 보고 그쪽 앞줄에 탱커를 세워 보세요. 침투 중인 적이 아군과 맞닿으면 멈춰 싸워요.'],
+    ['aim', '집중 공격과 후방 침투', '집중 공격은 체력이 가장 낮은 적을 노려요. 목표가 멀면 사거리 안의 적부터 공격해요. 후방 침투는 근접 딜러 한 명만 빈길을 따라 뒷줄을 노려요.', 'AI의 침투 방향을 보고 그쪽 앞줄에 탱커를 세워 보세요. 침투 중인 적이 아군과 맞닿으면 멈춰 싸워요.'],
     ['shield', '호위와 돌격', '호위는 우리 구역에서 체력이 가장 낮은 아군 곁으로 근접 선생님이 이동해 기본 공격을 대신 맞아요. 돌격은 지정 구역 맨 앞 적을 향해 1.5배 속도로 이동하다 사거리에 적이 들어오면 멈춰 싸워요.', '호위는 스킬 피해를 대신 막지 못해요. 돌격으로 한곳에 모이면 광역 스킬에 취약해요.'],
     ['sword', '전투는 자동으로', '준비를 마치면 선생님들이 스스로 움직이고 공격해요. 마나가 차면 스킬을 써요. 1·2·6·11·16라운드에는 몬스터와 싸워요.', '3·7·12라운드에는 남은 경기 동안 적용할 연수를 하나씩 고르세요.'],
     ['timer', '칠판 위 전투를 읽는 법', '스킬을 쓰면 시전자 발밑에 고리가 차오르고 대상 칸이 빛나요. 아군은 초록색, 상대는 빨간색 체력 막대가 표시돼요. 혼자 연습에서는 기본 1배속에서 1.5배속, 3배속으로 바꿀 수 있어요.'],
@@ -241,7 +316,7 @@ function instructions() {
 export function guide(type = 'book', id = 0, star = 1) {
   if(typeof document!=='undefined'&&!document.querySelector('link[data-folio]')){
     const style=document.createElement('link');
-    style.rel='stylesheet'; style.href='./guide.css'; style.dataset.folio='';
+    style.rel='stylesheet'; style.href='./guide.css?v=jobs1'; style.dataset.folio='';
     document.head.append(style);
   }
   if (type === 'help') return {title:'게임 방법', body:instructions(), width:'medium'};
@@ -254,5 +329,5 @@ export function guide(type = 'book', id = 0, star = 1) {
     return {title:esc(TRAITS[i].name), body:synergy(i), width:''};
   }
   if (type === 'synergies') return {title:'조합표', body:tabs(type) + `<div class="traitbook">${combos()}</div>`, width:'wide'};
-  return {title:'선생님 도감', body:tabs('book') + `<div class="roster">${T.map((_, i) => card(i)).join('')}</div>`, width:'wide'};
+  return {title:'선생님 도감', body:tabs('book') + book(), width:'wide', mount:mountBook};
 }

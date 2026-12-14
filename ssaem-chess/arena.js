@@ -1717,7 +1717,7 @@ function equipmentMark(c,id,x,y,r){
 }
 function scoutingTitle(p){
   const d=meta(p.id);
-  const header=[d.name,d.role,d.style].filter(Boolean).join(' · ');
+  const header=[d.name,d.roleName||d.role,d.specialty].filter(Boolean).join(' · ');
   return [header,...equipment(p.u).map(id=>{
     const gear=itemById(id);
     return gear.name+' · '+gear.desc;

@@ -396,7 +396,8 @@ for(let season=0;season<30;season++){
         if(new Set(previous[i]).size<ITEMS.length)assert(!previous[i].includes(p.last.item));
       }
       const ids=allItems(p);
-      assert.equal(ids.length,owned[i]);
+      // Each finished item represents exactly two original grants.
+      assert.equal(ids.reduce((n,id)=>n+(itemById(id)?.parts ? 2 : 1),0),owned[i]);
       assert(ids.every(itemById));
     }
     assert.deepEqual(JSON.parse(JSON.stringify(g)),g);

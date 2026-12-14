@@ -4,7 +4,7 @@ import {readPractice,storePractice,resumePractice} from './practice.js';
 import {finale} from './finale.js';
 import {mountLab,damageSummary,analysisView} from './damage.js';
 import {Report} from './report.js';
-import {T,PERKS,TRAITS,traits,fight,TACTIC_SECONDS,skillDescription} from './battle.js';
+import {T,PERKS,TRAITS,traits,fight,TACTIC_SECONDS,skillDescription,ADVANCED_ITEMS,combineResult} from './battle.js';
 import {MAX_PLAYERS,startingHp,teamHp,extraDamage,drawDamage,XP,sellPrice,itemById} from './game.js';
 import {listGuests,forgetGuest} from './guest-backup.js';
 import {listHosts,claimHost,attachHost} from './host-backup.js';
@@ -39,7 +39,7 @@ const arena=new Arena($('arena'),art),sound=new Sound();
 const perkIcons=['heart','shield','sword','lightning','science','timer','aim','chef','book','xp','wand','star'];
 const report=new Report($('report'));
 let lastDamage=null,replayRound=0,records=[],fixture=null;
-const analysisBtn=()=>lastDamage?block('damage',lastDamage.round+'R 피해 분석','analyze'):'';
+const analysisBtn=()=>lastDamage?block('damage',lastDamage.round+'R 전투 분석','analyze'):'';
 let session=null,modal='',selected=-1,hand=null,lastPhase='',replay=null,watch=-1,silent=false,toastId=0,prevSeconds=0;
 const game=()=>session?.match;
 const observing=()=>session?.mode==='host';
@@ -49,6 +49,7 @@ const player=()=>game()?.players[viewpoint()];
 const canMove=()=>!observing()&&game()?.phase==='prep'&&player()?.hp>0&&!player().ready&&!session.paused;
 const unitAt=i=>i<28?player()?.board[i]:player()?.bench[i-28];
 let unmount=null,bagTarget=-1,planChoice=-1;
+let craft={open:false,selected:[],bag:''};
 const forced=new Set(['perk','income','carousel','end']);
 function openLab(id,star,u,pos,gear){
   show('lab','장비별 피해 비교','<section class="damage-lab"></section>','wide');
@@ -57,11 +58,13 @@ function openLab(id,star,u,pos,gear){
 function openBag(i){
   const p=player(),units=allUnits(p);
   bagTarget=units.find(x=>x.i===i)?.i??units.find(x=>p.items.length?!x.u.item3:x.u.item)?.i??units[0]?.i??-1;
+  const key=JSON.stringify(p.items);
+  if(modal!=='bag'||key!==craft.bag)craft={open:modal==='bag'&&craft.open,selected:[],bag:key};
   if(modal!=='bag'){
     show('bag','장비 가방','<section id="bagcontents"></section>','medium');
     $('modal').querySelector('h2').insertAdjacentHTML('afterend','<small id="bagtime"></small>');
   }
-  html('bagcontents',inventory(p,bagTarget,canMove()));
+  html('bagcontents',inventory(p,bagTarget,canMove(),craft));
 }
 const preset=new URLSearchParams(location.search).get('room');
 function notify(msg,error=true){
@@ -331,8 +334,14 @@ function changed(kind,fx){
   }
   if(!game())return lobby();
   if(fx){
-    const gear=fx.key==='equip'||fx.key==='unequip';
-    sound.ui(fx.key==='income'?'perk':fx.key);
+    const gear=fx.key==='equip'||fx.key==='unequip'||fx.key==='craft';
+    sound.ui(fx.key==='income'||fx.key==='craft'?'perk':fx.key);
+    if(fx.key==='craft'){
+      craft.open=false;
+      const result=itemById(player()?.items[fx.slot]);
+      notify((result?.parts?result.name:'상위 장비')+' 완성 · 가방에서 장착하세요.',false);
+      if(modal==='bag')$('modal').scrollTop=0;
+    }
     if(!gear)selected=-1;
     if(fx.up)notify('★'.repeat(fx.up)+' '+T[fx.id].name+' 승급!',false);
     if((fx.key==='income'||fx.key==='perk')&&modal===fx.key)closeModal();
@@ -386,7 +395,7 @@ function formation(p){
   list.sort((a,b)=>b.n-a.n||a.i-b.i);
   const n=list.filter(v=>v.n>=2).length;
   html('mtraits',icon('team')+'조합 '+n);
-  const intro=observing()?'<div class="tip note">아직 출전한 선생님이 없습니다.</div>':'<div class="tip note"><b>첫 영입</b>하단 상점에서 3골드로 선생님을 뽑으세요.<b>출전 준비</b>대기석의 선생님을 누르고 칠판 아래쪽 칸을 누르세요.<b>추천 배치</b>탱커와 돌격은 앞줄에, 사격과 지원은 뒷줄에 세워 보세요.</div>';
+  const intro=observing()?'<div class="tip note">아직 출전한 선생님이 없습니다.</div>':'<div class="tip note"><b>첫 영입</b>하단 상점에서 3골드로 선생님을 뽑으세요.<b>출전 준비</b>대기석의 선생님을 누르고 칠판 아래쪽 칸을 누르세요.<b>추천 배치</b>탱커와 근접 딜러는 앞줄에, 원거리 딜러와 지원가는 뒷줄에 세워 보세요.</div>';
   return '<div class="phead"><span>'+icon('team')+(observing()?'관전 조합':'내 조합')+'</span><em>출전 '+p.board.filter(Boolean).length+' / '+p.level+'</em></div>'+
   (!observing()&&p.hp&&game().phase==='prep'?block('planner',icon('link')+'조합 설계','plan-open'):'')+
   (list.length?list.map(({n,i,tr})=>btn('synergy','<i style="--c:'+(n>=2?'#ffce6e':T[tr.ids[0]].light)+'">'+icon(i)+'</i><b>'+tr.name+'</b><small>'+n+' / '+nextTier(i,n)+'</small>','trait '+(n>=2?'on':''),'data-id="'+i+'" title="'+esc(tr.desc)+'"')).join(''):intro)+
@@ -442,8 +451,8 @@ function updateShop(){
     const hint=!num&&shopHint(p,id);
     const locked=p.locks[i],label=t.name+' '+(locked?'잠금 해제':'개별 잠금');
     return '<div class="offer'+(locked?' pinned':'')+'">'+btn('buy','<img src="'+artUrl(id)+'" alt=""><span class="subj">'+t.subject+'</span>'+
-      '<span class="cname">'+t.name+'<small'+(t.style?' class="shooter" data-build="'+t.style+'"':'')+'>'+(t.id===12?'근접 평타':t.style||t.role)+'</small></span>'+price(3)+(num?'<span class="upgrade">'+(up?'승급':'보유')+'</span>':hint?'<span class="upgrade synergy-hint">조합 +'+hint.count+'</span>':''),
-      'card '+(up?'match ':'')+(poor?'poor':''),'data-id="'+i+'" style="'+colors(t)+'" title="'+(t.style?t.style+' · '+t.passive+'\n':'')+t.skill+' · '+t.desc+(hint?'\n'+hint.text:'')+'" '+dis)+
+      '<span class="cname">'+t.name+'<small class="shooter" data-build="'+(t.style||t.supportType||t.job)+'">'+t.shortRole+'</small></span>'+price(3)+(num?'<span class="upgrade">'+(up?'승급':'보유')+'</span>':hint?'<span class="upgrade synergy-hint">조합 +'+hint.count+'</span>':''),
+      'card '+(up?'match ':'')+(poor?'poor':''),'data-id="'+i+'" style="'+colors(t)+'" title="'+t.roleName+' · '+t.specialty+'\n'+t.roleTip+'\n'+t.skill+' · '+t.desc+(hint?'\n'+hint.text:'')+'" '+dis)+
       btn('lock',icon(locked?'lock':'unlock'),'pin','data-id="'+i+'" aria-label="'+label+'" aria-pressed="'+locked+'" title="'+label+' · 구매 또는 해제할 때까지 유지" '+dis)+'</div>';
   }).join(''));
 }
@@ -467,7 +476,7 @@ function refreshBoard(hover=-1){
   $('unitinfo').hidden=!open;
   if(open){
     const t=T[u.id];
-    html('unitinfo','<div class="line"><img class="avatar" src="'+artUrl(t.id)+'" style="'+colors(t)+'" alt=""><div><b>'+t.name+' <em>'+'★'.repeat(u.star)+'</em></b><div class="tiny">'+t.subject+' · '+t.role+' · 사거리 '+t.range+'</div></div>'+
+    html('unitinfo','<div class="line"><img class="avatar" src="'+artUrl(t.id)+'" style="'+colors(t)+'" alt=""><div><b>'+t.name+' <em>'+'★'.repeat(u.star)+'</em></b><div class="tiny">'+t.subject+' · '+t.shortRole+' · 사거리 '+t.range+'</div></div>'+
       btn('sell','판매 '+price(sellPrice(u)),'sell')+btn('cancel',icon('close'),'','aria-label="선택 해제"')+'</div><p><em>'+t.skill+'</em> &nbsp;'+skillDescription(t,u.star)+'</p>'+unitEquipment(u,selected,p));
   }
   const full=p.board.filter(Boolean).length>=p.level;
@@ -610,8 +619,11 @@ function render(){
     html('go',icon('trophy')+'전체 순위');
     watchTeams();
   }else{
-    html('bag',bagIcon+'<span>장비</span><b>'+p.items.length+'</b>');
-    $('bag').setAttribute('aria-label','장비 가방 · 보관 중 '+p.items.length+'개');
+    const available=pre&&ADVANCED_ITEMS.some(o=>p.items.filter(id=>o.parts.includes(id)).length>=2);
+    html('bag',bagIcon+'<span>장비</span><b>'+p.items.length+(available?'↑':'')+'</b>');
+    $('bag').title='장비 가방'+(available?' · 조합 가능':'');
+    $('bag').setAttribute('aria-label',$('bag').title+' · 보관 중 '+p.items.length+'개');
+    if(modal==='bag'&&craft.bag!==JSON.stringify(p.items))openBag(bagTarget);
     $('bag').classList.toggle('hasGear',p.items.length>0);
     $('go').disabled=!pre||!p.hp;$('go').classList.toggle('gold',pre&&!p.ready);
     html('go',!p.hp?'관전 중':!pre?(battle?'전투 중':'결과'):(p.ready?'준비 취소':icon(solo?'play':'check')+(solo?'전투 시작':'준비 완료')));
@@ -622,7 +634,7 @@ function render(){
   $('round').title='시작 체력 '+teamHp(g)+(g.pve?' · 남은 몬스터 한 마리당 피해 1':' · 패배 시 기본 피해 '+extra+' + 생존한 적의 총비용 × '+Number(g.round)+' ÷ 60 (올림) · 1성 3골드, 2성 9골드, 3성 27골드')+(draw?' · 무승부 시 양쪽 체력 −'+draw:'');
   $('phase').textContent=pre?'준비':battle?'전투':'결과';
   $('speed').hidden=!solo;$('speed').textContent=s.rate+'×';
-  html('mstat',lastDamage&&pre?btn('damage','피해 분석','analyze'):'출전 '+fielded+' / '+Number(p.level)+(p.streak?' · '+Math.abs(p.streak)+(p.streak>0?'연승':'연패'):''));
+  html('mstat',lastDamage&&pre?btn('damage','전투 분석','analyze'):'출전 '+fielded+' / '+Number(p.level)+(p.streak?' · '+Math.abs(p.streak)+(p.streak>0?'연승':'연패'):''));
   if(!pre)return;
   html('left',formation(p));
   html('right','<div class="phead"><span>'+icon('trophy')+'순위</span><small>생존 '+g.players.filter(q=>q.hp>0).length+'명</small></div>'+rankList()+
@@ -790,10 +802,33 @@ document.addEventListener('click',async e=>{
     const a=strategy(session);show('tactics',a.title,a.body,a.width);unmount=a.mount?.($('modal'));return;
   }
   if(a==='bag'||a==='holder')return openBag(i);
+  if(a==='recipes'||a==='material'||a==='craft'){
+    if(modal!=='bag'||observing())return;
+    const bag=player().items;
+    if(craft.bag!==JSON.stringify(bag))return openBag(bagTarget);
+    if(a==='recipes'){
+      craft.open=!craft.open;
+      craft.selected=[];
+      sound.ui('click');
+    }else if(canMove()&&craft.open){
+      if(a==='craft'){
+        const other=Number(b.dataset.other);
+        if(other===i||!combineResult(bag[i],bag[other]))return;
+        // Keep the first index stable so the acknowledgement can name the result.
+        return session.command({type:'craft',i:Math.min(i,other),other:Math.max(i,other)});
+      }
+      const same=craft.selected.filter(j=>combineResult(bag[i],bag[j]));
+      craft.selected=same.includes(i)?same.filter(j=>j!==i):same.length<2?[...same,i]:same;
+      sound.ui('click');
+    }
+    openBag(bagTarget);
+    if(a==='material')$('bagcontents').querySelector('[data-do=material][data-id="'+i+'"]')?.focus({preventScroll:true});
+    return;
+  }
   if(a==='equip')return session.command({type:a,i,to:bagTarget,slot:Number(b.dataset.gear||0)});
   if(a==='unequip')return session.command({type:a,i,slot:Number(b.dataset.gear||0)});
   if(a==='recap')return recap(i);
-  if(a==='damage'&&lastDamage)return show('damage',lastDamage.round+'라운드 · 피해 분석',analysisView(lastDamage),'wide');
+  if(a==='damage'&&lastDamage)return show('damage',lastDamage.round+'라운드 · 전투 분석',analysisView(lastDamage),'wide');
   if(a==='lab'){
     const pos=Number(b.dataset.pos),u=Number.isInteger(pos)?unitAt(pos):null;
     const gear=u?null:b.dataset.items?.split(',').filter(Boolean);

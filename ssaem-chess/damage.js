@@ -1,23 +1,35 @@
-import {T,ITEMS,GEAR_KEYS,MONSTERS,itemById,equipment,fight} from './battle.js';
+import {T,ALL_ITEMS,GEAR_KEYS,MONSTERS,itemById,equipment,fight} from './battle.js';
 import {icon} from './icons.js';
 const info=id=>id<0?MONSTERS[id]:T[id];
 const num=x=>Math.round(x).toLocaleString('ko-KR');
 const portrait=(id,star)=>id<0?'':`<img src="art/t${String(id+1).padStart(2,'0')}_s${star}.webp" alt="">`;
 const loadout=ids=>ids.filter(Boolean).map(i=>itemById(i).name).join(' + ')||'장비 없음';
-const dealers=T.filter(t=>t.style);
+const dealers=['meleeBasic','meleeSkill','rangedBasic','rangedSkill','hybrid'].flatMap(job=>T.filter(t=>t.job===job));
+const basicItems=ALL_ITEMS.filter(o=>!o.parts),upgrades=ALL_ITEMS.filter(o=>o.parts);
 const trials=12,cache=new Map();
 
 // Use the same post-mitigation events as the HP bars. Absorbed damage and overkill do not count.
 export function damageSummary(replay,side,round,spectating=false){
   const units=replay.frames[0].units.map(u=>({
-    side:u.side,id:u.id,star:u.star,gear:equipment(u),basic:0,skill:0,casts:0,attacks:0,received:0,healing:0,total:0
+    side:u.side,id:u.id,star:u.star,gear:equipment(u),basic:0,skill:0,casts:0,attacks:0,received:0,healing:0,total:0,
+    absorbed:0,guards:0,stuns:0,mana:0,haste:0,healed:0
   }));
+  // One recipient can be affected repeatedly. Count board pieces, not teacher IDs.
+  const recipients=units.map(()=>({haste:new Set(),heal:new Set()}));
   for(const e of replay.events){
     const a=units[e.from],b=units[e.to];
     if(e.type==='hit'){
       const loss=Math.max(0,e.hpBefore-e.hpAfter);
       a[e.skill?'skill':'basic']+=loss;a.total+=loss;b.received+=loss;
-    }else if(e.type==='heal')a.healing+=e.value;
+      if(e.covered!=null)b.guards++;
+      // Credit only shield HP actually spent, to the unit that granted each layer.
+      if(e.blockedBy)for(const [source,amount] of e.blockedBy)units[source].absorbed+=amount;
+    }else if(e.type==='heal'){
+      a.healing+=e.value;
+      a.healed=recipients[e.from].heal.add(e.to).size;
+    }else if(e.type==='haste')a.haste=recipients[e.from].haste.add(e.to).size;
+    else if(e.type==='mana')a.mana+=e.value;
+    else if(e.type==='stun')a.stuns++;
     else if((e.type==='attack'||e.type==='skill')&&e.cancelAt==null&&e.t+e.delay<=replay.duration+.0001)
       a[e.type==='attack'?'attacks':'casts']++;
   }
@@ -53,15 +65,33 @@ export function analysisView(last){
   const max=Math.max(1,...last.teams.flat().map(u=>u.total));
   const team=(rows,k)=>{
     const title=k?'상대':last.spectating?'관전 팀':'아군';
-    return `<section><h3>${title}<b>총 피해 ${num(rows.reduce((a,u)=>a+u.total,0))}</b></h3>${rows.map(u=>{
+    const sum=key=>num(rows.reduce((a,u)=>a+u[key],0));
+    const shields=rows.length&&rows.every(u=>u.absorbed!=null)?`<span>보호막 흡수 <b>${sum('absorbed')}</b></span>`:'';
+    return `<section><h3>${title}<b>총 피해 ${sum('total')}</b></h3>
+      <div class="dm-aid"><span>실제 회복 <b>${sum('healing')}</b></span>${shields}</div>${rows.map(u=>{
       const t=info(u.id);
-      return `<article><header>${portrait(u.id,u.star)}<div><strong>${t.name}</strong> <em>${u.id<0?'':'★'.repeat(u.star)}</em> ${t.style||''}
-        <small>${u.id<0?'몬스터':loadout(u.gear)}</small></div><b>${num(u.total)}</b></header>
-        ${bar(u,max)}<footer><span>받은 피해 ${num(u.received)} · ${u.healing?'회복 '+num(u.healing):'스킬 '+u.casts+'회'}</span>
+      const stats=[];
+      const add=(label,value,suffix='')=>{
+        // Earlier saved rounds have damage and healing only.
+        if(value!=null)stats.push(`<span>${label} <b>${num(value)}${suffix}</b></span>`);
+      };
+      if(u.healing||[0,7,16].includes(u.id))add('실제 회복',u.healing);
+      if(u.id===7)add('회복 대상',u.healed,'명');
+      if(u.id===0||u.id===2)add('공속 강화',u.haste,'명');
+      if(u.id===16)add('마나 공급',u.mana);
+      if(u.absorbed||u.id===5||u.id===14)add('보호막 흡수',u.absorbed);
+      if(u.stuns||u.id===9)add('기절 적중',u.stuns,'회');
+      if(u.guards)add('호위',u.guards,'회');
+      if(t.job==='tank')add('받은 피해',u.received);
+      const details=[t.job!=='tank'&&'받은 피해 '+num(u.received),u.id>=0&&'평타 '+num(u.attacks)+'회',u.id>=0&&'스킬 '+num(u.casts)+'회'].filter(Boolean);
+      return `<article><header>${portrait(u.id,u.star)}<div><strong>${t.name}</strong> <em>${u.id<0?'':'★'.repeat(u.star)}</em> <span>${t.shortRole||''}</span>
+        <small>${u.id<0?'몬스터':loadout(u.gear)}</small></div><b><small>피해</small>${num(u.total)}</b></header>
+        ${stats.length?`<div class="dm-stats" data-role="${t.job||'monster'}">${stats.join('')}</div>`:''}
+        ${bar(u,max)}<footer><span>${details.join(' · ')}</span>
         ${t.style?`<button data-do="lab" data-id="${u.id}" data-star="${u.star}" data-items="${u.gear.join(',')}">장비 비교</button>`:''}</footer></article>`;
     }).join('')||'<p>출전한 유닛이 없습니다.</p>'}</section>`;
   };
-  return `<p class="dm-note">보호막에 막힌 피해와 남은 체력을 초과한 피해는 제외했습니다.</p><div class="dm-teams">${last.teams.map(team).join('')}</div>`;
+  return `<p class="dm-note">피해와 회복은 실제 체력 변화만 집계합니다. 보호막으로 막은 피해는 보호막을 준 쪽에 기록합니다. 같은 대상은 한 명으로 셉니다.</p><div class="dm-teams">${last.teams.map(team).join('')}</div>`;
 }
 export function mountLab(root,id,star,u,pos,gear){
   if(!T[id]?.style)id=dealers[0].id;
@@ -82,9 +112,10 @@ export function mountLab(root,id,star,u,pos,gear){
     const top=Math.max(...rows.map(r=>r.total));
     const selectSlot=i=>{
       const selected=itemById(slots[i]);
+      const options=items=>items.map(o=>opt(o.id,o.name+(t.recommend.includes(o.id)||t.upgrade===o.id?' · 추천':''),slots[i],slots[i]!==o.id&&slots.includes(o.id))).join('');
       return `<label><div>${icon(selected?.icon||'star')}장비 ${i+1}<select aria-label="장비 ${i+1}" data-pick="g${i}">
-        ${opt('','장착 안 함',slots[i])}${ITEMS.map(o=>opt(o.id,o.name+(t.recommend.includes(o.id)?' · 추천':''),slots[i],slots[i]!==o.id&&slots.includes(o.id))).join('')}</select></div>
-        <span>${selected?.desc||'비교할 장비를 골라 보세요.'}</span></label>`;
+        ${opt('','장착 안 함',slots[i])}<optgroup label="상위 장비">${options(upgrades)}</optgroup><optgroup label="기본 장비">${options(basicItems)}</optgroup></select></div>
+        <span>${selected?.parts?`<b title="${selected.parts.map(id=>itemById(id).name).join(', ')}">상위 · ${selected.family} 계열 기본 장비 2개</b>`:''}${selected?.desc||'비교할 장비를 골라 보세요.'}</span></label>`;
     };
     const row=(r,i)=>{
       const change=Math.round(100*(r.total/Math.max(1,base.total)-1));
@@ -92,7 +123,7 @@ export function mountLab(root,id,star,u,pos,gear){
         <strong>${num(r.total)}${choices[i].some(Boolean)?`<em>${change>0?'+':''}${change}%</em>`:''}</strong></header>
         ${bar(r,top)}<small>평타 ${count(r.attacks)}회 · ${t.skill} ${count(r.casts)}회</small></article>`;
     };
-    root.innerHTML=`<nav>${dealers.map(v=>`<button data-teacher="${v.id}" aria-pressed="${v.id===id}">${portrait(v.id,v.id===id?star:1)}<span>${v.name}<small>${v.id===12?'근접 평타':v.style}</small></span></button>`).join('')}</nav>
+    root.innerHTML=`<nav aria-label="딜러 선택">${dealers.map(v=>`<button data-teacher="${v.id}" aria-pressed="${v.id===id}">${portrait(v.id,v.id===id?star:1)}<span>${v.name}<small>${v.shortRole}</small></span></button>`).join('')}</nav>
       <div class="dm-picks"><strong>${t.name} · ${t.skill}</strong><select data-pick="star" aria-label="별 등급">${[1,2,3].map(n=>opt(n,'★'.repeat(n),star)).join('')}</select><select data-pick="targets" aria-label="표적 수">${[1,3].map(n=>opt(n,'표적 '+n+'개',targets)).join('')}</select></div>
       <p>${t.passive}</p>
       <div class="dm-slots">${GEAR_KEYS.map((_,i)=>selectSlot(i)).join('')}</div>
@@ -105,7 +136,7 @@ export function mountLab(root,id,star,u,pos,gear){
       <p class="dm-note">최대 12초씩 ${trials}회 평균 · 표적당 체력 5,000, 방어력 30 · ${paired?'운동 역학 비교칸은 선택 장비에 해당 조합만 적용':'조합, 연수, 전술 제외'}<br>증감률은 장비가 없을 때와 비교합니다. ${id===4?'이등분은 표적의 체력이 높을수록 피해량이 커집니다.':id===13?'체력이 45% 이하인 적에게는 평타 피해가 45% 더 들어갑니다.':''}
         표적은 반격하지 않아 방어·회복·아군 지원 효과는 피해량에 반영되지 않습니다.</p>
       <footer><button data-do="unit" data-id="${id}" data-star="${star}">${t.name} 상세 보기</button>
-        ${fromBag?`<button data-do="bag" data-id="${pos}">가방으로</button>`:fromReport?'<button data-do="damage">피해 분석으로</button>':'<button data-do="book">전체 도감</button>'}</footer>`;
+        ${fromBag?`<button data-do="bag" data-id="${pos}">가방으로</button>`:fromReport?'<button data-do="damage">전투 분석으로</button>':'<button data-do="book">전체 도감</button>'}</footer>`;
   }
   root.onchange=e=>{
     const k=e.target.dataset.pick,v=e.target.value;

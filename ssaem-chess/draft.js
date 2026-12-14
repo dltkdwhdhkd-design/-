@@ -25,7 +25,7 @@ export function mountWheel(session,sound){
     '<div class="lane"></div><div class="post"><small>'+start.round+'라운드 · 회전초밥</small><b id="ontap"></b><strong id="wheeltime"></strong><i><i id="turnclock"></i></i><small id="turncount"></small></div>'+
     start.carousel.map(({id,item},i)=>{
       const t=T[id],o=itemById(item);
-      return '<button data-do="pair" data-id="'+i+'" style="--c:'+t.color+';--d:'+t.dark+'" aria-label="'+t.name+' · '+o.name+' · '+o.desc+'">'+
+      return '<button data-do="pair" data-id="'+i+'" style="--c:'+t.color+';--d:'+t.dark+'" aria-label="'+t.name+' · '+t.shortRole+' · '+o.name+' · '+o.desc+'">'+
         '<span class="drafthero"><img src="'+url(id,!crowded)+'" alt="">'+seal(o)+'</span><b>'+t.name+'</b></button>';
     }).join('')+'</div><section id="draftpanel"><div class="drafttitle"><h3>영입 순서</h3><em>'+(start.round===1?'첫 순서는 무작위':'남은 체력이 낮은 순')+'</em></div>'+
     '<div id="queue" role="list" aria-label="영입 순서"></div><div id="drafttip" role="status"></div><div id="pairinfo"></div></section>';
@@ -48,7 +48,7 @@ export function mountWheel(session,sound){
     if(i===preview||!tokens[i])return;
     preview=i;
     const {id,item}=start.carousel[i],t=T[id],o=itemById(item);
-    $('pairinfo').innerHTML='<img src="'+url(id)+'" alt="" style="background:'+t.dark+'"><div><b>'+t.name+' <small>'+t.subject+' · '+(t.style||t.role)+'</small></b><p>'+seal(o)+' '+(t.recommend.includes(item)?'추천 ':'')+o.name+' · '+o.desc+'</p></div>';
+    $('pairinfo').innerHTML='<img src="'+url(id)+'" alt="" style="background:'+t.dark+'"><div><b>'+t.name+' <small>'+t.subject+' · '+t.shortRole+'</small></b><p>'+seal(o)+' '+(t.recommend.includes(item)?'추천 ':'')+o.name+' · '+o.desc+'</p></div>';
   }
   const available=()=>canCollect(session.match,me)&&session.match.draft.goal<0;
   function go(i){

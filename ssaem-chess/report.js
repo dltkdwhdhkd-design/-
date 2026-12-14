@@ -66,7 +66,7 @@ export class Report{
     this.clock=-1;this.index=0;this.events=[];this.count=-1;this.blocks=0;
     document.getElementById('game').classList.add('in-fight');
     this.el.hidden=false;
-    this.el.innerHTML=stat(0,'아군')+'<div class="rr-live"><div><b></b><button data-do="damage" hidden>피해 분석</button></div><ol></ol></div>'+stat(1,'상대');
+    this.el.innerHTML=stat(0,'아군')+'<div class="rr-live"><div><b></b><button data-do="damage" hidden>전투 분석</button></div><ol></ol></div>'+stat(1,'상대');
     this.groups=[...this.el.querySelectorAll('.rr-side')];
     this.groups[0].querySelector('strong').textContent=tactic(ours.tactic);
     this.groups[1].querySelector('strong').textContent=foe?enemyOrder(foe.tactic):'몬스터';
@@ -98,7 +98,9 @@ export class Report{
         b.hp=0;log(e,target+' 격파','퇴장','keyhit');
       }else if(e.type==='heal'||e.type==='shield'){
         if(e.t>0)log(e,(e.type==='heal'?'회복':'보호막')+' → '+target,'+'+count(e.value),'ours');
-      }else if(e.type==='haste'&&e.from===e.to)log(e,(this.units[e.from].side===this.us?'아군':'상대')+' 전체 공격 속도','+'+e.value+'%','ours');
+      }else if(e.type==='mana')log(e,'마나 → '+target,'+'+e.value,'ours');
+      else if(e.type==='haste'&&e.id===0)log(e,'공속 → '+target,'+'+e.value+'%','ours');
+      else if(e.type==='haste'&&e.id===2&&e.from===e.to)log(e,(this.units[e.from].side===this.us?'아군':'상대')+' 전체 공격 속도','+'+e.value+'%','ours');
       else if(e.type==='stun')log(e,'기절 → '+target,e.duration+'초','keyhit');
     }
     const msg=end?'전투 결과':t<TACTIC_SECONDS?'전술 적용 '+Math.ceil(TACTIC_SECONDS-t)+'초':'자유 전투';
