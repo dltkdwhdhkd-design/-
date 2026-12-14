@@ -3,13 +3,13 @@
 // lips, individual hair sections and accessories keep their depth in profile.
 import * as THREE from './three.js'
 const PI=Math.PI,TAU=2*PI,{sin,cos}=Math
-const tints=['#0E9A9A','#E2641A','#D63F8C','#2F74E0','#2F74E0','#C08400','#D9483F','#D9483F','#7D52E6','#7D52E6','#9A5A22','#16996A','#16996A','#4C62D8']
-const locks=['#57352e','#9b8c88','#292130','#613632','#292536','#633a30','#c4bbc5','#87403b','#271e35','#4a2a35','#6d4437','#231f30','#362531','#37263f']
-const pupils=['#91462d','#91492c','#93506a','#904324','#5b657b','#96502d','#816247','#9e3733','#994056','#9a4953','#a56634','#368071','#675041','#815579']
+const tints=['#0E9A9A','#E2641A','#D63F8C','#2F74E0','#2F74E0','#C08400','#D9483F','#D9483F','#7D52E6','#7D52E6','#9A5A22','#16996A','#16996A','#4C62D8','#2F74E0','#2F74E0','#4C62D8','#069E9E','#7D52E6']
+const locks=['#57352e','#9b8c88','#292130','#613632','#292536','#633a30','#c4bbc5','#87403b','#271e35','#4a2a35','#6d4437','#231f30','#362531','#37263f','#211d29','#b6b8c2','#392028','#693724','#271c30']
+const pupils=['#91462d','#91492c','#93506a','#904324','#5b657b','#96502d','#816247','#9e3733','#994056','#9a4953','#a56634','#368071','#675041','#815579','#58443e','#515573','#92554b','#996235','#66385d']
 const cross=(a,b,k)=>new THREE.Color(a).lerp(new THREE.Color(b),k)
 const v3=p=>new THREE.Vector3(...p)
 const textures=new Map()
-const male=id=>[1,2,6,11,12].includes(id)
+const male=id=>[1,2,6,11,12,14,15,17].includes(id)
 function sheet(w,h=w){
   const p=typeof document==='undefined'?new OffscreenCanvas(w,h):document.createElement('canvas')
   p.width=w;p.height=h
@@ -21,7 +21,7 @@ function paint(canvas,name){
   return map
 }
 function portrait(id,star){
-  const key=id+(star===3?14:0)
+  const key=id*2+(star===3?1:0)
   if(textures.has(key))return textures.get(key)
   const canvas=sheet(typeof document==='undefined'?256:640),c=canvas.getContext('2d')
   c.scale(canvas.width/340,canvas.height/340);c.translate(170,310);c.scale(1,-1)
@@ -50,7 +50,7 @@ function portrait(id,star){
     colors.forEach((col,i)=>g.addColorStop(i/(colors.length-1),col))
     return g
   }
-  const man=male(id),aged=id===6||id===1,tan=id===1,ink=tan?'#38212a':'#311928'
+  const man=male(id),aged=id===6||id===1||id===15,tan=id===1,ink=tan?'#38212a':'#311928'
   const skin=tan?['#996255','#eaa382','#ffd5b8','#ffbe9d','#d2856a']:
     man?['#ba7371','#edb398','#ffdbc0','#ffd4b5','#d98b74']:
         ['#c3827b','#fec4ae','#ffe4ce','#ffdec9','#e5a28d']
@@ -76,7 +76,9 @@ function portrait(id,star){
     [.145,9,24,4,0,7,28],[.015,12,28,2,1,5,23],[.09,10.8,26,2,-2,3,26],
     [.03,7.9,25,1,2,9,32],[-.02,11.2,28,-1,-1,9,30],[.16,9,26,6,1,11,32],
     [.18,8,22,8,-4,-2,24],[.01,13,29,1,-2,10,31],[.14,8,22,7,2,12,35],
-    [.055,8.3,23,4,1,6,29],[.08,11,27,1,-1,10,33]
+    [.055,8.3,23,4,1,6,29],[.08,11,27,1,-1,10,33],
+    [.119,8.5,21,9,0,10,34],[.012,7.7,26,1,-1,10,32],[-.016,10.8,26,-2,1,13,33],
+    [.094,9.4,25,5,3,11,38],[.115,9.2,25,3,-1,10,33]
   ][id]
   for(const s of [-1,1]){
     c.save();c.scale(s,1);c.translate(52,113)
@@ -115,11 +117,11 @@ function portrait(id,star){
     curve([[-12,-h*.86],[-19,-h*.72,-25,-h*.41]],'#a65552c7',.97)
     if(!man)curve([[17,-h*.71],[23,-h*.75,27,-h]],'#4c2432',.66)
     c.restore()
-    const base=bh+(id===8&&s===-1?4:0),th=tan?11:man?6:4.5
-    const col=id===6?'#746471':tan?'#47302d':id===7?'#65302f':locks[id]
+    const base=bh+([8,17,18].includes(id)&&s===-1?4:0),th=tan?11:id===14?10:id===15?8:man?6:4.5
+    const col=id===15?'#6b6271':id===6?'#746471':tan?'#47302d':id===7?'#65302f':locks[id]
     curve([[-34,base-bend],[-19,base-bend*.6,8,base+9,17,base+8],[26,base+7,33,base+2,39,base-3],
       [29,base+th+5,24,base+th+8,14,base+th+9],[3,base+th+10,-17,base+th-bend*.82,-35,base+th-bend],[-36,base+1-bend,-34,base-bend]],null,0,col)
-    if(aged||id===12)for(let j=0;j<5;j++)curve([[-36+2*j,base-bend],[-30+2*j,base+th-bend+3]],col,.9)
+    if(aged||id===12||id===14)for(let j=0;j<5;j++)curve([[-36+2*j,base-bend],[-30+2*j,base+th-bend+3]],col,.9)
     if(tan)curve([[-38,base+1-bend],[-44,base+8,-43,base+11]],'#934940aa',1)
     c.restore()
   }
@@ -136,15 +138,15 @@ function portrait(id,star){
   if(man)curve([[9,78],[14,62,8,60]],'#a34a3788',1.05)
   shade(0,44,7,8,'#ae4f453f')
   shade(0,28,width*1.17,12,man?'#ac594346':'#dd546672')
-  const w=width,sy=29+smile*.64,dy=[1,8,11,13].includes(id)?4:0
+  const w=width,sy=29+smile*.64,dy=[1,8,11,13,14,16,17,18].includes(id)?4:0
   const lip=[[-w,sy],[-w*.6,29+smile*.19,-w*.25,29,-2,29],[w*.47,29,w*.75,sy-2,w,sy+dy]]
-  const grin=[1,8,10,13].includes(id)
+  const grin=[1,8,10,13,16,17,18].includes(id)
   const line=man?'#6a3031':'#842835'
   if(grin){
-    const teeth=tan?18:id===8?25:23,low=tan?15:id===8?20:12
+    const teeth=tan?18:id===8?25:id===17?20:23,low=tan?15:id===8?20:id===17?13:id===16?18:id===18?19:12
     curve([...lip,[w*.5,low-3,-w*.47,low-5,-w,sy]],line,2,'#8c3944')
     curve([...lip,[w*.57,teeth-2,-w*.47,teeth-4,-w,sy]],null,0,'#fffbf2')
-    if(!tan&&id!==8)blob(0,low+1,7,2,'#f48187')
+    if(!tan&&id!==8&&id<14)blob(0,low+1,7,2,'#f48187')
   }else{
     curve([[-w,sy],[-w*.3,32,0,36,w*.22,33],[w*.67,33,w,sy+dy],[w*.26,20,-w*.53,21,-w,sy]],null,0,man?'#cc644046':'#db5a6582')
     if(!man)blob(-2,23,7,1.36,'#fff7e6ea')
@@ -153,6 +155,11 @@ function portrait(id,star){
   curve(lip,line,man?1.8:2.1)
   for(const [x,y] of [[-w,sy],[w,sy+dy]])blob(x,y,1.8,1.55,line)
   if([8,11].includes(id))blob(74,88,1.5,1.4,'#80383b')
+  if(id===15){
+    // The silver beard is sculpted. Darken the roots against the skin.
+    shade(0,4,59,29,'#58495580')
+    shade(0,45,40,10,'#714b527c')
+  }
   if(id===1||id===6){
     // T02's steel-grey stubble and T07's lighter, close-shaven jaw.
     c.save()
@@ -200,8 +207,8 @@ function shape(id){
     [193,123,127,-138],[214,117,120,-131],[236,109,110,-122],[260,95,91,-107],
     [281,70,63,-81],[297,43,35,-52],[303,0,-8,-8]
   ]
-  const man=male(id),jaw=[.99,1.15,1.04,.995,.995,1,1.09,1,1,.985,1.02,1.055,1.10,.99][id]
-  return grid(56,rings.length-1,(f,_,i)=>{
+  const man=male(id),jaw=[.99,1.15,1.04,.995,.995,1,1.09,1,1,.985,1.02,1.055,1.10,.99,1.16,1.08,.999,1.055,.993][id]
+  return grid(id>=14?44:56,rings.length-1,(f,_,i)=>{
     let [y,w,front,back]=rings[i]
     const u=(f-.5)*TAU,a=u-.263*sin(u),o=cos(a)
     w*=1+(jaw-1)*Math.max(0,Math.min(1,(180-y)/145))
@@ -253,17 +260,17 @@ export function head(rig,id,star=1){
     return mesh(new THREE.TubeGeometry(p,Math.max(6,Math.round(points.length*1.32)),r,5,closed),c)
   }
   // Parallel transport keeps the elliptical cross section from twisting at bends.
-  function lock(points,w,c=hair,depth=.69,high=false,segmentY=0){
+  function lock(points,w,c=hair,depth=.69,high=false,segmentY=0,detail=0){
     const line=new THREE.CatmullRomCurve3(points.map(v3))
     line.arcLengthDivisions=36
-    const steps=points.length*2,cols=w>14?8:5
+    const steps=detail||(id>=14?points.length+(id===14?1:0):points.length*2),cols=w>14?(id>=14?6:8):5
     const frames=line.computeFrenetFrames(steps,false)
     const mid=Math.round(steps*.46)
     const out=line.getPointAt(mid/steps).sub(new THREE.Vector3(0,140,0))
     const k0=Math.atan2(-out.dot(frames.normals[mid]),out.dot(frames.binormals[mid]))
     const color=new THREE.Color(c.isMaterial?hair:c)
-    const tint=id===6?'#fff1e7':id===1?'#eed9d0':[2,4,8,9,11,12,13].includes(id)?'#b0a3cf':'#ffbb97'
-    const bright=cross(color,tint,id===6?.68:id===1?.4:high?.117:.048)
+    const tint=id===15?'#fffaff':id===14?'#aebddd':id===18?'#dcadff':id===6?'#fff1e7':id===1?'#eed9d0':[2,4,8,9,11,12,13].includes(id)?'#b0a3cf':'#ffbb97'
+    const bright=cross(color,tint,id===15?.48:id===14?(high?.086:.033):id===18?(high?.083:.048):id===6?.68:id===1?.4:high?.117:.048)
     const shades=[]
     const tips=segmentY&&star===3?new THREE.Color('#087eff').multiplyScalar(1.38):null
     const underScarf=id===0&&points[0][1]>167
@@ -314,9 +321,17 @@ export function head(rig,id,star=1){
     oval(x*s,93,-3,19,33,14,id===1?'#eea780':'#ffcfb5',-s*.29)
     oval((x+6)*s,96,6,11,23,7,id===1?'#b36a55':'#dd937b',-s*.29)
     cord([[(x+2)*s,79,12],[(x+6)*s,92,14],[(x+4)*s,99,14],[(x+10)*s,106,13]],2.4,'#ffc0a4')
-    if([0,3,4,5,7,8,10,13].includes(id)){
+    if([0,3,4,5,7,8,10,13,16,18].includes(id)){
       const jewel=id===7?'#cc2949':id===4?'#389bd0':'#ffcb69'
-      oval(128*s,63,10,6,6,6,metal(gold))
+      if(id===16||id===18){
+        oval(128*s,63,12,9,8,7,metal('#df9f38'))
+        oval(128*s,63,15,7.3,6.5,6,id===16?'#f8e8ff':metal(gold))
+        oval(126*s,66,19,2.7,2.8,2.7,'#fff5d1')
+        if(id===16){
+          cord([[128*s,63,12],[129*s,51,13],[128*s,41,13]],1.5,metal(gold))
+          oval(128*s,41,13,5,9,5,metal(gold))
+        }
+      }else oval(128*s,63,10,6,6,6,metal(gold))
       if([4,5,7,13].includes(id)){
         cord([[128*s,61,10],[132*s,45,13],[132*s,37,14]],1.7,metal('#ecc574'))
         oval(132*s,35,14,6,9,6,metal(jewel));oval(132*s,38,19,2.5,3,2,'#fff2bf')
@@ -324,13 +339,251 @@ export function head(rig,id,star=1){
     }
   }
   // The hairline runs down to the temples, with a smooth nape under the locks.
-  mesh(grid(40,11,(f,h)=>{
+  mesh(grid(id>=14?24:40,id>=14?7:11,(f,h)=>{
     const a=(f-.5)*TAU
     const bottom=-.30+.35*cos(a)+.39*Math.pow(Math.max(cos(a),0),3.15)+.16*Math.exp(-((cos(a)-.05)**2)/.092)
     const theta=bottom+(PI/2-bottom)*h
     const y=131+sin(theta)*(id===0?173:id===1?178:181)
+    if(id>=14)return [141*cos(theta)*sin(a),y,-6+cos(theta)*(154+6*h)*cos(a)]
     return [(male(id)?138:137)*cos(theta)*sin(a),y,-6+cos(theta)*151*cos(a)]
   }),shade)
+  if(id>=14){
+    // Short cuts meet at the nape. The two longer cuts gather behind the
+    // ear or follow the chin instead. All points are in head-joint space.
+    const sides=[-1,1],edge=metal(trim)
+    const pin=star===3?glow(subject):subject
+    const accent=id===14?'#908995':id===15?'#ede6e0':id===16?'#855651':id===17?'#b8733a':'#6f4567'
+    const mirror=(s,pts)=>pts.map(([x,y,z])=>[x*s,y,z])
+    function diamond(x,y,z,size,ry=0){
+      box(x,y,z,size,size,7,edge,0,ry,.785)
+      box(x+4*sin(ry),y,z+4*cos(ry),size*.64,size*.64,5,pin,0,ry,.785)
+      oval(x+8*sin(ry)-1,y+2,z+8*cos(ry),size*.14,size*.14,2,'#fff1ca')
+    }
+    if(id!==18){
+      for(let i=-3;i<=3;i++){
+        const a=i*.45,x=sin(a),z=cos(a),b=id===16?84:0
+        const side=Math.abs(i)===3
+        lock([[52*x,302,-45*z],[117*x,id===17?218:246,-138*z],[149*x,151,-167*z],
+          [x*149+b*.24,85,-149*z-29],[x*105+b*.79,side?50:18,-126*z-36]],side?39:46,i%3?hair:shade,.58,i%2===0,0,5)
+      }
+    }
+    if(id===14||id===15){
+      const silverCut=id===15
+      for(const s of sides){
+        // The cropped temples expose both ears; silver streaks sit at the
+        // edge between the long swept top and the close, dark sideburn.
+        lock(mirror(s,[[45,267,40],[108,226,89],[130,175,66],[131,122,43],[118,78,40]]),40,hair,.67,true,0,8)
+        lock(mirror(s,[[89,187,84],[123,157,78],[131,126,55],[119,90,41]]),16,silverCut?hair:'#666378',.49,true)
+        for(let i=0;i<3;i++){
+          const q=i*22
+          lock(mirror(s,[[71,168+q,119],[120,169+q,83],[149,156+q,18],[146,135+q,-55],[105,102+q,-120]]),
+            19+i*5,!silverCut&&i<2?'#77717c':i===1?shade:hair,.64,true)
+        }
+        lock(mirror(s,[[105,158,94],[134,152,63],[149,138,10],[140,128,-41]]),6,accent,.56)
+      }
+      if(!silverCut){
+        // Offset part, fan of long combed locks, one break at the hairline.
+        for(let i=0;i<6;i++){
+          const k=i/5
+          lock([[69,189+71*k,75-136*k],[19,239+60*k,142-171*k],
+            [-68,223+77*k,127-162*k],[-126,203+53*k,84-145*k],[-136,166+20*k,13-117*k],
+            [-98,133+16*k,-87-65*k]],34-i*.8,i===1||i===4?shade:hair,.68,i%2===0)
+        }
+        for(let i=0;i<3;i++){
+          const q=i*32
+          lock([[32,201+q,90-2*q],[76,236+q*.61,123-q*1.39],[117,221+q*.45,89-q*1.4],
+             [146,183+q*.46,27-q*1.64],[128,151+q*.7,-54-q*1.2]],26,hair,.65,i!==1)
+        }
+        lock([[3,250,-98],[23,300,-16],[45,274,69],[48,241,103],[43,198,103]],19,hair,.75,true)
+        lock([[61,214,114],[16,214,142],[-56,193,137],[-95,179,107],[-123,163,51]],19,hair,.55,true)
+        lock([[38,216,129],[-10,199,145],[-47,187,140],[-77,169,123]],7,hair,.7)
+        lock([[50,219,115],[22,244,148],[-53,254,129],[-115,224,87],[-146,169,-11]],7,hair,.6,true)
+        lock([[-3,289,55],[-61,252,128],[-82,196,149],[-62,155,142],[-36,148,138],[-27,147,135]],18,hair,.76,true,0,13)
+        lock([[-86,246,103],[-116,203,110],[-128,145,104],[-144,121,86],[-163,142,65]],15,hair,.71,true,0,10)
+        lock([[-53,243,154],[-70,193,163],[-55,162,151],[-34,149,141]],6,sheen,.54,true,0,8)
+        lock([[84,192,104],[131,154,68],[144,115,23],[133,95,13]],14,'#817882',.53,true)
+        if(star>1){
+          box(144,156,60,34,8,6,edge,.06,.97,.16)
+          diamond(151,156,65,16,.97)
+        }
+      }else{
+        // Wide swept crest behind the brow line, an understated silver beard
+        // and an articulated pair of perfectly round brass spectacles.
+        for(let i=-4;i<=4;i++){
+          const a=i/4,x=a*103,t=Math.abs(a)
+          lock([[x*.82,186+4*t,117-t*27],[x-8,215,143-21*t],
+            [x,278-43*t,122-35*t],[x+17,314-62*t,48-29*t],[x+21,307-63*t,-41],
+            [x+17,246-63*t,-112+40*t],[x+5,213-59*t,-145+39*t]],31-i%2*3,i%3?hair:shade,.88,true)
+        }
+        for(const s of sides){
+          lock(mirror(s,[[38,192,121],[72,235,126],[103,224,102],[126,176,85],[120,149,66]]),17,hair,.6,true)
+          const frame=metal('#e4ab44')
+          loop(53*s,109,135,35.5,30,3.15,frame,false,.19*s)
+          cord(mirror(s,[[89,110,127],[106,116,108],[134,119,64],[138,113,5]]),2.9,frame)
+          oval(88*s,110,129,4,4,4,metal(gold))
+          cord(mirror(s,[[59,138,135],[71,134,133],[79,129,131]]),1.5,'#fff3c9')
+          lock(mirror(s,[[-8,45,121],[11,49,127],[32,43,126],[49,41,118],[62,45,109],[70,52,99]]),10.5,'#9998a5',.88,true,0,8)
+          lock(mirror(s,[[0,47,127],[16,50,136],[37,44,131],[57,44,119],[66,48,108]]),4.1,hair,.72)
+          lock(mirror(s,[[56,19,90],[43,-1,104],[19,-27,110],[2,-44,96]]),17,'#a29fa8',.8,true)
+          if(star>1){
+            diamond(s*97,117,123,14,.42*s)
+          }
+        }
+        lock([[19,263,-128],[20,290,-73],[16,320,0],[4,293,101],[-4,226,145]],17,hair,.72,true)
+        lock([[-44,286,99],[-73,266,136],[-80,230,152],[-56,195,158],[-25,176,150],[-13,176,140]],17,hair,.72,true,0,11)
+        lock([[-33,259,126],[-72,246,149],[-72,225,164],[-60,203,172],[-29,179,156]],6,accent,.8,0,7)
+        for(let i=-2;i<=2;i++){
+          const x=i*14
+          lock([[x,17,108],[x,-1,119],[x*.92,-21,120],[x*.39,-49+5*Math.abs(i),105]],13.5,i%2?hair:'#afabba',.76,true)
+        }
+        for(const s of sides)lock(mirror(s,[[58,208,73],[123,204,54],[149,159,18],[167,147,-19],[179,161,-35]]),14,hair,.7,true,0,7)
+        cord([[-18,112,142],[-8,117,145],[0,118,145],[8,117,145],[18,112,142]],2.7,metal(gold))
+      }
+    }
+    if(id===16||id===18){
+      const bob=id===18,sweep=bob?-1:1
+      // A broad, glossy side sweep reveals the brow on the tucked side.
+      for(let j=0;j<4;j++){
+        const m=j*29
+        lock(mirror(sweep,[[-81,223+m*.39,74-m],[-19,248+m*.67,135-1.44*m],
+          [62,215+m*.88,135-m*1.53],[122,186+m*.69,87-m*1.44],
+          [145,141+m*.52,26-1.35*m],[131,99+m*.29,-61-m*.66]]),35,j===1?shade:hair,.66,true)
+        lock(mirror(-sweep,[[31,202+m*.62,78-m],[87,233+m*.59,108-1.41*m],
+          [135,189+m*.59,81-1.23*m],[145,146+m*.45,21-m*1.25],[126,123,-77-m*.38]]),28,j===0?shade:hair,.65,j!==2)
+      }
+      for(const s of sides){
+        lock(mirror(sweep,[[-30,250,-96],[-35,292,-44],[-41,296,25],[-53,266,80],[-55,235,111],[-57,209,104]].map(([x,y,z])=>[x+16*s,y-5*s,z])),15,hair,.79,true)
+      }
+      lock(mirror(sweep,[[-57,218,117],[-13,212,148],[45,189,142],[103,162,100],[138,124,49]]),21,hair,.59,true)
+      lock(mirror(sweep,[[-44,209,128],[-17,196,149],[27,180,145],[62,167,124]]),6.4,hair,.68)
+      lock(mirror(sweep,[[-59,226,129],[-10,242,154],[59,218,142],[115,183,107],[142,142,60]]),3.8,accent,.66)
+      lock(mirror(-sweep,[[61,218,116],[69,198,125],[101,172,109],[118,138,79],[107,109,74]]),14,hair,.64,true)
+      if(!bob){
+        // Low, asymmetric chignon, concentric locks drawn into the knot
+        // and a folded lilac bow set on its outer side.
+        for(const s of sides){
+          lock(mirror(s,[[112,177,74],[134,140,80],[129,104,65],[117,72,68],[126,53,63]]),12,hair,.7,true)
+          lock(mirror(s,[[78,205,101],[127,184,97],[148,141,38],[151,112,-26],[120,65,-111]]),19,hair,.8,true)
+        }
+        lock([[-55,259,82],[-95,223,122],[-113,158,127],[-152,108,97],[-158,52,97],[-131,17,93],[-104,34,87]],26,hair,.74,true,0,14)
+        lock([[-101,239,86],[-144,180,88],[-168,126,42],[-161,71,48],[-138,53,68],[-135,80,52]],16,hair,.84,true,0,11)
+        lock([[-109,184,124],[-145,128,118],[-157,81,117],[-143,37,105],[-123,22,99]],5,sheen,.63,false,0,10)
+        oval(129,45,-125,76,65,74,shade,.27)
+        for(let i=0;i<7;i++){
+          const a=i*TAU/7,point=(angle,u,w)=>[122+u*cos(angle),49+u*.87*sin(angle),w]
+          lock([point(a,27,-90),point(a+.2,71,-96),point(a+.36,74,-147),
+            point(a+.83,53,-181),point(a+1.42,13,-196)],24,i%2?hair:shade,.73,true)
+        }
+        if(star>1){
+          // Pressed metal petals spread out in the plane of the hair clip.
+          for(let j=0;j<6;j++){
+            const a=j*TAU/6,r=star===3?18:12
+            const x=r*cos(a),y=r*sin(a)
+            box(144+x*.75,182+y,100-x*.66,r*1.35,r*.54,6,edge,0,.72,a)
+          }
+        }
+        diamond(145,182,102,star===3?22:16,.81)
+        cord([[125,198,115],[144,182,98],[157,162,77]],2.6,metal(gold))
+        const bow='#b592ed',thread='#7855c1'
+        for(const s of sides){
+          lock([[159,107,-45],[187+13*s,121+29*s,-48],[213+11*s,136+39*s,-62],
+              [213+8*s,129+32*s,-101],[184+4*s,121+16*s,-108],[164,106,-52]],32,bow,.38,true)
+          lock([[167,102,-46],[188+10*s,65,-57],[185+13*s,25,-71+9*s],
+             [202+16*s,-19+7*s,-84],[209+16*s,-31+9*s,-112]],17,s===1?bow:thread,.25)
+        }
+        oval(174,107,-49,24,20,25,thread)
+        oval(179,108,-29,15,14,15,bow)
+        if(star>1){
+          diamond(185,109,-12,22,.39)
+          cord([[186,102,-14],[191,81,-27],[191,66,-33]],1.8,edge)
+          oval(191,65,-33,5,7,5,star===3?glow('#ff96d9'):'#e79abf')
+        }
+      }else{
+        // Rounded ends sweep under the jaw on one side, behind the ear
+        // on the other. The back of the bob has a continuous curved hem.
+        mesh(grid(18,6,(f,t)=>{
+          const a=(.5-f)*3.56,u=sin(a),v=cos(a)
+          const w=sin(PI*(.14+.847*t)),bulk=Math.pow(w,.34)
+          return [(156*bulk+6)*u,15+260*t+14*u-9*v,-17-156*bulk*v]
+        }),shade)
+        for(let i=-6;i<=6;i++){
+          const a=i*.265,x=sin(a),z=cos(a),y=x*20-z*12
+          lock([[50*x,301,-44*z],[132*x,227,-130*z],[169*x,137,-176*z],
+            [177*x,68,-184*z],[155*x,27+y,-166*z],[111*x,18+y,-130*z]],36,i%2?hair:shade,.59,i%2!==0)
+        }
+        for(let i=0;i<3;i++){
+          const q=16*i
+          lock([[-72,247,81],[-131,209,96-q],[-166+q*.79,119,45+q],[-171+q*.82,45,67+q*.48],
+            [-143+q*.77,16,79+q*.63],[-92+q*.45,16+q*.52,90+q*.46]],25,hair,.66,true,0,8)
+        }
+        lock([[-84,198,106],[-137,142,118],[-173,86,111],[-178,48,93],[-149,18,92],[-109,21,84]],27,hair,.8,true,0,12)
+        lock([[-62,212,131],[-119,171,111],[-145,126,132],[-147,83,117],[-119,58,111]],12,hair,.7,true,0,10)
+        lock([[83,231,97],[129,186,87],[148,144,37],[153,117,-6],[153,68,-42],[146,38,-43]],16,hair,.67,true)
+        lock([[106,194,91],[128,144,74],[129,97,52],[115,58,47]],9,hair,.56)
+        if(star>1){
+          for(const h of [0,13])box(133,165+h,103,48,5,6,edge,-.08,.67,.38)
+          diamond(131,169,110,19,.69)
+        }
+      }
+    }
+    if(id===17){
+      // Chestnut curls below a slanted, soft wool cap. Its band and piping
+      // share the same elliptical cross section to stay flush in profile.
+      for(const s of sides){
+        for(let i=0;i<3;i++){
+          const z=69-37*i
+          lock(mirror(s,[[59,236,z],[108,188,z+8],[135,153,z+24],[129,124,z+7],
+            [154,93,z-13],[168,112,z-33]]),26,i===2?shade:hair,.76,true)
+        }
+        lock(mirror(s,[[101,184,89],[120,139,93],[118,107,68],[133,79,56],[147,84,56]]),15,hair,.7,true)
+      }
+      for(let i=-3;i<=3;i++){
+        const a=i/3,x=a*97-12,y=24*a+7*sin(12*a),z=16*a*a
+        lock([[x+3,223,78-z],[x-17,213+y*.1,125-z],[x-9,190+y*.3,147-z],
+          [x+19,180+y*.5,151-z],[x+24,155+y*.8,146-z],[x+8,146+y,133-z],[x-5,156+y,126-z]],23+6*cos(i*2),i%3?hair:shade,.87,true,0,10)
+        if(i===-1||i===2)lock([[x-15,219,124-z],[x+2,186+y*.3,168-z],[x+28,155+y*.8,157-z],[x+8,143+y,134-z]],5,accent,.46)
+      }
+      lock([[-52,238,65],[-117,210,104],[-149,181,105],[-169,193,87],[-166,213,76]],18,hair,.69,true,0,10)
+      lock([[-90,189,83],[-134,146,113],[-109,91,114],[-107,67,99],[-134,71,63]],15,hair,.75,true,0,9)
+      for(const s of sides){
+        lock(mirror(s,[[95,206,26],[124,182,58],[139,131,45],[162,115,15],[182,130,-10]]),15,hair,.8,true)
+        lock(mirror(s,[[108,164,-62],[134,87,-58],[131,53,-51],[148,46,-44],[158,59,-48]]),17,hair,.7,true,0,10)
+      }
+      const ring=(a,t)=>{
+        const radius=[1,.996,1.16,1.24,1.19,.99,.66,.37,0][t]
+        const folds=(cos(a*8+t*.4)*3+cos(a*5-t*.4)*4)*sin(t*PI/8)
+        const x=(166+folds)*sin(a)*radius
+        const y=[0,20,27,41,61,85,103,112,117][t]
+        return [x+4*t,219+y-.13*x-8*cos(a)-folds,-21+(170+folds)*cos(a)*radius]
+      }
+      mesh(grid(32,8,(f,t,j)=>ring(f*TAU,j)),'#123d50')
+      const brim=(i,dy,c,r)=>cord(Array.from({length:20},(_,j)=>{
+        const [x,y,z]=ring(j*TAU/20,i);return [x,y+dy,z]
+      }),r,c,true)
+      brim(0,4,'#0a3038',7)
+      brim(0,10,star>1?edge:'#24877d',2.7)
+      brim(1,0,'#163342',4)
+      for(let i=0;i<5;i++)cord(Array.from({length:6},(_,k)=>ring(.72+1.26*i,3+k)),1.2,'#287272')
+      oval(32,332,-21,13,12,13,'#123037')
+      oval(112,232,160,28,22,13,star>1?edge:metal('#cb9f51'),.25,-.22,.58)
+      for(let i=0;i<4;i++){
+        const a=i*1.08+.3
+        oval(119+15*cos(a),232+12*sin(a),171-10*cos(a)+3*sin(a),4.8,4.8,4.8,['#e54535','#ffcf39','#12ac8e','#2b6cd2'][i])
+      }
+      if(star>1){
+        diamond(120,228,173,13,.58)
+        if(star===3){
+          cord([[112,240,173],[96,253,178],[77,264,183],[56,270,181]],2.6,edge)
+          for(let j=0;j<3;j++){
+            box(96-15*j,259+8*j,178+2*j,19,6,6,edge,0,.27,-1.05)
+            box(88-15*j,249+8*j,180+2*j,20,6,6,edge,0,.27,-.11)
+          }
+        }
+      }
+    }
+    return
+  }
+
   const custom=[1,6,11,12].includes(id)
   const splay=[4,5,7,13].includes(id)
   function segment(n,parent,xyz){

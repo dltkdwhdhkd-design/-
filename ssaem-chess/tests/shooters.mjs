@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {T,ITEMS,TRAITS,equipment,itemById,gearReason,previewBoard,fight} from '../battle.js';
 
-const ids=[3,4,8,11,13];
+const ids=[3,4,8,11,13,15,17];
 const dummy={practice:true,board:Array.from({length:28},(_,i)=>i>=2&&i<=4?{id:5,star:1}:null),perks:[]};
 function solo(id,star=1,items=[]){
   const board=Array(28).fill(null);
@@ -20,11 +20,11 @@ function damage(r,uid=0){
   return {total,skill,ratio:skill/total};
 }
 
-assert.equal(TRAITS.length,13);
+assert.equal(TRAITS.length,19);
 assert.equal(ITEMS.length,12);
 assert.equal(new Set(ITEMS.map(o=>o.id)).size,12);
 assert.deepEqual(T.filter(t=>t.style).map(t=>t.id),ids);
-assert.deepEqual(ids.map(id=>T[id].style),['평타형','스킬형','하이브리드','스킬형','평타형']);
+assert.deepEqual(ids.map(id=>T[id].style),['평타형','스킬형','하이브리드','스킬형','평타형','스킬형','하이브리드']);
 for(const t of T){
   assert.equal(t.recommend.length,3);
   assert.equal(new Set(t.recommend).size,3);

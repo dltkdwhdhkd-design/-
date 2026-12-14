@@ -2,11 +2,11 @@
 // Movement paths and interception points are computed once by the host.
 const tau=Math.PI*2;
 export const CAROUSEL_TIME=10;
-export const CAROUSEL_ROUNDS=Object.freeze([1,5,10,15,20,25,30,35]);
+export const CAROUSEL_ROUNDS=Object.freeze([1,5,10,15,20]);
 export const owner=g=>g.draft.order[g.draft.turn];
 export const canCollect=(g,i)=>g.phase==='carousel'&&owner(g)===i&&g.draft.taken===-1;
 const polar=(a,r)=>({x:.5+Math.sin(a)*r,y:.5-Math.cos(a)*r});
-export const ring=(i,t)=>polar(tau*(i/9+t/24),.327);
+export const ring=(i,t,count=9)=>polar(tau*(i/count+t/24),count>9 ? .349 : .327);
 export const seat=(g,i)=>polar(tau*(i/g.players.length+.5),.465);
 export function runner(d,t){
   const f=d.arrive>d.at?Math.min(1,Math.max(0,(t-d.at)/(d.arrive-d.at))):1;
@@ -29,11 +29,11 @@ export function pursue(g,i,cmd,at,auto=false){
     if(!Number.isInteger(cmd.i)||!g.carousel[cmd.i])return '돌아가는 선생님을 골라 주세요.';
     if(g.carousel[cmd.i].takenBy!==-1)return '이미 다른 팀이 영입했어요.';
     goal=cmd.i;
-    const target=ring(goal,at);
+    const target=ring(goal,at,g.carousel.length);
     const dt=Math.hypot(x-target.x,y-target.y);
     // Lead the rotating target. Once aimed the runner is committed to this pick.
     arrive=at+(auto?.32+dt*.22:.28+dt*1.04);
-    ({x:toX,y:toY}=ring(goal,arrive));
+    ({x:toX,y:toY}=ring(goal,arrive,g.carousel.length));
   }else if(cmd.type==='walk'){
     if(![cmd.x,cmd.y].every(v=>Number.isFinite(v)&&v>=0&&v<=1))return '회전판 안을 눌러 주세요.';
     const k=Math.min(1,.467/Math.max(.001,Math.hypot(cmd.x-.5,cmd.y-.5)));
@@ -45,11 +45,11 @@ export function pursue(g,i,cmd,at,auto=false){
       const pt=runner(path,t);
       for(let j=0;j<g.carousel.length;j++){
         if(g.carousel[j].takenBy>=0)continue;
-        const target=ring(j,t);
+        const target=ring(j,t,g.carousel.length);
         if(Math.hypot(target.x-pt.x,target.y-pt.y)<.057){
           if(t<=arrive+.014){
             goal=j;arrive=Math.max(t,at+.085);
-            ({x:toX,y:toY}=ring(j,arrive));
+            ({x:toX,y:toY}=ring(j,arrive,g.carousel.length));
           }else{contact=t;catchSlot=j}
           break route;
         }

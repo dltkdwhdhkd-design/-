@@ -1,12 +1,17 @@
 import * as TH from './three.js';
-import {skeleton,plinth,rest,frames} from './skeleton.js';
-import {dress} from './avatars.js';
-import {head} from './heads.js';
-import {props} from './props.js';
+import {T} from './battle.js?v=faculty16';
+import {skeleton,plinth,rest,frames} from './skeleton.js?v=faculty16';
+import {dress} from './avatars.js?v=faculty16';
+import {head} from './heads.js?v=faculty16';
+import {props} from './props.js?v=faculty16';
 
 export function make(id,star=1){
   const r=skeleton(id,star);
   dress(r,id,star);head(r,id,star);props(r,id,star);plinth(r);
+  if(id>=14&&star===3){
+    r.orbit=r.root.getObjectByName('orbit');
+    if(r.orbit)r.orbit.name='float_orbit';
+  }
   return rest(r);
 }
 // Coordinates are metres relative to the unrotated torso. Wrist angles in degrees.
@@ -28,7 +33,12 @@ const waits=[
  [A(-.37,1.41,.19,0,0,34),A(.397,1.233,.226,0,0,-22)],
  [A(-.294,1.559,.234,0,0,6),hip],
  [A(-.445,.897,.213,57,-12,3),A(.445,.897,.213,57,12,-3)],
- [A(-.359,1.39,.21,0,0,7),A(.45,1.038,.19,-20,0,-34)]
+ [A(-.359,1.39,.21,0,0,7),A(.45,1.038,.19,-20,0,-34)],
+ [A(-.329,.939,.143),A(.379,1.073,.234,-6,29,-6)],
+ [A(-.434,1.203,.19,1,7,-9),A(.487,1.282,.205)],
+ [A(-.389,1.32,.253,2,-5,1),A(.351,1.134,.27,5,20,-6)],
+ [A(-.416,1.153,.219,5,12,12),A(.292,1.064,.254,-20,-4,7)],
+ [A(-.39,1.278,.244,28,-7,34),A(.475,1.069,.131)]
 ];
 // Foot placement, hip turn and head attitude for each portrait pose.
 const stances=[
@@ -36,7 +46,9 @@ const stances=[
  [12,17,-23,-11,5,-4,-18], [2,10,-17,-8,-6, 4,-14], [-6,-2,-17,-11,-3, 3,-17],
  [7,-3,-18,-8,-5, 4,15], [6,-6,-8,-10,-8, 5,-16], [15,1,10,-22,-7, 5,20],
  [12,11,-18,-6,6,-5,-18], [16,1,-4,-15,4, 5,25], [7,6,12,-24,-5,-6,21],
- [13,12,-15,-11,-4,-4,-18], [16,-3,-13,-9,-6, 5,18]
+ [13,12,-15,-11,-4,-4,-18], [16,-3,-13,-9,-6, 5,18],
+ [10,12,-14,-9, 4, 1,-12], [3,2,-9,-7,-2,-2,-8], [8,-3,-7,-9, 8,-2,11],
+ [17,3,-12,-9, 8,-3,13], [12,9,-5,-12, 6, 3,10]
 ];
 const down=new TH.Vector3(0,-1,0),d=new TH.Vector3(),pole=new TH.Vector3(),elbow=new TH.Vector3(),q=new TH.Quaternion(),eu=new TH.Euler();
 function arm(r,side,sign,[x,y,z,rx,ry,rz]){
@@ -66,7 +78,10 @@ export function pose(r,act,frame,variant=0){
   if(r.string)r.string.scale.x=.18;
   if(r.compass)r.compass.rotation.z=-.335;
   if(r.cards)for(const o of r.cards){o.position.fromArray(o.userData.home);o.rotation.set(0,0,0);o.scale.setScalar(1)}
-  if(act==='Rest')return r;
+  if(act==='Rest'){
+    if(r.orbit){r.orbit.position.set(0,0,0);r.orbit.scale.setScalar(1)}
+    return r;
+  }
   const id=r.id,n=frames(id,act),f=Math.max(0,Math.min(n,frame)),phase=f*pi*2/n;
   const window=(a,b,c,d)=>smooth((f-a)/(b-a))*smooth((d-f)/(d-c));
   const [a,b]=waits[id],R=(...ks)=>key(f,a,n,ks),L=(...ks)=>key(f,b,n,ks);
@@ -92,25 +107,76 @@ export function pose(r,act,frame,variant=0){
       case 11:right=[...a];right[5]+=12*sin(phase*3);nod=-18*h;look=-15*h;pitch=-7*h;break;
       case 12:right=mix(a,A(-.137,1.277,.356,0,40),h);left=mix(b,A(.137,1.277,.356,0,-40),h);break;
       case 13:right=mix(a,A(-.27,1.387,.236,0,32*sin(f),36*sin(f*1.3)),h);break;
+      case 14:{ // Two knocks on the shield rim.
+        const tap=A(-.011,1.18,.284);
+        right=R([29,a],[36,A(-.17,1.23,.354)],[39,tap],[42,A(-.102,1.213,.375)],[45,tap],[54,a]);
+        left=mix(b,A(.266,1.082,.223,-5,6,-7),window(29,36,45,54));
+        look=18*h;nod=12*h;break}
+      case 15:left=mix(b,A(.104,1.535,.143),h);nod=10*h;tilt-=6*h;break;
+      case 16:
+        right=mix(a,A(-.34,1.417,.287,-6,-12,-7),h);right[1]+=.024*sin(phase*2);
+        left=mix(b,A(.305,1.105,.306,16,20,-2),h);look=-24*h;tilt+=9*h;nod=-6*h;break;
+      case 17:
+        right=mix(a,A(-.203,1.309,.386,0,1,-109),h);right[5]+=5*h*sin(f*1.12);
+        left=mix(b,A(.253,1.049,.279,-32,-5,9),h);nod=23*h;look=12*h;break;
+      case 18:
+        right=mix(a,A(-.348,1.148,.268,-4,18,6),h);right[4]+=h*18*sin((f-36)*.43);
+        left=mix(b,hip,h);look=-23*h;tilt+=8*h;break;
     }
   }else if(act==='Move'){
     walk=sweep;pitch=15;stride=sweep*32;rise=.055*sweep*sweep;dip=.035;nod=-8;
     yaw=-12*sweep;sway=.025*turn;gust=16+5*sin(phase*2);
     right=[...a];left=[...b];right[2]+=(id<2?.03:.14)*sweep;left[2]-=.14*sweep;
     right[1]+=.05*turn;left[1]-=.05*turn;
+    switch(id){
+      case 14:
+        right=A(-.28,1.118+.092*turn,.121+.29*sweep);
+        left=A(.297,1.19-.037*turn,.35-.072*sweep,-14,9+10*sweep,-3);
+        stride*=.88;bend=7;roll=4*turn;break;
+      case 15:
+        right=A(-.428,1.294+.046*turn,.234+.117*sweep,8+11*sweep,9,-7);
+        left=A(.33,1.11-.087*turn,.13-.27*sweep);
+        pitch=9;stride*=.8;gust*=1.24;break;
+      case 16:
+        right=A(-.366,1.192+.051*turn,.271+.091*sweep,-12,-3,-6+8*sweep);
+        left=A(.258,1.052-.024*turn,.289-.053*sweep,-5,17,6);
+        pitch=11;yaw*=.52;stride*=.91;break;
+      case 17:
+        right=A(-.403,1.188+.098*turn,.143+.238*sweep,37+21*sweep,7,22-15*turn);
+        left=A(.294,1.101-.033*turn,.226-.088*sweep,-29,15,3);
+        roll=6*turn;rise*=1.46;break;
+      case 18:
+        right=A(-.33,1.272+.076*turn,.083+.195*sweep,-39+18*sweep,0,21);
+        left=A(.36,1.149-.112*turn,.082-.332*sweep);
+        pitch=19;yaw*=1.36;stride*=1.08;break;
+    }
   }else if(act==='Hit'){
     pitch=-10*pulse;nod=-9*pulse;roll=5*pulse;shift=-.06*pulse;bend=9*pulse;gust=-12*pulse;
+    switch(id){
+      case 14:left=mix(b,A(.086,1.331,.353,11,-8),pulse);right=mix(a,chest,pulse);yaw=8*pulse;break;
+      case 15:right=mix(a,A(-.382,1.294,.278,-9,3,-22),pulse);left=mix(b,chest,pulse);roll*=-1;break;
+      case 16:right=mix(a,A(-.256,1.158,.209,12,8,14),pulse);left=mix(b,A(.191,1.256,.216,14,10,14),pulse);yaw=-17*pulse;break;
+      case 17:right=mix(a,A(-.558,1.198,.097,-13,-6,47),pulse);left=mix(b,A(.084,1.307,.327,15,-7,-22),pulse);yaw=-24*pulse;break;
+      case 18:right=mix(a,A(-.406,1.187,.29,6,0,-17),pulse);left=mix(b,A(.47,1.01,-.115),pulse);yaw=21*pulse;break;
+    }
   }else if(act==='Down'){
     const knees=smooth(f/11),fall=smooth((f-9)/17),release=smooth((f-8)/11);
     r.hips.rotation.z=1.56*fall;dip=.35*knees+.278*fall;sway=-.12*fall;
     pitch=19*knees;nod=26*knees;roll=5*fall;bend=115*knees;gust=16*sweep;
     right=mix(a,A(-.32,.86,.225,95,0,77),knees);left=mix(b,A(.28,.91,.114,63,0,-64),knees);
+    switch(id){
+      case 14:left=mix(b,A(.401,1.024,.248,48,13,8),knees);roll+=10*knees;break;
+      case 15:right=mix(a,A(-.356,1.114,.266,64,-17,12),knees);left=mix(b,chest,knees);break;
+      case 16:right=mix(a,A(-.373,.977,.289,-27,-36,-19),knees);left=mix(b,A(.208,1.057,.261,12,7,-13),knees);tilt=17*knees;break;
+      case 17:right=mix(a,A(-.381,.972,.187,66,2,63),knees);left=mix(b,A(.338,1.02,.194,51,12,-8),knees);yaw=16*knees;break;
+      case 18:right=mix(a,A(-.372,.988,.245,54,-9,26),knees);left=mix(b,A(.082,1.11,.147),knees);roll-=7*knees;break;
+    }
     for(const [obj,s] of [[r.gearR,-1],[r.gearL,1]]){
       obj.position.set(.13*s*release,-.045-.18*release,.085*release);
-      obj.scale.setScalar(Math.max(.0001,1-smooth((f-17)/8)));
+      obj.scale.setScalar(Math.max(.0001,1-(id>=14?smooth((f-12)/7):smooth((f-17)/8))));
     }
   }else if(act==='Attack'){
-    const t=[9,7,8,8,9,9,7,9,7,9,6,9,7,6][id],w=window(t-5,t,t+1,n);
+    const t=T[id].hitFrame,w=window(t-5,t,t+1,n);
     gust=11*w;pitch=8*w-3*window(0,t-4,t-3,t);yaw=18*w-13*window(0,t-4,t-3,t);
     shift=.065*w;bend=9*pulse;stride=14*w;
     switch(id){
@@ -142,9 +208,30 @@ export function pose(r,act,frame,variant=0){
       case 12:if(variant%2){left=L([3,A(.39,1.21,.071)],[7,A(.111,1.256,.525)]);yaw*=-1;stride*=-1}
         else right=R([3,A(-.39,1.21,.071)],[7,A(-.111,1.256,.525)]);break;
       case 13:right=R([2,A(-.461,1.447,.11,-37,14,43)],[6,A(-.185,1.22,.518,72,0,-44)]);break;
+      case 14:{ // Pull the guard in, then drive its flat side forward.
+        const load=window(0,4,5,t);
+        left=L([4,A(.415,1.104,.134,4,14,-16)],[t,A(.158,1.274,.528,-14,18)],[11,A(.138,1.245,.48,-12,21,3)]);
+        right=R([4,A(-.053,1.282,.217)],[t,A(-.393,1.064,-.158)]);
+        yaw=19*load-19*w;pitch=-5*load+14*w;stride=21*w;shift=.19*w-.07*load;dip=.054*load;break}
+      case 15:
+        right=R([5,A(-.54,1.426,.109,-15,-2,24)],[t,A(-.342,1.338,.459,42,9,-6)],[13,A(-.398,1.229,.393,51,6,-11)]);
+        left=L([5,A(.093,1.298,.229)],[11,A(.511,1.145,.062)]);
+        yaw*=.65;stride*=-.74;nod=-6*w;break;
+      case 16: // Pick up a slip at the inner edge of the book.
+        left=L([3,A(.162,1.039,.291,35,12,8)],[9,A(.396,1.064,.184,-5,24)]);
+        right=R([3,A(.005,1.232,.377,5,16,-8)],[t,A(-.213,1.328,.521,-8,23,6)],[11,A(-.482,1.378,.358,-7,2,17)]);
+        nod=19*window(0,3,3,t);stride*=-1;break;
+      case 17:
+        right=R([3,A(-.203,1.309,.386,0,1,-109)],[t,A(-.226,1.27,.527,65,-10,-9)],[10,A(-.593,1.092,.245,88,-4,58)]);
+        left=L([3,A(.253,1.049,.279,-32,-5,9)],[9,A(.412,1.077,.079,-12,10,4)]);
+        yaw*=-1;roll=-9*w;stride*=-1;nod=16*window(0,3,3,t);break;
+      case 18:
+        right=R([3,A(-.39,1.635,.091,-21,2,24)],[t,A(-.172,1.158,.489,66,-11,1)],[9,A(-.206,1.163,.438,71,-10,2)]);
+        left=L([3,A(.145,1.336,.29)],[t,A(.477,1.145,-.237)]);
+        pitch=18*w-7*window(0,3,3,t);yaw*=.72;stride=-19*w;shift=.164*w;dip=.037*w;break;
     }
   }else if(act==='Skill'){
-    const t=[16,20,14,16,22,14,18,18,16,16,12,18,12,14][id],w=window(t-5,t,t+3,n),prepare=window(0,t/2,t-5,t);
+    const t=T[id].castFrame,w=window(t-5,t,t+3,n),prepare=window(0,t/2,t-5,t);
     pitch=12*w-7*prepare;stride=16*w;shift=.098*w;gust=17*w;bend=12*pulse;
     switch(id){
       case 0:
@@ -186,6 +273,49 @@ export function pose(r,act,frame,variant=0){
         left=L([5,A(.696,1.368,.115,0,25)],[12,A(.14,1.293,.344,0,-58)],[15,A(.146,1.273,.341,0,-58)],[21,A(-.102,1.175,.389,0,-16,-36)],[24,A(-.102,1.175,.389,0,-16,-36)]);bend=24*w;dip=.046*w;break;
       case 13:right=R([2,A(-.301,.89,.239)],[6,A(-.308,1.709,.133,-12,0,19)],[13,A(-.308,1.709,.133)],[14,A(-.16,1.028,.428,71,0,-24)]);
         left=L([6,b],[13,A(.127,1.303,.52)],[18,A(.127,1.303,.52)]);break;
+      case 14:{ // Plant the shield, then extend the free arm to link a second barrier.
+        const plant=window(11,t,26,n),guard=A(.204,1.025,.437,-39);
+        left=L([6,A(.315,1.104,.306,-6,10,-19)],[11,A(.367,1.568,.288,8,13,-11)],[t,guard],[26,guard],[31,A(.318,1.091,.331,-18,12)]);
+        right=R([11,A(-.422,1.365,.206)],[t,A(-.098,1.28,.232)],[21,A(-.465,1.523,.398)],[26,A(-.465,1.523,.398)]);
+        pitch=39*plant-7*prepare;yaw=-11*prepare;nod=-22*plant;
+        stride=-13*plant;shift=.121*plant;dip=[.36,.28,.223][r.star-1]*plant;
+        gust=11*plant+17*window(13,t,17,23);break}
+      case 15:{ // Measure the angle, sweep the orb up and follow its arc.
+        const arc=window(12,t,22,35);
+        right=R([7,A(-.391,1.151,.295,19,2,21)],[12,A(-.602,1.349,.112,-9,4,42)],
+          [t,A(-.319,1.706,.244,27,8,-2)],[24,A(-.357,1.449,.407,54,4,-6)],[32,A(-.435,1.251,.246,31,9,7)]);
+        left=L([7,A(.157,1.207,.295)],[13,A(.298,1.609,.31)],[t,A(.535,1.498,.309)],[26,A(.363,1.278,.361)]);
+        yaw=-19*prepare+13*arc;pitch=6*prepare-9*arc+7*window(22,28,31,n);
+        nod=11*prepare-14*arc;tilt=-8*arc;stride=-12*w;dip=.057*prepare;break}
+      case 16:{ // Fold over the pages, open both arms and let the crane fly.
+        const release=window(11,t,22,35);
+        right=R([8,A(-.027,1.222,.344,0,28,-11)],[11,A(-.057,1.322,.369,-3,27,-4)],
+          [t,A(-.547,1.558,.294,-8,32,5)],[22,A(-.606,1.461,.257,-4,19,14)],[31,A(-.325,1.214,.31)]);
+        left=L([8,A(.109,1.006,.31,46,6)],[11,A(.143,1.078,.357,39,2)],
+          [t,A(.547,1.463,.294,6,14)],[22,A(.601,1.365,.253,4,19)],[31,A(.318,1.129,.304,18,8)]);
+        r.gearR.scale.setScalar(1-.9999*window(t-1,t+1,29,35));
+        pitch=11*prepare-8*release;nod=16*prepare-9*release;look=-8*release;
+        stride=8*w;shift=.05*w;dip=.072*prepare;gust=22*release;break}
+      case 17:{
+        const fan=window(10,18,21,n);
+        right=R([5,A(-.203,1.309,.386,0,1,-109)],[10,A(-.633,1.106,-.05,7,2,67)],
+          [13,A(-.541,1.477,.321,32,-10,31)],[t,A(-.245,1.423,.513,62,-21,3)],
+          [19,A(.16,1.133,.338,39,6,-73)],[24,A(-.021,1.096,.412,65,12,-44)],[28,A(-.504,1.406,.253,16,8,25)]);
+        left=L([5,A(.253,1.049,.279,-32,-5,9)],[10,A(.319,1.274,.341,-26,9,-8)],
+          [t,A(.393,1.014,-.081,-13,8)],[20,A(.418,1.005,-.272,-15,13,-6)],[28,A(.352,1.122,.123,-21,4)]);
+        yaw=-33*prepare+42*fan;roll=13*prepare-17*fan;pitch=13*w;nod=16*window(0,4,5,9);
+        shift=.115*w-.074*prepare;stride=-21*w;dip=.07*prepare+.04*fan;gust=27*fan;break}
+      case 18:{ // Anticipation, airborne arc, flat stamp and compression on landing.
+        const launch=window(0,5,5,9),jump=window(5,10,13,t),land=window(13,t,21,32);
+        const press=A(-.254,1.167,.503,27);
+        right=R([5,A(-.318,1.157,.264,52,-6,19)],[10,A(-.493,1.638,.042,-19,5,32)],
+          [13,A(-.356,1.763,.046,-37,0,17)],[t,press],[21,press],[27,A(-.42,1.174,.364,54,2,17)]);
+        left=L([5,A(.316,1.092,-.123)],[12,A(.258,1.393,.48)],[t,A(.478,1.368,-.256)],[22,A(.435,1.318,-.232)]);
+        rise=.46*Math.max(0,1-((f-11.5)/5.5)**2);
+        pitch=18*launch-17*jump+63*land;yaw=-23*jump;nod=-12*launch+6*jump-40*land;
+        shift=-.069*launch+.24*window(6,t,21,n);stride=16*jump+13*land;
+        bend=41*launch+63*jump+11*land;dip=.082*launch+(.458-.016*(r.star-1))*land;
+        gust=28*jump+39*window(14,t,18,26);break}
     }
   }else if(act==='Victory'){
     const h=smooth(f/15),v=window(5,19,32,45);
@@ -204,6 +334,24 @@ export function pose(r,act,frame,variant=0){
       case 11:right=mix(a,A(-.087,1.328,.321,0,0,-28),h);left=mix(b,A(.081,1.343,.316,0,0,35),h);break;
       case 12:right=mix(a,A(-.139,1.786,.117,0,49),h);left=mix(b,A(.139,1.786,.117,0,-49),h);nod=-12*h;break;
       case 13:right=R([7,A(-.384,.996,.231)],[14,A(-.381,1.744,.221)],[34,A(-.328,1.582,.227)],[45,A(-.291,1.435,.176)]);nod=-17*v;break;
+      case 14:
+        right=R([8,A(-.379,1.365,.158)],[14,A(.047,1.274,.198)],[45,A(.047,1.274,.198)]);
+        left=mix(b,A(.453,1.114,.158,3,28,-9),h);nod=15*window(11,16,18,28)-6*h;pitch=6*v;break;
+      case 15:
+        right=mix(a,A(-.414,1.257,.187,-28,8,-7),v);
+        left=L([11,A(.016,1.241,.216)],[30,A(.016,1.241,.216)],[45,A(.489,1.381,.276)]);
+        pitch=28*v;nod=8*v;break;
+      case 16:
+        right=R([12,A(-.247,1.216,.331,-13,13,4)],[26,A(-.451,1.62,.223,-12,-4,6)],[45,A(-.386,1.471,.215,-7,8)]);
+        left=mix(b,A(.225,1.106,.245,8,18,3),h);pitch=17*window(1,10,12,22);
+        tilt=11*v;look=-19*smooth((f-14)/13);nod=-14*v;break;
+      case 17:
+        right=R([7,A(-.512,1.401,.25,48,0,34)],[15,A(.056,1.223,.395,47,1,-38)],[20,A(-.398,1.177,.382,58,-7,8)],
+          [26,A(-.465,1.686,.108,4,5,26)],[45,A(-.405,1.421,.198,4,-2,13)]);
+        left=mix(b,A(.378,1.055,.175,-21,6,8),h);yaw=16*v;tilt=8*h;break;
+      case 18:
+        right=R([9,A(-.266,1.067,.292,43,-3,22)],[16,A(-.432,1.721,.184,-6,3,19)],[26,A(-.432,1.721,.184,-6,3,19)],[45,A(-.347,1.296,.341,15,-4,23)]);
+        left=mix(b,hip,h);nod=-11*v;roll=-5*v;tilt=9*h;break;
     }
   }
   const [rLeg,lLeg,body,face,tip,lean,hipTurn]=stances[id];
@@ -215,7 +363,12 @@ export function pose(r,act,frame,variant=0){
   nod-=1.5*strength;
   const legs=[rLeg,lLeg].map(x=>(x*strength+4*(1-strength))*rad);
   const sink=.72*(1-Math.cos(Math.min(Math.abs(legs[0]),Math.abs(legs[1]))));
-  dip+=sink;
+  // For the five new rigs, solve each knee from the hip height. This lets the
+  // feet stay on the board at different stance widths and during deep plants.
+  const running=id>=14&&act==='Move',grounded=id>=14&&!running&&act!=='Down';
+  const reach=.72*cos(stride*rad);
+  dip+=grounded?.72-reach*Math.min(cos(legs[0]),cos(legs[1]))*cos((bend+5)*rad*.5):sink;
+  if(running){rise=.047*turn*turn;dip=.121+.013*(id===14)}
   r.hips.position.set(sway,.8+rise-dip,shift);
   r.spine.rotation.set(pitch*rad*.62,yaw*rad*.42,roll*rad*.56);
   r.chest.rotation.set(pitch*rad*.38,yaw*rad*.58,roll*rad*.44);
@@ -224,13 +377,28 @@ export function pose(r,act,frame,variant=0){
   for(const [s,side] of [[1,'L'],[-1,'R']]){
     const knee=(s>0?4:9)*strength+bend+Math.max(0,-s*walk)*44;
     const stance=legs[s>0?1:0];
-    r['thigh'+side].rotation.set((-knee*(act==='Down'?.21:.55)-s*stride)*rad,0,stance*s);
-    r['thigh'+side].position.y=sink-.72*(1-cos(stance));
-    r['shin'+side].rotation.x=knee*rad;
-    r['foot'+side].rotation.set((s*stride*.73-knee*.48)*rad,s*(.12+.28*strength)-baseTurn*.32*rad,-stance*s,'ZXY');
+    const toe=s*(.12+.28*strength)-baseTurn*.32*rad;
+    if(grounded||running){
+      const lift=running?Math.max(0,s*turn)**2:0;
+      const height=(.72+rise-dip-.205*lift)/cos(stance),z=.678*sin(s*stride*rad);
+      const angle=running?Math.atan2(z,height):s*stride*rad;
+      const flex=Math.acos(clamp(running?Math.hypot(height,z)/.72:(.72-dip)/(reach*cos(stance))));
+      r['thigh'+side].rotation.set(-flex-angle,0,stance*s,'ZXY');
+      r['shin'+side].rotation.x=2*flex;
+      r['foot'+side].rotation.set(angle-flex+.68*lift,toe,-stance*s,'XZY');
+    }else{
+      r['thigh'+side].rotation.set((-knee*(act==='Down'?.21:.55)-s*stride)*rad,0,stance*s,'XYZ');
+      r['thigh'+side].position.y=sink-.72*(1-cos(stance));
+      r['shin'+side].rotation.x=knee*rad;
+      r['foot'+side].rotation.set((s*stride*.73-knee*.48)*rad,toe,-stance*s,'ZXY');
+    }
     if(r['coat'+side])r['coat'+side].rotation.x=(gust+s*stride*.48)*rad;
   }
-  if(r.cape)r.cape.rotation.x=gust*rad;
+  if(r.cape)r.cape.rotation.x=(id>=14?Math.min(gust,47-pitch):gust)*rad;
+  if(r.orbit){
+    r.orbit.position.set(sway,rise-dip+.024*sin(phase*2),shift);
+    r.orbit.scale.setScalar(act==='Down'?Math.max(.0001,1-smooth((f-6)/10)):1);
+  }
   for(const bone of [r.hair,r.hair2,r.hair3])if(bone)bone.rotation.set((gust*.41+2*sweep)*rad,-.24*yaw*rad,tilt*rad*.24);
   arm(r,'R',-1,right);arm(r,'L',1,left);
   if(id===10&&act==='Victory'){

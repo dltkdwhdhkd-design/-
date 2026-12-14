@@ -1,3 +1,4 @@
+import {MAX_PLAYERS} from './game.js';
 // Host checkpoints never go into a URL, guest snapshot, or public room list.
 // A code can be reused. Only the original room generation and owner can resume.
 const prefix='ssaem-chess:host:v1:';
@@ -26,10 +27,10 @@ async function lock(rid){
 function valid(d,rid){
   if(!d||d.rid!==rid||!token(d.key)||!/^\d{4}$/.test(d.code)||
      !Number.isSafeInteger(d.after)||d.after<0||!Number.isFinite(d.saved)||
-     !Array.isArray(d.members)||d.members.length>8||!Array.isArray(d.links)||
+     !Array.isArray(d.members)||d.members.length>MAX_PLAYERS||!Array.isArray(d.links)||
      !d.links.every(pair=>Array.isArray(pair)&&token(pair[0])&&token(pair[1]))||
      !d.members.every(m=>token(m.key)&&typeof m.name==='string'&&
-       Number.isInteger(m.seat)&&m.seat>=0&&m.seat<8&&typeof m.active==='boolean')||
+       Number.isInteger(m.seat)&&m.seat>=0&&m.seat<MAX_PLAYERS&&typeof m.active==='boolean')||
      new Set(d.members.map(m=>m.seat)).size!==d.members.length||
      new Set(d.members.map(m=>m.key)).size!==d.members.length||
      !Number.isSafeInteger(d.epoch)||typeof d.fill!=='boolean'||
@@ -39,10 +40,10 @@ function valid(d,rid){
   return g&&Number.isFinite(d.total)&&Number.isFinite(d.elapsed)&&d.elapsed>=0&&
     ['carousel','prep','battle','result','end'].includes(g.phase)&&
     Number.isInteger(g.round)&&g.round>0&&Array.isArray(g.players)&&
-    g.players.length>=d.members.length&&g.players.length<=8&&
+    g.players.length>=d.members.length&&g.players.length<=MAX_PLAYERS&&
     d.members.every((m,i)=>m.name===g.players[i].name)&&
     g.players.every(p=>p.board.length===28&&p.bench.length===9&&p.shop.length===5)&&
-    Array.isArray(g.pairs)&&(g.phase!=='carousel'||(g.carousel.length===9&&g.draft.order.length));
+    Array.isArray(g.pairs)&&(g.phase!=='carousel'||(g.draft.order.length&&g.carousel.length===Math.max(9,g.draft.order.length+1)));
 }
 function read(rid){
   if(!token(rid))return null;

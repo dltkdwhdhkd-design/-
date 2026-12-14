@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {Session} from '../session.js';
 import {create} from '../game.js';
-import {fight} from '../battle.js';
+import {fight,T} from '../battle.js';
 import {storePractice,readPractice,resumePractice} from '../practice.js';
 import {damageSummary} from '../damage.js';
 const file=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8');
 assert.equal((file('index.html').match(/<canvas /g)||[]).length,1);
 assert(!/theater|playhead\(|cinema|duel\.js/i.test(file('app.js')+file('index.html')+file('report.js')));
-const side=(step,n)=>({board:Array.from({length:28},(_,i)=>i%4?null:{id:(step+i/4)%14,star:(i+n)%3+1}),perks:['start']});
+const side=(step,n)=>({board:Array.from({length:28},(_,i)=>i%4?null:{id:(step+i/4)%T.length,star:(i+n)%3+1}),perks:['start']});
 let actions=0,contacts=0,skills=new Set();
 for(let i=0;i<84;i++){
   const a=side(i,i),b=side(i+4,i+1),r=fight(a,b,31+i);
@@ -33,7 +33,7 @@ for(let i=0;i<84;i++){
     }
   }
 }
-assert.equal(skills.size,14);
+assert.equal(skills.size,T.length);
 const storage=new Map();
 globalThis.localStorage={getItem:k=>storage.get(k)??null,removeItem:k=>storage.delete(k),setItem:(k,v)=>storage.set(k,v)};
 const make=()=>{const s=new Session('solo',()=>{},()=>{});clearInterval(s.tick);return s};

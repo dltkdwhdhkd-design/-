@@ -1,8 +1,8 @@
 // WebGL belongs to the atlas alone. The 2D board can sort individual tiles
 // against ground effects, other actors, status rings and floating numbers.
 import * as TH from './three.js';
-import {make,pose} from './actors.js';
-import {heights} from './skeleton.js';
+import {make,pose} from './actors.js?v=faculty16';
+import {heights} from './skeleton.js?v=faculty16';
 import {lights} from './studio.js';
 
 const maxBones=48;
@@ -105,7 +105,7 @@ function compile(id,star){
   const rig=make(id,star);
   rig.root.updateMatrixWorld(true);
   rig.base.visible=false;
-  const joints=[...new Set([...rig.joints,rig.string,rig.compass,...(rig.cards||[])].filter(Boolean))];
+  const joints=[...new Set([...rig.joints,rig.string,rig.compass,rig.orbit,...(rig.cards||[])].filter(Boolean))];
   if(joints.length>maxBones)throw Error('Joint palette capacity exceeded');
   const matrices=new Float32Array(maxBones*16);
   const bounds=joints.map(()=>new TH.Box3());

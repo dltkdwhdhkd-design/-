@@ -1,7 +1,10 @@
 // Seat markers share the same palette in the ring and in the turn order.
-export const colors = ['#ffce45','#55dfc3','#be9eff','#ff9856','#ff9dbd','#70bbff','#b5e85e','#f3f2e6'];
-const highlights = ['#fff9b2','#c4fff1','#eee1ff','#ffe4a2','#ffe1f1','#d4efff','#ebffaf','#ffffff'];
-const shadows = ['#ed8730','#18878b','#7353bb','#c24c3a','#d3598f','#4268c5','#558f45','#95bacc'];
+export const colors = ['#ffce45','#55dfc3','#be9eff','#ff9856','#ff9dbd','#70bbff','#b5e85e','#f3f2e6',
+  '#b0b8ee','#f6b687','#74e8fb','#ffab32','#f9e4ab','#ff7e89','#88c7b6','#f4ce78'];
+const highlights = ['#fff9b2','#c4fff1','#eee1ff','#ffe4a2','#ffe1f1','#d4efff','#ebffaf','#ffffff',
+  '#eff2ff','#ffe3ab','#c2fffb','#ffea83','#fffef1','#ffe0e6','#c8ffe6','#ffed9c'];
+const shadows = ['#ed8730','#18878b','#7353bb','#c24c3a','#d3598f','#4268c5','#558f45','#95bacc',
+  '#7974aa','#b46558','#2a91c8','#ec632d','#cb9158','#df3c72','#45838f','#dd942e'];
 const ink='#182b43', ivory='#fff9e5', gold='#ffd056', navy='#304869';
 let uid=0;
 const p=(d,fill,stroke='none',w=3)=>'<path d="'+d+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+w+'"/>';
@@ -54,15 +57,61 @@ function animal(id,fill){
       return paws('#b8ec67')+shape('M50 27Q89 23 94 55C99 87 69 88 50 88S1 87 6 55Q11 23 50 27Z')+
         belly+both(dot(29,41,18,fill,19,ink,3)+dot(29,42,12.6,ivory,12.6,navy,3)+eye(30,42,7))+
         p('M41 42Q50 35 59 42','none',navy,3)+cheeks(19,62)+p('M30 64Q50 78 70 64','none',ink,4)+bow;
-    default: // Panda with a school journal
+    case 7: // Panda with a school journal
       return paws(ink)+both(dot(20,29,16,navy,16,ink,3.5)+dot(20,29,8,'#c2d9e5'))+shape()+
         both(dot(31,51,12,navy,14)+eye(33,51,6))+cheeks(26,64)+dot(50,56,5.4,ink,3.9)+
         p('M44 62Q50 68 56 62','none',ink,2.8)+book;
+    case 8: // Koala in a bow tie
+      return paws(fill)+both(dot(22,41,20,fill,22,ink,3.5)+dot(21,42,14,'#ffd9c1',15))+
+        shape('M50 18Q79 17 83 56Q85 87 50 89Q15 87 17 56Q21 17 50 18Z')+
+        dot(50,65,21,ivory,14)+both(eye(32,49,5.4))+cheeks(26,59)+
+        dot(50,56,9.5,ink,13)+dot(48,50,3,navy,4)+bow;
+    case 9: // Squirrel with a striped tail and acorn
+      return paws(shadows[id])+p('M54 79Q95 91 89 48C115 8 61 1 64 34Q44 75 54 79Z',fill,ink,3.2)+
+        p('M68 32Q95 16 94 39M75 49L89 53','none',shadows[id],6)+
+        '<g transform="translate(0 7) scale(.88 .9)">'+
+        both(dot(26,26,12,shadows[id],16,ink,3))+shape()+
+        both(dot(29,65,20,ivory,13)+eye(33,50,6))+cheeks(24,61)+dot(50,57,5,ink,4)+
+        p('M47 61H53V70H47Z','white',ink,2)+
+        p('M37 80H63Q62 94 50 99Q38 94 37 80Z','#f49f44',ink,3)+
+        dot(50,80,15,'#885232',6,ink,2.6)+'</g>';
+    case 10: // Elephant with a curled trunk
+      return paws(fill)+both(dot(19,55,17,fill,29,ink,3.5)+dot(19,55,11,'#ffc7bc',21))+
+        shape('M50 18C87 17 92 79 64 88H36C8 79 13 17 50 18Z')+
+        both(eye(34,48,6))+cheeks(28,59)+
+        both(p('M40 60Q29 71 24 66Q23 82 43 76Z',ivory,ink,2.6))+
+        p('M40 59Q32 98 62 90Q78 87 70 72L60 76Q62 82 57 80L58 59',fill,ink,3)+
+        p('M42 65H50M42 72H49','none',shadows[id],2.6);
+    case 11: // Tiger cub with ink-black stripes
+      return paws(fill)+both(dot(21,33,15,fill,16,ink,3.5)+dot(21,32,9,'#bf6146'))+shape()+
+        both(p('M13 43L30 47L14 51ZM12 58L27 58L13 65ZM34 23L43 37L40 20Z',navy)+eye(35,49))+
+        dot(50,65,24,ivory,12)+cheeks(28,61)+p('M42 57Q50 52 58 57L50 64Z',ink)+
+        p('M41 64Q45 71 50 64Q55 71 59 64','none',ink,3)+tie;
+    case 12: // Woolly lamb with a reading book
+      return paws(navy)+both(p('M33 37Q0 22 4 48Q6 66 30 55Z','#ba8258',ink,3))+
+        shape('M50 24Q68 4 78 32Q96 34 88 53Q102 72 80 76Q76 99 51 88Q23 100 21 77Q-3 72 12 53Q4 34 24 31Q31 7 50 24Z')+
+        dot(50,57,30,'#b77956',23,ink,2.6)+both(eye(35,55,5.2))+
+        p('M22 46Q24 25 51 23Q77 24 78 45Q67 54 59 42Q49 52 41 42Q29 55 22 46Z',ivory,ink,2.8)+
+        cheeks(31,65)+dot(50,64,5,ink,3)+book;
+    case 13: // Axolotl with coral frills
+      return paws(fill)+both(p('M30 41Q16 9 7 19Q0 27 19 41Q1 35 2 47Q3 55 18 53Q0 61 6 69Q16 80 33 56Z',shadows[id],ink,3))+
+        shape('M50 20Q84 19 84 57Q87 88 50 89Q13 88 16 57Q16 19 50 20Z')+
+        belly+both(eye(31,50,6))+cheeks(27,59)+p('M41 57Q50 68 59 57','none',ink,3.3)+bow;
+    case 14: // Raccoon with a dark eye mask
+      return paws(navy)+both(p('M16 44Q3 20 18 14Q27 10 38 28Z',navy,ink,3.2))+
+        shape('M50 18Q78 15 95 62Q91 84 50 91Q9 84 5 62Q22 15 50 18Z')+
+        both(p('M46 59Q42 19 10 54Q16 78 46 59Z',navy)+eye(33,50,7))+
+        dot(50,66,19,ivory,10)+cheeks(25,64)+dot(50,61,7,ink,4.6)+tie;
+    case 15: // Lion with a scalloped mane
+      return paws(fill)+p('M50 20Q74 2 82 28Q103 31 93 53Q104 72 83 78Q77 100 51 88Q28 100 18 79Q-4 72 7 53Q-3 31 18 28Q26 3 50 20Z','#c85f26',ink,3.2)+
+        both(dot(27,35,10,fill,11,ink,3))+dot(50,55,33,fill,32,ink,3)+
+        both(eye(34,50,6)+dot(42,66,12,ivory,10))+cheeks(27,61)+p('M42 58Q50 53 58 58Q56 65 50 65Q44 65 42 58Z',ink)+
+        p('M43 68Q47 72 50 65Q53 72 57 68','none',ink,2.8)+book;
   }
 }
 
 function cap(id){
-  const y=id===6?0:id===4?5:2, angle=[-8,0,8,-6,3,7,-1,-8][id];
+  const y=id===6?0:id===4?5:2, angle=[-8,0,8,-6,3,7,-1,-8,5,-7,6,0,-2,5,-3,7][id];
   const fit=id===6?'translate(13 0) scale(.74 .68) ':'';
   return '<g transform="'+fit+'translate(0 '+y+') rotate('+angle+' 50 22)">'+
     p('M31 18L29 31Q50 25 71 31L69 18Z',ink,ink)+
@@ -74,7 +123,7 @@ function cap(id){
 
 // Every instance gets a local paint server, even when the same seat appears twice.
 export function mascot(seat){
-  const id=Number.isInteger(seat)&&seat>=0&&seat<8?seat:0;
+  const id=Number.isInteger(seat)&&seat>=0&&seat<colors.length?seat:0;
   const ref='mascot-color-'+(++uid);
   return '<svg class="mascot" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" aria-hidden="true" focusable="false" stroke-linecap="round" stroke-linejoin="round">'+
     '<defs><radialGradient id="'+ref+'" cx=".4" cy=".27" r=".79">'+

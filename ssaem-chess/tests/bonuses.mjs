@@ -32,9 +32,9 @@ function pay(g) {
     assert.equal(pending.winBonus+pending.lossBonus,0);
   });
 }
-assert.equal(MAX_ROUND,36);
+assert.equal(MAX_ROUND,20);
 assert.equal(START_HP,60);
-assert.equal(EXTRA_DAMAGE_ROUND,26);
+assert.equal(EXTRA_DAMAGE_ROUND,7);
 for (const sign of [-1,1]) {
   for(const [count,gold] of [0,0,1,1,2,3,3,3].entries()){
     assert.equal(streakGold(sign*count),gold);
@@ -96,7 +96,7 @@ for (const sign of [-1,1]) {
   assert.equal(p.gold,75);
 }
 
-for(const [round,damage] of [[25,1],[26,2],[27,3],[36,12]]) {
+for(const [round,damage] of [[5,1],[7,2],[8,3],[20,15]]) {
   const g=duel(round);
   result(g);
   assert.equal(g.players[1].last.damage,damage);

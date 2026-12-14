@@ -1,10 +1,11 @@
+import {MAX_PLAYERS} from './game.js';
 // A return ticket is private to this browser profile, never a URL parameter.
 // Save one entry per seat so the teacher's PC can also open several student tabs.
 const prefix='ssaem:guest:v1:';
 const token=x=>typeof x==='string'&&/^[a-f0-9]{32}$/.test(x);
 const fresh=t=>Number.isFinite(t)&&Date.now()-t<6*60*60*1000;
 const valid=g=>g&&token(g.key)&&(!g.rid||token(g.rid))&&typeof g.name==='string'&&g.name.length<=16&&
-  /^\d{4}$/.test(g.code)&&Number.isInteger(g.seat)&&g.seat>=0&&g.seat<8&&fresh(g.at);
+  /^\d{4}$/.test(g.code)&&Number.isInteger(g.seat)&&g.seat>=0&&g.seat<MAX_PLAYERS&&fresh(g.at);
 
 export function listGuests(){
   const rows=new Map();

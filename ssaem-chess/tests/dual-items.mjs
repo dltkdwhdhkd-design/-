@@ -152,4 +152,4 @@ for(const second of ids){
   assert.equal(p.last.item,missing);
   assert.deepEqual(inventory(p),ids.slice().sort());
 }
-console.log('장비 12종의 132가지 배치, 이중 승급, 회전판, 몬스터 보상, 선생님 14명 AI 장비 검증 완료');
+console.log('장비 12종의 132가지 배치, 이중 승급, 회전판, 몬스터 보상, 선생님 19명 AI 장비 검증 완료');

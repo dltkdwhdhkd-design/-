@@ -1,0 +1,43 @@
+.planner{display:grid;grid-template-columns:1.05fr 1fr;gap:20px;font-size:14px;line-height:1.5}
+.planner h3,.planner h4{color:var(--pale);font-size:1.05em;margin:0 0 .5em}
+.planner small{font-size:.87em;color:#b7d3cc;font-weight:500}
+.planner h3 small{margin-left:.45em}
+.candidates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-bottom:1em}
+.candidates button{gap:.48em;line-height:1.42;min-height:50px;padding:5px 3px;font-size:1em;border-color:#c6f6e82b}
+.candidates button img,.projection img{width:2.6em;border-radius:50%;border:1px solid #d7ecff3b;aspect-ratio:1;object-fit:cover;background:linear-gradient(var(--shade,#15505e),#122c32)}
+.candidates button small{display:block;font-size:.8em}
+.candidates [aria-pressed=true]{color:#ffe1a3;border-color:#f6c66f;background:#674c28a3}
+.candidates [aria-pressed=true] small{color:#ffdf9a}
+.projection{border:1px solid #9cd9c729;border-radius:13px;padding:14px;background:#061e228c;word-break:keep-all}
+.projection img{width:4.3em}
+.projection .target,.projection li{display:flex;align-items:center;gap:10px}
+.projection .target{padding-bottom:.85em;border-bottom:1px solid #bad2d52e}
+.projection b{display:block;color:#fff3d5;font-size:1.03em}
+.projection ul{list-style:none;margin:0;padding:0}
+.projection li{align-items:start;margin:.55em 0}
+.projection li i{color:var(--mint);margin-top:3px}
+.projection p{color:#cde5df;font-size:.95em;margin:3px 0}
+.projection em{font-size:.84em;float:right;padding-left:10px;color:var(--gold)}
+.projection h4{color:var(--mint);margin-top:.8em}
+.projection .weaken,.projection .weaken+ul i{color:#ffa993}
+.projection p.retained,.projection p.note{margin-top:.94em;line-height:1.65}
+.projection p.retained{color:#ffe7aa}
+.projection .block{margin-top:1em;width:100%;min-height:40px}
+.projection>small{display:block;text-align:center;margin-top:.56em;line-height:1.5}
+.offer .card .synergy-hint{background:#06392ded;border:1px solid #91e9ba99;color:#b3ffdb;line-height:1.15}
+#left .plan-open,.plan-open{color:var(--mint);border-color:#60cdb784;background:linear-gradient(#204942,#113630);margin:.52em 0;padding:.6em .3em}
+#left .trait b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:790px){
+  .planner{grid-template-columns:1fr;gap:3px}
+  .candidates{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .candidates button{font-size:13px}
+}
+@media(max-width:540px){
+  .candidates{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+  .candidates button{flex-direction:column;gap:2px;font-size:12px;padding:4px 0}
+  .candidates button img{width:2.35em}
+  #modal.planning{padding:14px}
+  .projection{padding:11px}
+}
+@media(max-width:430px){.offer .card .synergy-hint{font-size:9px;white-space:nowrap}}
+@media(max-height:630px) and (orientation:landscape){.planner{grid-template-columns:1fr 1fr;gap:11px}.candidates{grid-template-columns:repeat(3,minmax(0,1fr))}.candidates button img{width:2.2em}}

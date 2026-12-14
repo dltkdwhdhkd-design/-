@@ -25,7 +25,7 @@ for(let k=0;k<32;k++){
       p.board.fill(null);
       p.perks=['barrier'];
       [2,4,10,17].forEach((pos,j)=>{
-        const id=(k+3*j+2*i)%14;
+        const id=(k+3*j+2*i)%T.length;
         p.board[pos]={id,star:1+k%3,item:T[id].recommend[0],item2:T[id].recommend[1]};
       });
     });
@@ -53,4 +53,4 @@ for(let k=0;k<32;k++){
     else assert.equal(g.phase,'result');
   }finally{s.destroy()}
 }
-console.log('30 training scenarios, 32 battles,',contacts,'hits, exact HP totals and round clocks verified');
+console.log('42 training scenarios, 32 battles,',contacts,'hits, exact HP totals and round clocks verified');

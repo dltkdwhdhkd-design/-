@@ -5,7 +5,7 @@ import map from '../motion-index.js';
 import {reel} from '../film.js';
 let actions=0,count=0;
 globalThis.Image=class{complete=true;naturalWidth=1024};
-assert.equal(Object.keys(map).length,42);
+assert.equal(Object.keys(map).length,57);
 for(const t of T)for(let s=1;s<=3;s++){
   const key='t'+String(t.id+1).padStart(2,'0')+'_s'+s;
   const data=readFileSync(new URL('../moves/'+key+'.webp',import.meta.url));
@@ -37,4 +37,4 @@ for(const t of T)for(let s=1;s<=3;s++){
   assert.equal(reel({...p,u:{moving:true}},0).clip,'move');
   assert.equal(reel({...p,impact:.05},0).clip,'hit');
 }
-console.log('Verified 42 sprite sheets,',actions,'clips,',count,'source frames and alternate attacks.');
+console.log('Verified 57 sprite sheets,',actions,'clips,',count,'source frames and alternate attacks.');

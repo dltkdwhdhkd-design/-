@@ -81,3 +81,41 @@
 .return-pin p{margin:6px 0}
 .return-pin b{letter-spacing:2px;font-variant-numeric:tabular-nums;user-select:text}
 @media(max-height:660px){.start{gap:7px}#home .start .rejoin{height:36px}.welcome p{margin-block:1.5vh}.guides{margin-top:6px}}
+
+#manage,.manage-wheel{font-size:1.06em;color:var(--pale);border:1px solid #cea865b3;background:linear-gradient(#74582d,#46351f);white-space:nowrap;padding:0 .95em;height:88%}
+.manage-wheel{min-height:34px;font-size:14px}
+#control{width:min(420px,94vw);padding:clamp(18px,4vw,28px);color:#f5f2dc;border:1px solid #c6a66d;background:linear-gradient(160deg,#1c4741,#0a2526);box-shadow:0 12px 60px #001414b3;border-radius:18px;word-break:keep-all}
+#control::backdrop{background:rgba(0,15,19,.74)}
+#control small{color:var(--gold);font-weight:700}
+#control h2{margin:.45em 0 .6em}
+#control p,.fin-rule{font-size:14px;color:#d2e5dc;line-height:1.65;margin:.7em 0 1.1em;word-break:keep-all}
+#control button{min-height:44px}
+#control button.red{color:#ffb7a9;background:#58332e;border:1px solid #b4796b}
+.fin-rule{margin:0 0 .6em;text-align:center;color:var(--pale)}
+@media(max-width:765px){
+  #game.observer #go{padding:0 7px;min-width:auto;font-size:12px}
+  #manage{padding:0 8px;font-size:12px}
+  #game.observer header .tools [data-do=book]{display:none}
+  #game.observer #round{font-size:1.08em;white-space:nowrap}
+}
+@media(max-width:420px){#game.observer #phase{display:none}}
+@media(max-width:350px){#game.observer #go{display:none}}
+#modal.carousel .manage-wheel{position:fixed;top:7px;left:9px;z-index:19;height:auto;min-height:34px;font-size:13px;padding:0 10px}
+#modal.room{width:min(720px,100%);font-size:clamp(14px,1.1vw,16px)}
+#modal .lobby .guests{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#modal .lobby .guests [data-chair]{font-size:14px;min-width:0;padding:.4em .52em;gap:.38em}
+#modal .lobby .guests [data-chair] b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#modal .lobby .guests [data-chair] small{flex-shrink:0}
+#game.observer #bench.large-teams{grid-template-rows:repeat(2,minmax(0,1fr));height:clamp(88px,13vh,132px)}
+#bench.large-teams .view-team small{margin-top:0}
+@media(max-width:643px){
+  #modal .lobby .guests{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+  #modal .lobby .guests [data-chair]{min-height:34px;padding:.25em .45em}
+  .lobby .desk-help{font-size:13px}
+}
+@media(max-width:760px) and (orientation:portrait){
+  #game.observer #bench.large-teams{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(var(--lines),minmax(0,1fr));height:calc(40px * var(--lines))}
+}
+@media(max-height:630px) and (orientation:landscape){
+  #game.observer #bench.large-teams{grid-template-rows:repeat(8,minmax(36px,auto));height:100%;overflow-y:auto}
+}

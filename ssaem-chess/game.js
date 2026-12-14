@@ -1,5 +1,5 @@
 // Classroom league. The host is the only writer. All state is JSON serializable.
-import { T, PERKS, ITEMS, itemById, equipment, traits, fight, monsterBoard, previewBoard } from './battle.js';
+import { T, TRAITS, PERKS, ITEMS, itemById, equipment, traits, fight, monsterBoard, previewBoard } from './battle.js';
 
 export { ITEMS, itemById };
 import {owner,openTurn,pursue,CAROUSEL_TIME,CAROUSEL_ROUNDS} from './orbit.js';
@@ -30,10 +30,12 @@ export function incomeDetails(p) {
     total: base + interest + streak + trait + bonus + winBonus + lossBonus };
 }
 
-export const XP = Object.freeze([0, 2, 4, 6, 10, 14, 20, 26, 34, 0]);
-export const MAX_ROUND = 36;
+export const XP = Object.freeze([0, 2, 4, 6, 8, 10, 14, 18, 22, 0]);
+export const MAX_PLAYERS = 16;
+export const MAX_ROUNDS = 20;
+export const MAX_ROUND = MAX_ROUNDS;
 export const START_HP = 60;
-export const EXTRA_DAMAGE_ROUND = 26;
+export const EXTRA_DAMAGE_ROUND = 7;
 export const PVE = Object.freeze([1, 2, 6, 11, 16]);
 const TRAINING = [3, 7, 12];
 const LEVEL_CAP = XP.length - 1;
@@ -42,7 +44,9 @@ const BOT_NAMES = ['분필', '지우개', '출석부', '실내화', '급식판',
 const PLANS = [
   [1, 2, 3, 4], [0, 5, 11, 12],
   [6, 7, 10, 13], [3, 4, 11, 12],
-  [1, 2, 6, 7], [5, 8, 9, 10], [1, 2, 8, 13]
+  [1, 2, 6, 7], [5, 8, 9, 10], [1, 2, 8, 13],
+  [14, 15, 3, 4], [14, 15, 2, 17], [16, 18, 8, 9, 13],
+  [17, 10, 1, 2], [12, 17, 15, 11], [5, 6, 7, 16], [5, 18, 16, 9]
 ];
 
 // Keep the pairing stream and each player's shop stream independent.
@@ -87,8 +91,9 @@ function gainXP(p, amount) {
 // Headless balance simulations may start directly in preparation. Every live
 // session starts with the shared draft, including local practice against bots.
 export function create(names, seed, fill = true, opening = false) {
-  if (!Array.isArray(names) || !names.length || names.length > 8) throw new RangeError('참가 인원은 1~8명입니다.');
-  const count = fill || names.length === 1 ? 8 : names.length;
+  if (!Array.isArray(names) || !names.length || names.length > MAX_PLAYERS)
+    throw new RangeError(`참가 인원은 1~${MAX_PLAYERS}명입니다.`);
+  const count = fill || names.length === 1 ? Math.max(8,names.length) : names.length;
   const g = {
     seed: Number(seed) >>> 0, rng: (Number(seed) >>> 0) || 0xa4c31ef7,
     round: 1, pve: true, phase: 'prep', winner: -1, pairs: [], players: [],
@@ -128,9 +133,12 @@ function valid(i, n = N) { return Number.isInteger(i) && i >= 0 && i < n; }
 
 function openCarousel(g){
   const teachers=shuffle(g,T.map(t=>t.id)),equip=shuffle(g,ITEMS.map(o=>o.id));
-  // One spare pair means even the last of eight students has a choice.
-  g.carousel=teachers.slice(0,9).map((id,i)=>({id,item:equip[i],takenBy:-1}));
   const order=shuffle(g,g.players.map((_,i)=>i).filter(i=>g.players[i].hp>0&&!g.players[i].rank));
+  // The last student always has at least two distinct teachers to choose
+  // from. Exhaust a complete set of equipment before repeating any item.
+  const count=Math.max(9,order.length+1);
+  while(equip.length<count)equip.push(...shuffle(g,ITEMS.map(o=>o.id)));
+  g.carousel=teachers.slice(0,count).map((id,i)=>({id,item:equip[i],takenBy:-1}));
   if(g.round!==1)order.sort((a,b)=>g.players[a].hp-g.players[b].hp);
   for(const p of g.players)p.pick=-1;
   g.phase='carousel';g.draft={order};
@@ -182,7 +190,8 @@ function selectIncome(p,id) {
 export function advanceCarousel(g,elapsed) {
   if(g.phase!=='carousel'||!Number.isFinite(elapsed))return false;
   let changed=false;
-  for(let k=0;k<32&&g.phase==='carousel';k++){
+  const steps=3*g.draft.order.length;
+  for(let k=0;k<steps&&g.phase==='carousel';k++){
     const d=g.draft,i=owner(g),p=g.players[i];
     if(d.taken>=0){
       if(elapsed<d.until)break;
@@ -392,7 +401,10 @@ function arrange(p, plan) {
     let high = -Infinity, pick = 0;
     for (let i = 0; i < pool.length; i++) {
       const u = pool[i], wanted = front < Math.ceil(p.level * .35);
-      const bonus = traits([...team, u]).reduce((n, v) => n + Math.max(0, v - 1), 0);
+      // Count completed breakpoints, not a fictitious third math or fourth
+      // language bonus. The plan can still favor a stepping stone.
+      const bonus = traits([...team, u]).reduce((n, v, j) =>
+        n + TRAITS[j].tiers.reduce((sum, threshold) => sum + Number(v >= threshold), 0), 0);
       const score = u.star * 6 + (isFront(u) === wanted ? 1.2 : 0) +
         (plan.includes(u.id) ? 1.5 : 0) + bonus * synergy - (own.has(u.id) ? 2 : 0);
       if (score > high) { high = score; pick = i; }
@@ -420,7 +432,7 @@ function arrange(p, plan) {
 function shopBot(g, index) {
   const p = g.players[index], plan = PLANS[p.plan] ?? PLANS[index % PLANS.length];
   p.ready = false;
-  const urgent = p.hp <= START_HP * .3 || g.round >= EXTRA_DAMAGE_ROUND - 1;
+  const urgent = p.hp <= START_HP * .3 || g.round >= MAX_ROUNDS - 4;
   // A free reroll provides extra buying opportunities, so leave enough gold
   // for interest and XP before filling the bench with distant upgrades.
   const coupon = p.incomeBuff === 'coupon' && !urgent;
@@ -455,7 +467,8 @@ function shopBot(g, index) {
         const starter = field.some(u => u.id === id);
         if (!missing && !combine && p.gold < reserve + 3) return;
         if (!missing && !starter && !plan.includes(id) && !copies[id]) return;
-        const extra = traits([...field, { id, star: 1 }]).some((n, j) => n >= 2 && n > existing[j]);
+        const extra = traits([...field, { id, star: 1 }]).some((n, j) =>
+          n > existing[j] && TRAITS[j].tiers.includes(n));
         const score = (combine ? 10 : 0) + (starter ? 3 : 0) + (extra ? 2 : 0) +
           (plan.includes(id) ? 3 : 0) + (copies[id] ? 1 : 0) +
           (missing && !field.some(isFront) && T[id].range === 1 ? 3 : 0) + random(p);
@@ -503,30 +516,51 @@ function matching(g, live) {
     live.forEach(i => add(i, -1));
     return pairs;
   }
-  const order = shuffle(g, live.slice());
-  if (order.length % 2) {
-    const p = g.players;
-    order.sort((a, b) => p[a].ghostRounds - p[b].ghostRounds || p[a].lastGhost - p[b].lastGhost);
-    const a = order.shift();
-    p[a].ghostRounds++;
-    p[a].lastGhost = g.round;
-    const b = order.slice().sort((i, j) => g.meetings[a][i] - g.meetings[a][j])[0];
-    add(a, b, true);
+  // The circle method covers every pair once in n-1 rotations. Rebuild
+  // the same circle while the field is unchanged, then choose the round
+  // with the fewest recent meetings. O(n²) even at sixteen seats.
+  const circle = shuffle({rng:g.seed || 0xa4c31ef7}, live.slice());
+  if (circle.length % 2) circle.push(-1);
+  const rounds = [];
+  for (let turn=1; turn<circle.length; turn++) {
+    const row = {matches:[], bye:-1, score:0};
+    for (let j=0; j<circle.length/2; j++) {
+      const a=circle[j], b=circle[circle.length-1-j];
+      if (a===-1 || b===-1) row.bye = a===-1 ? b : a;
+      else {
+        row.matches.push([a,b]);
+        const last = g.meetings[a][b];
+        if (last) row.score += 5 ** last;
+      }
+    }
+    rounds.push(row);
+    circle.splice(1,0,circle.pop());
   }
-  // At most eight seats, so testing every pairing is inexpensive. Break ties
-  // using the shuffled order and avoid opponents met in the last few rounds.
-  let bestScore = Infinity, best = [];
-  function search(ids, selected, score) {
-    if (score >= bestScore) return;
-    if (!ids.length) { bestScore = score; best = selected; return; }
-    const [a, ...rest] = ids;
-    rest.forEach((b, k) => {
-      const last = g.meetings[a][b];
-      search(rest.filter((_, j) => j !== k), selected.concat([[a, b]]), score + (last ? 5 ** last : 0));
-    });
+  // In odd fields rotate ghost assignments fairly, as in smaller rooms.
+  // A seeded tie-break varies the schedule and home/away orientation.
+  const best = shuffle(g,rounds).sort((a,b)=>{
+    if (a.bye!==-1) {
+      const x=g.players[a.bye], y=g.players[b.bye];
+      const fairness=x.ghostRounds-y.ghostRounds || x.lastGhost-y.lastGhost;
+      if (fairness) return fairness;
+    }
+    return a.score-b.score;
+  })[0];
+  if (!best) return pairs;
+  if (best.bye!==-1) {
+    const a=best.bye;
+    const others=shuffle(g,live.filter(i=>i!==a));
+    if (others.length) {
+      g.players[a].ghostRounds++;
+      g.players[a].lastGhost=g.round;
+      const b=others.sort((i,j)=>g.meetings[a][i]-g.meetings[a][j])[0];
+      add(a,b,true);
+    }
   }
-  search(order, [], 0);
-  for (const [a, b] of best) add(a, b);
+  for (const [a,b] of best.matches) {
+    if (random(g)<.5) add(a,b);
+    else add(b,a);
+  }
   return pairs;
 }
 
@@ -611,13 +645,39 @@ function settle(p, opponent, win, damage, dealt, ghost, pve) {
   }
 }
 function boardStrength(p) {
-  return p.board.reduce((v, u) => v + (u ? 1.8 ** (u.star - 1) : 0), 0);
+  // Hundredths keep equal line-ups tied regardless of field position.
+  return p.board.reduce((v, u) => v + (u ? [0,100,180,324][u.star] : 0), 0);
+}
+
+function rankPlayers(g, final) {
+  const live = g.players.filter(p => !p.rank);
+  // Preserve all earlier eliminations. Simultaneous eliminations use raw HP
+  // including overkill. Equal HP, wins and force use a seeded draw.
+  shuffle(g, live);
+  live.sort((a, b) => b.hp - a.hp || b.wins - a.wins || boardStrength(b) - boardStrength(a));
+  live.forEach((p, i) => {
+    if (p.hp <= 0 || final) p.rank = i + 1;
+    p.hp = Math.max(0, p.hp);
+  });
+  return live;
+}
+
+// The host can call time in any phase. Do not settle unfinished fights,
+// auto-pick a carousel item, or trigger another round's income.
+export function endMatch(g, reason = 'host') {
+  if (g.phase === 'end') return false;
+  const ranked = rankPlayers(g, true);
+  g.winner = g.players.indexOf(ranked[0]);
+  g.endReason = reason;
+  g.phase = 'end';
+  delete g.draft;
+  return true;
 }
 
 export function finishBattle(g) {
   if (g.phase !== 'battle') return;
   const live = g.players.filter(p => p.hp > 0 && !p.rank);
-  const extra = Math.max(0, g.round - EXTRA_DAMAGE_ROUND + 1);
+  const extra = g.pve ? 0 : Math.max(0, g.round - EXTRA_DAMAGE_ROUND + 1);
   for (const { a, b, seed, ghost } of g.pairs) {
     const pa = g.players[a], pb = b < 0 ? { monster: g.round } : g.players[b];
     const { winner, remaining } = fight(pa, pb, seed, false);
@@ -637,14 +697,13 @@ export function finishBattle(g) {
     }
     if (b >= 0 && !ghost) settle(pb, a, win ? -win : 0, bDamage, aDamage, false, false);
   }
-  const ended = g.round >= MAX_ROUND || live.filter(p => p.hp > 0).length < 2;
-  // Resolve simultaneous eliminations using HP before clamping to zero.
-  // Equal HP, wins and force use a seeded draw rather than seat order.
-  shuffle(g, live);
-  live.sort((a, b) => b.hp - a.hp || b.wins - a.wins || boardStrength(b) - boardStrength(a));
-  live.forEach((p, i) => {
-    if (p.hp <= 0 || ended) p.rank = i + 1;
-    p.hp = Math.max(0, p.hp);
+  if (g.round >= MAX_ROUNDS) endMatch(g, 'limit');
+  else if (live.filter(p => p.hp > 0).length < 2) endMatch(g, 'elimination');
+  else {
+    rankPlayers(g, false);
+    g.phase = 'result';
+  }
+  live.forEach(p => {
     // Carry the streak through monster rounds. Eliminated players and the
     // final standings have no next-round payout.
     const r = p.last;
@@ -654,8 +713,6 @@ export function finishBattle(g) {
     r.bonusGold = r.winBonus + r.lossBonus + r.streakBonus;
     r.paid = false;
   });
-  if (ended) g.winner = g.players.indexOf(live[0]);
-  g.phase = ended ? 'end' : 'result';
 }
 
 export function nextRound(g) {

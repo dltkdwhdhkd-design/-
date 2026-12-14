@@ -1,4 +1,4 @@
-import {T} from './battle.js';
+import {T} from './battle.js?v=faculty16';
 
 // Keep replay time authoritative, including faster attacks and interrupted casts.
 // A switch of direction is a camera orbit, never a mirrored face or costume.
@@ -32,7 +32,7 @@ export class Live3D {
   start(){
     if(this.allowWorker){
       try{
-        const worker=new Worker(new URL('./live-worker.js',import.meta.url),{type:'module'});
+        const worker=new Worker(new URL('./live-worker.js?v=faculty16',import.meta.url),{type:'module'});
         this.worker=worker;
         this.mode='worker';
         worker.onmessage=({data})=>{
@@ -48,7 +48,7 @@ export class Live3D {
   main(){
     this.worker?.terminate();this.worker=null;
     this.busy=null;this.last=null;this.mode='loading';
-    import('./live-render.js').then(({atlas})=>{
+    import('./live-render.js?v=faculty16').then(({atlas})=>{
       const canvas=this.canvas=document.createElement('canvas');
       this.view=atlas(canvas);
       this.stage=document.createElement('canvas').getContext('2d');

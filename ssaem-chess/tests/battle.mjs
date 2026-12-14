@@ -2,12 +2,12 @@ import {strict as assert} from 'node:assert';
 import {T, MONSTERS, TRAITS, PERKS, fight, traits, monsterBoard} from '../battle.js';
 const cards=ids=>ids.map(id=>({id,star:1}));
 const team=(ids,perks=[])=>({board:cards(ids),perks});
-assert.equal(T.length,14);
-assert.equal(TRAITS.length,13);
+assert.equal(T.length,19);
+assert.equal(TRAITS.length,19);
 assert.equal(PERKS.length,new Set(PERKS.map(p=>p.id)).size);
-assert.deepEqual(traits(cards([3,3,4])),[0,2,0,0,0,0,1,1,0,0,0,0,0]);
+assert.deepEqual(traits(cards([3,3,4])),[0,2,0,0,0,0,1,1,0,0,0,0,0,0,1,0,0,0,0]);
 assert.deepEqual(traits(cards(T.map(x=>x.id))),TRAITS.map(x=>x.max));
-assert.deepEqual(traits(cards([0,0,5])),[0,0,0,1,1,0,0,0,0,0,0,1,2]);
+assert.deepEqual(traits(cards([0,0,5])),[0,0,0,1,1,0,0,0,0,0,0,1,2,0,0,0,0,1,0]);
 assert.deepEqual([1,2,6,11,16].map(x=>monsterBoard(x).filter(Boolean).length),[1,2,4,6,6]);
 assert.equal(new Set([1,2,6,11,16].flatMap(round=>monsterBoard(round).filter(Boolean).map(z=>z.id))).size,6);
 assert.equal(fight(team([]),team([])).winner,-1);
@@ -37,7 +37,7 @@ function randomSide(n) {
   while(n-->0){
     let i=pick(board.length);
     while(board[i]) i=pick(board.length);
-    board[i]={id:pick(14),star:1+(rnd()<.5?0:rnd()<.7?1:2)};
+    board[i]={id:pick(T.length),star:1+(rnd()<.5?0:rnd()<.7?1:2)};
   }
   for(let i=0;i<3;i++){
     const p=PERKS[pick(PERKS.length)].id;
@@ -97,8 +97,8 @@ for(let i=0;i<1200;i++) {
   }
 }
 console.log({hits:[...allHits].sort((a,b)=>a-b),skills:[...casted].sort((a,b)=>a-b),mean:lengths.reduce((a,b)=>a+b)/lengths.length, cap:ties, pvp:ends, elapsed:performance.now()-start});
-assert.equal(casted.size,14);
-assert.equal(allHits.size,20);
+assert.equal(casted.size,T.length);
+assert.equal(allHits.size,T.length+6);
 
 for (const t of T) {
  const p=team([t.id],['start','focus']);

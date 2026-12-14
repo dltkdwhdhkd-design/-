@@ -250,7 +250,7 @@ for(const n of [3,8]){
     const g=host.match;
     wait(100000);
     // Set up a late-game result with three eliminated spectators.
-    g.round=29;
+    g.round=19;
     g.phase='result';
     const hp=[0,29,8,0,17,31,12,0];
     let rank=8;
@@ -258,7 +258,7 @@ for(const n of [3,8]){
     const owned=g.players.map(bits);
     wait(100);
     assert.equal(g.phase,'carousel');
-    assert.equal(g.round,30);
+    assert.equal(g.round,20);
     assert.deepEqual(g.draft.order,[2,6,4,1,5]);
     check();
     for(const i of [0,3,7])refuse(i,pick(8));
@@ -269,7 +269,7 @@ for(const n of [3,8]){
       else assert.equal(bits(p).length,owned[i].length+1);
     }
     assert.equal(g.carousel.filter(t=>t.takenBy>=0).length,5);
-    console.log('30라운드 관전자 제외 및 체력 오름차순 통과');
+    console.log('20라운드 관전자 제외 및 체력 오름차순 통과');
   }finally{teardown()}
 }
 {

@@ -4,20 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#082823">
-<meta name="description" content="칠판 위의 전략 대전. 선생님 14명으로 팀을 꾸려 과목 조합을 완성하세요. 혼자서 또는 친구들과 최대 8인까지.">
+<meta name="description" content="칠판 위의 전략 대전. 선생님 19명으로 팀을 꾸려 과목 조합을 완성하세요. 혼자서 또는 친구들과 최대 16인까지.">
 <title>쌤토체스 · 교과 조합 대전</title>
 <link rel="icon" href="art/crest.svg">
 <link rel="preload" as="image" href="art/academy.webp">
 <link rel="preload" as="font" type="font/woff2" href="art/title.woff2" crossorigin>
-<link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="bonus.css">
-<link rel="stylesheet" href="draft.css">
-<link rel="stylesheet" href="combat.css?v=board1">
-<link rel="stylesheet" href="tactics.css">
-<link rel="stylesheet" href="damage.css">
-<link rel="stylesheet" href="finale.css">
-<link rel="stylesheet" href="league.css">
-<link rel="stylesheet" href="observer.css?v=return1">
+<link rel="stylesheet" href="style.css?v=faculty16">
+<link rel="stylesheet" href="bonus.css?v=faculty16">
+<link rel="stylesheet" href="draft.css?v=faculty16">
+<link rel="stylesheet" href="combat.css?v=faculty16">
+<link rel="stylesheet" href="tactics.css?v=faculty16">
+<link rel="stylesheet" href="damage.css?v=faculty16">
+<link rel="stylesheet" href="finale.css?v=faculty16">
+<link rel="stylesheet" href="league.css?v=faculty16">
+<link rel="stylesheet" href="observer.css?v=faculty16">
+<link rel="stylesheet" href="planner.css?v=faculty16">
 </head>
 <body>
 <div id="home" class="page">
@@ -31,7 +32,7 @@
     <div class="emblem"><i></i><img src="art/crest.svg" alt=""><i></i></div>
     <h1>쌤<span>토</span>체스</h1>
     <div class="subline">교 과 &nbsp; 조 합 &nbsp; 대 전</div>
-    <p>선생님 14명, 조합 13가지.<br>나만의 팀을 꾸려 칠판 위의 최후의 승자가 되세요.</p>
+    <p>선생님 19명, 조합 19가지, 최대 20라운드.<br>나만의 팀을 꾸려 칠판 위의 최후의 승자가 되세요.</p>
     <nav class="start">
       <button data-do="solo" class="gold"><span data-icon="play"></span>혼자 연습<span class="small">AI 7명과 대결</span></button>
       <button data-do="host"><span data-icon="people"></span>방 만들기 · 관전</button>
@@ -40,13 +41,14 @@
     </nav>
     <div class="guides"><button data-do="book"><span data-icon="book"></span>선생님 · 조합표</button><b>✦</b><button data-do="help"><span data-icon="help"></span>게임 방법</button></div>
   </main>
-  <div class="footnote">SSAEM CHESS &nbsp; / &nbsp; 1 – 8 PLAYERS</div>
+  <div class="footnote">SSAEM CHESS &nbsp; / &nbsp; 1 – 16 PLAYERS</div>
 </div>
 <div id="game" class="page" hidden>
   <header>
     <div class="wordmark"><img src="art/crest.svg" alt=""><strong>쌤토체스</strong></div>
     <div class="clockwrap"><div id="round"></div><div id="phase"></div><div id="timer"></div><div class="track"><i id="bar"></i></div></div>
-    <button id="go" data-do="ready" class="gold">전투 시작</button>
+    <button id="manage" data-do="manage" hidden>진행 관리</button>
+    <button id="go"  data-do="ready" class="gold">전투 시작</button>
     <div class="tools">
       <button data-do="bag" id="bag" title="장비 가방"></button>
       <button data-do="speed" id="speed" title="연습 전투 속도">1×</button>
@@ -78,26 +80,50 @@
   </section>
 </div>
 <div id="overlay" hidden><section role="dialog" aria-modal="true" tabindex="-1" id="modal"></section></div>
-<div id="toast" hidden role="status"></div>
+<dialog id="control" aria-labelledby="controlTitle"></dialog>
+<div id="toast"  hidden role="status"></div>
 <div id="drag" hidden></div>
 <noscript>이 게임을 실행하려면 자바스크립트를 켜 주세요.</noscript>
 <script type="importmap">
 {
   "imports": {
-    "./draft.js": "./draft.js?v=return1",
-    "./finale.js": "./finale.js?v=return1",
-    "./arena.js": "./arena.js?v=board1",
-    "./live3d.js": "./live3d.js?v=board1",
-    "./report.js": "./report.js?v=board1",
-    "./guest-backup.js": "./guest-backup.js?v=return1",
-    "./host-backup.js": "./host-backup.js?v=return1",
-    "./session.js": "./session.js?v=return1",
-    "./relay.js": "./relay.js?v=return1",
-    "./net.js": "./net.js?v=return1",
-    "./sound.js": "./sound.js?v=board1",
-    "./guide.js": "./guide.js?v=return1"
+    "./actors.js": "./actors.js?v=faculty16",
+    "./arena.js": "./arena.js?v=faculty16",
+    "./avatars.js": "./avatars.js?v=faculty16",
+    "./battle.js": "./battle.js?v=faculty16",
+    "./bonusUI.js": "./bonusUI.js?v=faculty16",
+    "./damage.js": "./damage.js?v=faculty16",
+    "./draft.js": "./draft.js?v=faculty16",
+    "./film.js": "./film.js?v=faculty16",
+    "./finale.js": "./finale.js?v=faculty16",
+    "./finish.js": "./finish.js?v=faculty16",
+    "./game.js": "./game.js?v=faculty16",
+    "./guest-backup.js": "./guest-backup.js?v=faculty16",
+    "./guide.js": "./guide.js?v=faculty16",
+    "./guide3d.js": "./guide3d.js?v=faculty16",
+    "./heads.js": "./heads.js?v=faculty16",
+    "./host-backup.js": "./host-backup.js?v=faculty16",
+    "./icons.js": "./icons.js?v=faculty16",
+    "./live-render.js": "./live-render.js?v=faculty16",
+    "./live-worker.js": "./live-worker.js?v=faculty16",
+    "./live3d.js": "./live3d.js?v=faculty16",
+    "./mascot.js": "./mascot.js?v=faculty16",
+    "./motion-index.js": "./motion-index.js?v=faculty16",
+    "./net.js": "./net.js?v=faculty16",
+    "./orbit.js": "./orbit.js?v=faculty16",
+    "./planner.js": "./planner.js?v=faculty16",
+    "./practice.js": "./practice.js?v=faculty16",
+    "./props.js": "./props.js?v=faculty16",
+    "./relay.js": "./relay.js?v=faculty16",
+    "./report.js": "./report.js?v=faculty16",
+    "./session.js": "./session.js?v=faculty16",
+    "./skeleton.js": "./skeleton.js?v=faculty16",
+    "./sound.js": "./sound.js?v=faculty16",
+    "./stature.js": "./stature.js?v=faculty16",
+    "./studio.js": "./studio.js?v=faculty16",
+    "./tactics.js": "./tactics.js?v=faculty16"
   }
 }
 </script>
-<script type="module" src="app.js?v=return1"></script>
+<script type="module" src="app.js?v=faculty16"></script>
 </body></html>

@@ -1,10 +1,11 @@
+import {preview as planPreview,nextTier,shopHint} from './planner.js';
 import {planBar,strategy} from './tactics.js';
 import {readPractice,storePractice,resumePractice} from './practice.js';
 import {finale} from './finale.js';
 import {mountLab,damageSummary,analysisView} from './damage.js';
 import {Report} from './report.js';
 import {T,PERKS,TRAITS,traits,fight} from './battle.js';
-import {START_HP,XP,sellPrice,itemById} from './game.js';
+import {MAX_PLAYERS,MAX_ROUND,START_HP,XP,sellPrice,itemById} from './game.js';
 import {listGuests,forgetGuest} from './guest-backup.js';
 import {listHosts,claimHost,attachHost} from './host-backup.js';
 import {Session,clean} from './session.js';
@@ -47,7 +48,7 @@ const viewpoint=()=>observing()?watch:session.me;
 const player=()=>game()?.players[viewpoint()];
 const canMove=()=>!observing()&&game()?.phase==='prep'&&player()?.hp>0&&!player().ready&&!session.paused;
 const unitAt=i=>i<28?player()?.board[i]:player()?.bench[i-28];
-let unmount=null,bagTarget=-1;
+let unmount=null,bagTarget=-1,planChoice=-1;
 const forced=new Set(['perk','income','carousel','end']);
 function openLab(id,star,u,pos,gear){
   show('lab','사격 · 장비별 피해 비교','<section class="damage-lab"></section>','wide');
@@ -122,6 +123,7 @@ function chooseSolo(){
     '<p class="tiny">새 게임을 시작하면 이 브라우저에 저장된 경기를 덮어씁니다.</p>');
 }
 function leave(msg){
+  if($('control').open)$('control').close();
   if(session?.mode==='solo')storePractice(session,records);
   hiddenPause=null;
   session?.destroy();session=null;lastDamage=null;records=[];fixture=null;lastPhase='';watch=-1;selected=-1;replay=null;
@@ -201,12 +203,12 @@ function recoveryInfo(s){
   return '<details class="return-pin"><summary>내 개인 복귀 번호</summary><p><b>'+esc(s.pin)+'</b> · 다른 기기에서 쓸 때만 필요합니다. 다른 사람과 공유하지 마세요.</p></details>';
 }
 function connectForm(host,code='',chair=null){
-  const preferred=Number.isInteger(chair)&&chair>=0&&chair<8;
+  const preferred=Number.isInteger(chair)&&chair>=0&&chair<MAX_PLAYERS;
   let name='';try{name=sessionStorage.getItem('chess:name')||''}catch{}
   show(host?'host':'join',host?'방 만들기 · 방장 관전':preferred?(chair+1)+'번 자리 · 학생 입장':'참가하기',
     '<form class="form" id="connect">'+
     (host?'<label>라운드 준비 시간<select name="seconds"><option value="35">35초 · 빠르게</option><option value="50" selected>50초 · 기본</option><option value="70">70초 · 천천히</option></select></label>'+
-      '<p class="note">방장은 경기 시작과 관전을 맡습니다. 참가자는 최대 8명이며 서로 다른 와이파이나 모바일 데이터로 접속할 수 있습니다.</p>':
+      '<p class="note">방장은 경기 시작과 관전을 맡습니다. 참가자는 최대 16명이며 서로 다른 와이파이나 모바일 데이터로 접속할 수 있습니다.</p>':
       '<label>방 코드<input name="code" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" placeholder="0000" value="'+esc(code)+'" required></label>'+
       '<label>별명<input name="nick" maxlength="8" autocomplete="off" required placeholder="한글 · 영문 · 숫자 8자 이내" value="'+esc(name)+'"></label>'+
       '<p class="note">실명 대신 별명을 사용해 주세요. '+(preferred?'선택한 자리에 먼저 앉은 학생이 있으면 다른 빈자리로 안내합니다.':'입장하면 자동으로 자리가 정해집니다.')+'</p>')+
@@ -229,7 +231,7 @@ function lobby(){
   const s=session,host=s.mode==='host';
   const me=host?null:s.members[s.me],share=(!deployed||s.status==='online')&&(host||me);
   const color=s.status==='online'?'mint':s.status==='error'?'red':'';
-  const list=Array.from({length:8},(_,i)=>{
+  const list=Array.from({length:MAX_PLAYERS},(_,i)=>{
     const p=s.members.find(m=>m.seat===i),num='<small>'+(i+1)+'</small>';
     const attr='data-chair="'+i+'"';
     if(!p&&host&&share)return btn('openChair',num+'빈자리<span>학생 입장</span>','open-chair',attr+' data-id="'+i+'" aria-label="'+(i+1)+'번 자리 학생용 새 탭 열기"');
@@ -241,11 +243,11 @@ function lobby(){
     '<section class="lobby"><p class="tiny">방 코드</p><div class="roomcode"><b class="code">'+(host&&!share?'····':esc(s.code))+'</b>'+btn('invite',icon('copy')+'고정 주소 복사','',share?'':'disabled')+'</div>'+
     '<p class="note" role="status"><span class="'+color+'">'+esc(s.detail)+'</span></p>'+
     (host&&share?'<p class="desk-help">모두 같은 주소로 접속하고 위 방 코드를 입력하세요. 이 PC에서는 빈자리를 누르면 학생용 새 탭이 열립니다.</p>':'')+
-    '<div class="phead"><span>참가자 '+s.members.length+' / 8</span><small>준비 '+Number(s.roundTime)+'초</small></div><div class="guests">'+list+'</div>'+
-    (host?'<label class="check"><input type="checkbox" id="fill" '+(s.fill?'checked':'')+'>빈자리에 AI 추가</label><p class="note">'+
+    '<div class="phead"><span>참가자 '+s.members.length+' / '+MAX_PLAYERS+'</span><small>준비 '+Number(s.roundTime)+'초</small></div><div class="guests">'+list+'</div>'+
+    (host?'<label class="check"><input type="checkbox" id="fill" '+(s.fill?'checked':'')+'>8명 미만이면 AI로 8명까지 채우기</label><p class="note">'+
       (short?'참가자 '+min+'명부터 시작할 수 있습니다. ':'')+'경기가 끝날 때까지 방장 화면을 열어 두세요.</p>'+
       btn('begin',icon('play')+'경기 시작','block gold',short||s.status==='error'?'disabled':''):
-      '<p class="note" role="status">'+(me?'<strong>'+Number(me.seat+1)+'번 자리에 앉았습니다.</strong> '+(s.members.length<8?'빈자리를 누르면 이동합니다. ':'')+'방장이 시작할 때까지 기다려 주세요.':(s.status==='error'?'방 코드와 인터넷 연결을 확인해 주세요.':s.requestedSeat!=null?(s.requestedSeat+1)+'번 자리에 앉는 중입니다.':'방장에게 입장을 요청했습니다. 원하는 빈자리를 누르세요.'))+'</p>')+
+      '<p class="note" role="status">'+(me?'<strong>'+Number(me.seat+1)+'번 자리에 앉았습니다.</strong> '+(s.members.length<MAX_PLAYERS?'빈자리를 누르면 이동합니다. ':'')+'방장이 시작할 때까지 기다려 주세요.':(s.status==='error'?'방 코드와 인터넷 연결을 확인해 주세요.':s.requestedSeat!=null?(s.requestedSeat+1)+'번 자리에 앉는 중입니다.':'방장에게 입장을 요청했습니다. 원하는 빈자리를 누르세요.'))+'</p>')+
     (me?recoveryInfo(s):'')+
     (s.status==='error'&&!host?block('tryReturn','재접속'):'')+
     (s.status==='error'&&!host?block('joinAgain','방 코드 다시 입력','gold'):'')+block('leave',host?'방 닫기':'나가기')+'</section>','room');
@@ -271,12 +273,26 @@ function changed(kind,fx){
   render();
   if(session.mode==='solo')storePractice(session,records);
 }
+// This dialog can open over the live carousel without unmounting it.
+function manage(action=''){
+  if(!observing()||!game()||game().phase==='end')return;
+  const dialog=$('control'),g=game(),final=g.round===MAX_ROUND;
+  const text=action==='match'?'경기를 지금 끝낼까요?':action==='round'?'이번 라운드를 끝낼까요?':'방장 진행 관리';
+  const choice=action==='match'?
+    '<p>진행 중인 전투는 반영하지 않고, 지금까지의 성적으로 전원에게 최종 순위를 보여 줍니다. 같은 방에서 다시 시작할 수 있습니다.</p><p>체력 → 대전 승수 → 출전 전력 순으로 비교하고 모두 같으면 추첨합니다.</p>'+block('finishMatch','경기 종료 확정','red'):
+    action==='round'?'<p>남은 선택은 자동으로 처리하고 이번 전투의 승패, 피해, 보상을 바로 계산합니다.</p><p>'+(final?'최종전입니다. 정산 후 최종 순위를 발표합니다.':'결과를 보여 준 뒤 다음 라운드로 넘어갑니다. 생존 팀이 한 팀 이하면 경기가 끝납니다.')+'</p>'+block('finishRound','라운드 종료 확정','gold'):
+    '<p>라운드 종료는 이번 전투를 정산합니다. 경기 종료는 즉시 최종 순위를 확정합니다.</p>'+block('askRound','이번 라운드 종료','gold')+block('askMatch','경기 종료','red');
+  dialog.innerHTML='<small>방 '+esc(session.code)+' &nbsp; · &nbsp; '+g.round+' / '+MAX_ROUND+' 라운드</small><h2 id="controlTitle">'+text+'</h2>'+choice+block('keepPlaying',action?'취소':'관전 계속하기');
+  dialog.dataset.round=g.round;dialog.dataset.epoch=session.epoch;
+  if(!dialog.open)dialog.showModal();
+  dialog.querySelector('[data-do=keepPlaying]').focus({preventScroll:true});
+}
 function menu(){
   const room=session.code;
   show('menu',room?'방 코드 '+room:'혼자 연습',
     '<p class="note">'+(room?'메뉴를 열어도 교실 대전은 계속 진행됩니다.':'잠시 멈췄어요. 돌아가면 경기가 이어집니다.')+'</p>'+
-    recoveryInfo(session)+block('close',icon('play')+'경기 계속하기','gold')+block('book',icon('book')+'선생님 · 조합표')+
-    analysisBtn()+block('lab','사격 장비 비교')+block('help',icon('help')+'게임 방법')+block('audio','')+
+    recoveryInfo(session)+(observing()?block('manage','라운드 종료 · 경기 종료'):'')+block('close',icon('play')+'경기 계속하기','gold')+block('book',icon('book')+'선생님 · 조합표')+
+    (!observing()&&game()?.phase==='prep'&&player().hp?block('planner','조합 설계'):'')+analysisBtn()+block('lab','사격 장비 비교')+block('help',icon('help')+'게임 방법')+block('audio','')+
     (document.fullscreenEnabled?block('full',icon('full')+'전체 화면 전환'):'')+
     block('exit',icon('exit')+(observing()?'방 닫기':room?'나가기':'저장하고 나가기'),'red'));paintSound();
 }
@@ -287,6 +303,14 @@ function pick(){
   }).join('');
   show('perk','연수 선택','<p class="note">이번 경기 내내 적용할 효과 하나를 고르세요. <em id="picktime"></em></p><div class="perks">'+choices+'</div><p class="tiny">시간이 끝나면 첫 번째 연수를 선택합니다.</p>','wide',true);
 }
+function planner(choice=-1,target=-1){
+  if(observing()||game()?.phase!=='prep'||!player()?.hp)return;
+  const p=player();
+  if(choice<0)choice=p.bench.findIndex(Boolean);
+  if(choice<0)choice=p.shop.findIndex(id=>id!=null)+9;
+  planChoice=choice;
+  show('planner','조합 설계',planPreview(p,choice,target),'wide planning');
+}
 function formation(p){
   const count=traits(p.board);
   let list=count.map((n,i)=>({n,i,tr:TRAITS[i]})).filter(r=>r.n>0);
@@ -295,7 +319,8 @@ function formation(p){
   html('mtraits',icon('team')+'조합 '+n);
   const intro=observing()?'<div class="tip note">아직 출전한 선생님이 없습니다.</div>':'<div class="tip note"><b>첫 영입</b>하단 상점에서 3골드로 선생님을 뽑으세요.<b>출전 준비</b>대기석의 선생님을 누르고 칠판 아래쪽 칸을 누르세요.<b>추천 배치</b>탱커와 돌격은 앞줄에, 사격과 지원은 뒷줄에 세워 보세요.</div>';
   return '<div class="phead"><span>'+icon('team')+(observing()?'관전 조합':'내 조합')+'</span><em>출전 '+p.board.filter(Boolean).length+' / '+p.level+'</em></div>'+
-  (list.length?list.map(({n,i,tr})=>btn('synergy','<i style="--c:'+(n>=2?'#ffce6e':T[tr.ids[0]].light)+'">'+icon(i)+'</i><b>'+tr.name+'</b><small>'+n+' / '+(n===3?3:2)+'</small>','trait '+(n>=2?'on':''),'data-id="'+i+'" title="'+esc(tr.desc)+'"')).join(''):intro)+
+  (!observing()&&p.hp&&game().phase==='prep'?block('planner',icon('link')+'조합 설계','plan-open'):'')+
+  (list.length?list.map(({n,i,tr})=>btn('synergy','<i style="--c:'+(n>=2?'#ffce6e':T[tr.ids[0]].light)+'">'+icon(i)+'</i><b>'+tr.name+'</b><small>'+n+' / '+nextTier(i,n)+'</small>','trait '+(n>=2?'on':''),'data-id="'+i+'" title="'+esc(tr.desc)+'"')).join(''):intro)+
   (p.perks.length?'<div class="training">'+p.perks.map(id=>{const k=PERKS.findIndex(p=>p.id===id);return btn('training',icon(perkIcons[k])+PERKS[k].name,'','data-id="'+k+'"')}).join('')+'</div>':'')+
   analysisBtn()+(observing()?'':fundsChip(p))+'<button data-do="synergies" class="block">'+icon('book')+'조합표</button>';
 }
@@ -345,10 +370,11 @@ function updateShop(){
   html('cards',p.shop.map((id,i)=>{
     if(id==null)return '<div class="empty"><img src="art/crest.svg" alt="영입 완료"></div>';
     const t=T[id],num=owned.filter(u=>u.id===id&&u.star===1).length,up=num===2,poor=p.gold<3;
+    const hint=!num&&shopHint(p,id);
     const locked=p.locks[i],label=t.name+' '+(locked?'잠금 해제':'개별 잠금');
     return '<div class="offer'+(locked?' pinned':'')+'">'+btn('buy','<img src="'+artUrl(id)+'" alt=""><span class="subj">'+t.subject+'</span>'+
-      '<span class="cname">'+t.name+'<small'+(t.style?' class="shooter" data-build="'+t.style+'"':'')+'>'+(t.style||t.role)+'</small></span>'+price(3)+(num?'<span class="upgrade">'+(up?'승급':'보유')+'</span>':''),
-      'card '+(up?'match ':'')+(poor?'poor':''),'data-id="'+i+'" style="'+colors(t)+'" title="'+(t.style?t.style+' · '+t.passive+'\n':'')+t.skill+' · '+t.desc+'" '+dis)+
+      '<span class="cname">'+t.name+'<small'+(t.style?' class="shooter" data-build="'+t.style+'"':'')+'>'+(t.style||t.role)+'</small></span>'+price(3)+(num?'<span class="upgrade">'+(up?'승급':'보유')+'</span>':hint?'<span class="upgrade synergy-hint">조합 +'+hint.count+'</span>':''),
+      'card '+(up?'match ':'')+(poor?'poor':''),'data-id="'+i+'" style="'+colors(t)+'" title="'+(t.style?t.style+' · '+t.passive+'\n':'')+t.skill+' · '+t.desc+(hint?'\n'+hint.text:'')+'" '+dis)+
       btn('lock',icon(locked?'lock':'unlock'),'pin','data-id="'+i+'" aria-label="'+label+'" aria-pressed="'+locked+'" title="'+label+' · 구매 또는 해제할 때까지 유지" '+dis)+'</div>';
   }).join(''));
 }
@@ -402,10 +428,11 @@ function playBattle(switched=false){
     arena.seek(t);report.update(t);sound.seek(t,session.rateForPhase());
   }
 }
-const badges=Array.from({length:8},(_,i)=>mascot(i));
+const badges=Array.from({length:MAX_PLAYERS},(_,i)=>mascot(i));
 function watchTeams(){
   const g=game(),pre=g.phase==='prep',count=g.players.length;
-  $('bench').style.setProperty('--teams',count);
+  $('bench').classList.toggle('large-teams',count>8);
+  $('bench').style.setProperty('--teams',Math.min(count,8));
   $('bench').style.setProperty('--cols',Math.min(count,4));
   $('bench').style.setProperty('--lines',Math.ceil(count/4));
   html('bench',g.players.map((p,i)=>{
@@ -426,6 +453,10 @@ function chooseTeam(i){
 }
 function render(){
   const g=game(),s=session,solo=s.mode==='solo',pre=g.phase==='prep',battle=g.phase==='battle',host=observing();
+  const control=$('control');
+  if(control.open&&(!host||g.phase==='end'||+control.dataset.round!==g.round||+control.dataset.epoch!==s.epoch))control.close();
+  $('manage').hidden=!host;
+  if(!host)$('bench').classList.remove('large-teams');
   const key=s.epoch+'/'+g.round+'/'+g.phase,changed=lastPhase!==key;
   if(host&&(g.phase==='carousel'&&g.round===1||watch<0||((pre||battle)&&!g.players[watch]?.hp))){
     watch=g.players.findIndex(p=>p.hp>0&&!p.bot);
@@ -444,11 +475,17 @@ function render(){
     
     if(g.phase!=='result')report.clear();
     sound.stop();lastPhase=key;
+    // Fast settlement can skip the battle packet entirely. Recreate the
+    // replay from the authoritative pairing so damage and history still match.
+    if(g.quickRound===g.round&&g.endReason!=='host'&&(!replay||replayRound!==g.round)&&g.pairs.length){
+      playBattle(true);sound.stop();arena.seek(replay.duration);
+    }
     if(g.phase==='carousel'){
       if(g.round===1){lastDamage=null;records=[];fixture=null}
       replay=null;
       arena.clear();sound.ui('start');
       show('carousel',g.round+'라운드 · 회전초밥'+(host?' 관전':''),'<div id="wheel"></div>','carousel',true);
+      if(host)$('modal').insertAdjacentHTML('afterbegin',btn('manage','진행 관리','manage-wheel'));
       unmount=mountWheel(s,sound);
     }else if(pre){
       replay=null;sound.ui('round');
@@ -473,7 +510,7 @@ function render(){
       const bonus=watch===s.me&&r.bonusGold?[r.winBonus?'승리 +1':r.lossBonus?'패배 위로금 +1':'',r.streakBonus?Math.abs(p.streak)+(p.streak>0?'연승':'연패')+' +'+r.streakBonus:''].filter(Boolean).join(' · '):'';
       html('outcome','<h2>'+verdict+'</h2><p>'+info+'</p>'+(bonus?'<p class="loot"><i class="coin"></i> '+bonus+'</p>':'')+(loot?'<p class="loot">'+icon(loot.icon)+' '+loot.name+' 획득</p>':''));sound.ui(r.win===1?'win':'lose');
     }else if(g.phase==='end'){
-      if(replay)finishRecord();
+      if(replay&&g.endReason!=='host')finishRecord();
       endScreen();return;
     }
   }
@@ -493,7 +530,7 @@ function render(){
     $('go').disabled=!pre||!p.hp;$('go').classList.toggle('gold',pre&&!p.ready);
     html('go',!p.hp?'관전 중':!pre?(battle?'전투 중':'결과'):(p.ready?'준비 취소':icon(solo?'play':'check')+(solo?'전투 시작':'준비 완료')));
   }
-  html('round',Number(g.round)+'라운드<em>'+(host?'방장 관전':g.pve?'몬스터':'대전')+'</em>');
+  html('round',(g.round===MAX_ROUND?'최종전':Number(g.round)+' / '+MAX_ROUND+'R')+'<em>'+(host?'방장 관전':g.pve?'몬스터':'대전')+'</em>');
   $('phase').textContent=pre?'준비':battle?'전투':'결과';
   $('speed').hidden=!solo;$('speed').textContent=s.rate+'×';
   html('mstat',lastDamage&&pre?btn('damage','피해 분석','analyze'):'출전 '+fielded+' / '+Number(p.level)+(p.streak?' · '+Math.abs(p.streak)+(p.streak>0?'연승':'연패'):''));
@@ -590,6 +627,7 @@ function unlock(){sound.unlock()}
 document.addEventListener('pointerdown',unlock,{passive:true});
 document.addEventListener('keydown',e=>{
   sound.unlock();
+  if($('control').open)return;
   if(e.key==='Escape'){if(modal)dismiss();else if(selected>=0){selected=-1;refreshBoard()}else if(game())menu();return}
   if(modal||!canMove()||e.repeat)return;
   if(e.key==='d'||e.key==='D')session.command({type:'roll'});
@@ -643,6 +681,17 @@ document.addEventListener('click',async e=>{
     try{await navigator.clipboard.writeText(url.toString());notify('고정 주소를 복사했습니다. 방 코드 '+session.code+'도 함께 알려 주세요.',false)}
     catch{notify('방 코드 '+session.code+'를 알려 주세요.',false)}return;
   }
+  if(a==='manage')return manage();
+  if(a==='askRound'||a==='askMatch')return manage(a==='askRound'?'round':'match');
+  if(a==='keepPlaying')return $('control').close();
+  if(a==='finishRound'||a==='finishMatch'){
+    const d=$('control');
+    if(!observing()||!d.open||!d.contains(b))return;
+    d.close();
+    if(modal==='menu')closeModal();
+    session.conclude(a==='finishRound'?'round':'match',Number(d.dataset.epoch),Number(d.dataset.round));
+    return;
+  }
   if(a==='menu')return menu();
   if(a==='exit')return show('exit','경기를 나갈까요?','<p class="note">'+(session.mode==='host'?'방이 닫히고 참가자 전원의 경기가 끝납니다.':session.mode==='solo'?'이 브라우저에서 혼자 연습을 누르면 이어서 할 수 있어요.':'내 자리는 AI가 대신합니다.')+'</p>'+block('close','계속하기','gold')+block('leave','나가기','red'));
   if(a==='close')return dismiss();
@@ -666,6 +715,15 @@ document.addEventListener('click',async e=>{
     show(a,g.title,g.body,g.width);unmount=g.mount?.($('modal'));return;
   }
   if(a==='training'){const k=PERKS[i];return show('training',k.name,'<p class="note">'+k.desc+'</p>')}
+  if(a==='planner')return planner();
+  if(a==='candidate')return planner(i);
+  if(a==='replace')return planner(planChoice,i);
+  if(a==='confirmPlan'&&modal==='planner'&&!observing()&&game()?.phase==='prep'){
+    const p=player(),shop=i>=9;
+    if((shop?p.shop[i-9]:p.bench[i]?.id)!==Number(b.dataset.unit))return planner();
+    closeModal();
+    return session.command(shop?{type:'buy',i:i-9}:{type:'move',from:i+28,to:Number(b.dataset.target)});
+  }
   if(a==='traits')return show('traits','출전 현황',formation(player()));
   if(a==='ranks')return show('ranks','순위',rankList());
   if(a==='speed')return session.faster();

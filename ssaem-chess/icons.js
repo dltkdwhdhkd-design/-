@@ -1,7 +1,14 @@
 // The order follows TRAITS in battle.js. Keep the larger shapes readable at 16px.
-const traits = ['book','math','language','science','history','music','engineering','beat','sport','scroll','translate','social','savings']
+const traits = ['book','math','language','science','history','music','engineering','beat','sport','scroll','translate','social','savings','spectrum','cube','interpret','gallery','debate','concert']
 const ring = (x,y,r) => 'M'+(x-r)+' '+y+'a'+r+' '+r+' 0 1 0 '+(r*2)+' 0a'+r+' '+r+' 0 1 0 '+(-r*2)+' 0Z'
 const paths = {
+  spectrum:'M3 17 12 3l9 14H3Zm-1-7 8 3 4-3 8-3m-8 6 8-1m-8 3 8 5',
+  cube:'M12 2 3 7v10l9 5 9-5V7L12 2Zm0 20V12l9-5M3 7l9 5',
+  interpret:'M2 5h16m-4-3 4 3-4 3M22 19H6l4 3m-4-3 4-3M2 15l3-7 3 7m-5-2h4m5-3h9m-5-2v2m-2 0q1 4 6 6m-1-6q-1 4-6 6',
+  gallery:'M2 3h20v18H2ZM5 6h14v12H5Zm0 10 4-5 3 3 2-2 5 5'+ring(15,9,1),
+  debate:'M2 4h14v10H8l-4 4v-4H2ZM18 9h4v9h-2v3l-4-3h-6M6 8h6m-6 3h3',
+  concert:'M9 17V5l11-2v12M9 9l11-2M2 6h4M4 4v4'+ring(6,17.5,3)+ring(17,15.5,3),
+
   play:'M6 4.8q0-1.8 1.6-.9L20 11q1.5 1 0 2L7.6 20.1Q6 21 6 19.2Z',
   people:ring(9,7.5,3.8)+'M2 20v-1c0-6.6 14-6.6 14 0v1M16 4a3.7 3.7 0 0 1 0 7.2M18 14q4 1 4 5v1',
   join:'M11 4h8q2 0 2 2v12q0 2-2 2h-8M2 12h13m-5-5 5 5-5 5',

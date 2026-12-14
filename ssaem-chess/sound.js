@@ -1,6 +1,6 @@
 // 쌤토체스 · 48 kHz mono Ogg Vorbis cues, panned in stereo across the board.
 // Synthesise missing cues until each original recording has decoded.
-const banks = ['common','m01-t02','t03-t06','t07-t10','t11-t14']
+const banks = ['common','m01-t02','t03-t06','t07-t10','t11-t14','t15-t19']
 const RATE = 48000, TAU = Math.PI * 2
 const audible = context => !!context?.startRendering || (context?.state==='running' && !globalThis.document?.hidden)
 // One cycle shared across all oscillators. Synthesis happens on the UI thread.
@@ -129,6 +129,11 @@ function patch(context, kind, id, variant) {
       case 11: chime(0,b?1245:1046,.18); rush(.026,.164,.77); break
       case 12: clang(0,b?320:367,.21); sparks(.038,7,.17,.43); break
       case 13: rush(0,.151,1,b?2550:1890); break
+      case 14: rush(0,.19,.86,690); clang(.042,b?262:221,.143,.41); break
+      case 15: chime(0,b?G:E,.148); tone(.046,b?392:330,.159,.54,b?1176:988,.013); break
+      case 16: noise(0,3460,1130,.093,.8); rush(.053,.138,.73,b?1980:1750); break
+      case 17: noise(0,540,2540,.145,1,.045); tone(.064,b?352:298,.122,.55,b?670:610,.01); break
+      case 18: mallet(0,b?344:288,.075); rush(.02,.165,.7,880); break
       case -1: tone(0,303,.306,.63,164,.048,.53,1,.016); noise(0,1700,630,.3,.28,.075); break
       case -2: rush(0,.2,1.2,1560); break
       case -3: for(let i=0;i<6;i++)tone(i*.033,156,.033,.66,124,.004,1.7)
@@ -153,6 +158,11 @@ function patch(context, kind, id, variant) {
       case 11: glass(0,.145,.37); break
       case 12: sparks(0,5,.093); break
       case 13: case -2: mallet(0,376,.108); break
+      case 14: drum(0,94,.149); clang(.006,260,.19,.46); break
+      case 15: clang(0,659,.135,.65); chime(.026,988,.15,.32); break
+      case 16: noise(0,4210,810,.094); chime(.015,G,.135,.29); break
+      case 17: noise(0,2850,350,.122,1.1); bubbles(0,4,.085,.48); break
+      case 18: mallet(0,180,.116); noise(.009,1680,290,.066,.71); mallet(.056,354,.08,.26); break
       case -1: tone(0,259,.18,.51,173,.006,.2); break
       case -3: drum(0,154,.118); break
       case -4: tone(0,318,.145,.53,673,.002,.4); break
@@ -174,6 +184,15 @@ function patch(context, kind, id, variant) {
       case 11: noise(0,1150,3970,.306,.62,.094); bubbles(.117,13,.365); break
       case 12: tone(0,126,.4,.49,658,.32,1.3,1); sparks(.12,7,.212,.18); break
       case 13: for(let i=0;i<8;i++){noise(.033*i,4160,2150,.05,.82); mallet(.033*i,396+i*17,.048,.2)} break
+      case 14: for(let i=0;i<3;i++)clang(.136*i,131*(i+1),.22,.46)
+        tone(0,98,.51,.4,261,.39,.18,1); break
+      case 15: for(let i=0;i<9;i++)mallet(.059*i,392*pitch(i*2),.117,.33)
+        tone(0,262,.602,.39,784,.478,.19,1); break
+      case 16: for(let i=0;i<3;i++)noise(.112*i,3660,710,.154,.86,.021)
+        motif([E,G,880],.127,.239,.32,.028); break
+      case 17: rush(0,.426,.76,805); bubbles(.084,9,.34,.28); break
+      case 18: mallet(0,246,.138); mallet(.131,328,.122)
+        tone(.181,330,.335,.46,880,.227,.18,1); rush(.284,.27,.81,820); break
     }
   } else if(kind==='skill'){
     switch(id){
@@ -196,6 +215,13 @@ function patch(context, kind, id, variant) {
       case 11: rush(0,.22,1.16); chime(.056,1130,.26,.31); break
       case 12: drum(0,71,.42); clang(.04,245,.47); sparks(.042,23,.541,.74); break
       case 13: for(let i=0;i<3;i++)rush(.098*i,.127,1,1360+i*538); break
+      case 14: drum(0,69,.43,.94); clang(.017,196,.45,.65); motif([G/2,C,G],.064,.374,.35,.038); break
+      case 15: rush(0,.27,.68,1420); tone(0,510,.17,.47,1360,.097)
+        tone(.146,1360,.192,.54,316,.019); break
+      case 16: rush(0,.194,.71,1660); rush(.101,.173,.47,1940)
+        motif([G,880,C*2],.071,.281,.39); break
+      case 17: noise(0,890,4170,.211,1.22,.074); motif([C,E,G,C*2],.035,.16,.25); break
+      case 18: drum(0,74,.32); mallet(.004,184,.226,1.05); clang(.034,392,.275,.62); break
     }
   } else if(kind==='impact'){
     switch(id){
@@ -213,6 +239,11 @@ function patch(context, kind, id, variant) {
       case 11: drum(0,63,.484); noise(0,562,4720,.69,1.12,.016); sparks(.087,18,.52,.37); break
       case 12: sparks(0,7,.15,.83); break
       case 13: mallet(0,[284,357,426][variant%3],.126); break
+      case 14: chime(0,C,.27); chime(.055,C*2,.39,.39); break
+      case 15: drum(0,84,.276); glass(.021,.31,.15); chime(.026,G,.336,.51); break
+      case 16: motif([E,G,C*2],.076,.374,.52); break
+      case 17: noise(0,2540,300,.258,1.36); bubbles(.004,11,.254,.54); drum(0,129,.134,.64); break
+      case 18: mallet(0,276,.174); motif([G,C*2],.12,.31,.61,.061); break
     }
   } else if(kind==='contact'){
     // The strike has its own signature. The second transient belongs to the
@@ -322,7 +353,7 @@ function timeline({events,frames},side) {
         else if(e.crit)add('accent',t,target,'critical',.69)
         else if(!e.hpAfter||e.skill)add('accent',t,target,'strong',e.hpAfter?.53:.7,0,e.hpAfter?1:.88)
         else{
-          const material=e.blocked>0||[5,12,-5,-6].includes(target.id)?1:[2,7,8,9,13].includes(target.id)?2:0
+          const material=e.blocked>0||[5,12,14,-5,-6].includes(target.id)?1:[2,7,8,9,13,16].includes(target.id)?2:0
           add('contact',t,target,material,.39,0,.95+Math.random()*.1)
         }
         break

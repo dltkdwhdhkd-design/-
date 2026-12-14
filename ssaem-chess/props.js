@@ -892,6 +892,403 @@ export function props(rig,id,tier=1){
       }
       break;
     }
+    case 14:{ // A cube in isometric projection inscribed in a six-sided glass shield
+      const sapphire=0x143f9a,steel=0x537598;
+      const frame=group(b,0,0,.11),radius=.31+(tier-1)*.03;
+      frame.scale.set(.953,1.09,1);
+      const hex=r=>series(6,(_,i)=>[r*S(i*P/3),r*C(i*P/3)]);
+      // Grip, two mounting brackets and a transparent central plate.
+      bar(b,black,0,0,0,.018,.175);
+      for(const s of signs){
+        box(b,steel,0,.076*s,.053,.056,.023,.129);
+        plate(b,sapphire,.105,.045,.019,.01,0,.076*s,.087);
+      }
+      poly(frame,clear(0x1345a4),hex(radius-.035),.011,0);
+      const inside=radius-.053;
+      for(let i=0;i<3;i++){
+        const grid=group(frame);grid.rotation.z=i*P/3;
+        for(let j=-3;j<=3;j++){
+          const x=j*inside*.207,y=inside-Math.abs(x)/Math.sqrt(3);
+          link(grid,mist(0x32caff),[x,-y,.01],[x,y,.01],.0018,.0018,4);
+        }
+      }
+      poly(frame,steel,hex(radius),.036,0,.004,hex(radius-.042));
+      poly(frame,trim,hex(radius-.005),.011,.022,.003,hex(radius-.031));
+      outline(frame,blue,hex(radius-.041),.027,.006);
+      outline(frame,aqua,hex(radius-.055),.018,.0025);
+      for(let i=0;i<6;i++){
+        const t=group(frame);t.rotation.z=i*P/3;
+        const peak=group(t,0,radius,0);
+        poly(peak,trim,[[-.061,-.027],[0,.008],[.061,-.027],[0,-.071]],.019,.029,.002);
+        jewel(peak,sapphire,0,-.026,.042,.022,.032,.009);
+        jewel(peak,high?yellow:aqua,0,-.026,.048,.01,.021,.009);
+        for(const s of signs)link(peak,edge,[0,-.062,.041],[.05*s,-.026,.041],.003);
+        if(up){
+          const tab=group(t);tab.rotation.z=P/6;
+          const y=radius*.866;
+          plate(tab,gun,.109,.026,.015,.007,0,y-.014,.032);
+          plate(tab,high?yellow:aqua,.086,.007,.003,.002,0,y-.014,.041,0);
+          jewel(peak,trim,0,.01,.012,.026,.044,.021);
+        }
+      }
+      // The three translucent surfaces retain the outlines of the far edges.
+      const faces=[0x194caf,0x146bdb,0x269de9],cube=group(frame,0,0,.036);
+      cube.rotation.z=.058;
+      const pts=hex(.14+.018*(tier-1));
+      for(let i=0;i<3;i++){
+        const p=pts[2*i],q=pts[2*i+1],r=pts[(2*i+2)%6];
+        poly(cube,clear(faces[i]),[[0,0],p,q,r],.014,0);
+        link(cube,aqua,[0,0,.009],[...q,.009],.005);
+        link(cube,blue,[0,0,-.009],[...p,-.009],.004);
+      }
+      outline(cube,aqua,pts,.012,.005);
+      outline(cube,mist(0x40deff),pts,.012,.015);
+      jewel(cube,white,0,0,.016,.013);
+      if(high){
+        outline(frame,aqua,hex(radius+.037),.005,.004);
+        outline(frame,mist(0x65c5ff),hex(radius+.037),.005,.014);
+        for(const [x,y] of hex(radius+.037)){
+          jewel(frame,cream,x,y,0,.019,.021,.011);
+          flare(frame,x,y,.024,.038,aqua);
+        }
+        for(const s of signs){
+          const p=group(fx,s*.397,1.414+.111*s,-.203);p.rotation.set(.57,.785,.05);
+          box(p,clear(0x409bff),0,0,0,.106,.106,.106);
+          for(const j of signs)for(const k of signs)for(let i=0;i<3;i++){
+            const lo=[.053*j,.053*k],hi=lo.slice();lo.splice(i,0,-.053);hi.splice(i,0,.053);
+            link(p,aqua,lo,hi,.003);
+          }
+        }
+      }
+      break;
+    }
+    case 15:{ // Graduated semicircular protractor over a lacquered professor's staff
+      const alloy=up?trim:gold,glint=up?edge:cream;
+      const shaft=0x153173,bronze=tier===2?nickel:0xbc6921,enamel=0x174fa7;
+      const low=-1.027-.032*(tier-1),top=.325+.041*(tier-1);
+      lathe(a,shaft,[[0,low],[.022,low+.032],[.014,low+.125],[.017,-.148],[.021,-.103],[.022,.083],[.016,.13],[.019,top-.133],[.035,top-.082],[.032,top-.034],[.019,top]],14);
+      lathe(a,alloy,[[0,low-.026],[.029,low+.014],[.014,low+.075],[.026,low+.115],[.019,low+.136],[.017,low+.153]],12);
+      lathe(a,alloy,[[.019,top-.152],[.027,top-.129],[.038,top-.082],[.041,top-.026],[.026,top-.016]],16);
+      for(const y of [low+.018,low+.11,top-.073,top-.059])band(a,glint,y,y>0?.041:.026,.003);
+      bar(a,black,0,-.01,0,.022,.195);
+      coil(a,bronze,-.108,.091,.022,.0023,6);
+      for(const y of [low+.042,-.116,.1,top-.103])finial(a,alloy,y,.025);
+      for(const y of [low+.09,low+.104,top-.13,top-.15])band(a,alloy,y,.02,.003);
+      for(const s of signs){
+        line(a,alloy,[[0,top-.124,0],[.05*s,top-.059,0],[.121*s,top-.015,0]],.009,9);
+        line(a,blue,[[.008*s,top-.117,.011],[.046*s,top-.073,.013],[.123*s,top-.016,.013]],.003,10);
+      }
+      const g=group(a,0,top,0);
+      g.scale.setScalar(.95+(tier-1)*.088);
+      const sector=(r,n=32)=>series(n+1,u=>[C(P*u)*r,S(P*u)*r]);
+      const rim=[...sector(.228),...sector(.146).reverse()];
+      poly(g,bronze,rim,.031,0,.003);
+      poly(g,alloy,[...sector(.224),...sector(.152).reverse()],.01,.017);
+      for(const d of signs){
+        ring(g,glint,0,0,.023*d,.225,.004,32,P);
+        ring(g,up?aqua:glint,0,0,.023*d,.149,.004,32,P);
+        for(let i=1;i<36;i++){
+          const t=i*P/36,length=i%6===0?.055:i%2===0?.037:.019;
+          const y=.216-length/2;
+          box(g,gun,y*C(t),y*S(t),.024*d,i%6===0?.009:.005,length,.003).rotation.z=t-P/2;
+          if(i%6===0)jewel(g,enamel,.154*C(t),.154*S(t),.028*d,.008,.012,.004).rotation.z=t-P/2;
+        }
+      }
+      plate(g,alloy,.483,.04,.042,.013);
+      for(const d of signs){
+        box(g,shaft,0,0,.022*d,.452,.019,.005);
+        link(g,glint,[-.219,0,.026*d],[.219,0,.026*d],.002);
+      }
+      for(const x of [-.214,.214])jewel(g,blue,x,0,.028,.012,.014,.008);
+      // The luminous radius and armillary rings pivot at the orb.
+      link(g,alloy,[0,0,.023],[-.083,.136,.023],.006,.009);
+      link(g,aqua,[0,0,.03],[-.083,.136,.03],.003);
+      link(g,alloy,[0,0,.023],[.127,.192,.023],.009,.006);
+      jewel(g,alloy,.137,.206,.023,.019,.048,.011).rotation.z=-.56;
+      ring(g,blue,0,0,.033,.105,.003,22,2*P/3);
+      const gem=group(g,0,.009,.012);
+      ring(gem,alloy,0,0,0,.113,.007).rotation.x=.39;
+      ring(gem,glint,0,0,0,.101,.004).rotation.set(.31,.87,.61);
+      const tassel=group(g,.114,-.014,0);
+      link(tassel,alloy,[0,0,0],[0,-.043,0],.003);
+      orb(tassel,alloy,0,-.045,0,.014);
+      lathe(tassel,shaft,[[.008,-.052],[.012,-.078],[.022,-.147],[0,-.143]],9);
+      band(tassel,alloy,-.069,.012,.003);
+      for(const s of signs)link(tassel,enamel,[0,-.066,.009],[.012*s,-.144,.015],.002,.004);
+      ring(gem,alloy,0,0,0,.071,.011);
+      orb(gem,enamel,0,0,0,.067);
+      orb(gem,blue,0,.006,.015,.06,.058,.059,16);
+      orb(gem,aqua,-.015,.023,.054,.031,.031,.019);
+      flare(gem,-.024,.031,.075,.027,white);
+      if(up){
+        orb(gem,mist(0x7adfff),0,0,0,.103);
+        jewel(gem,trim,0,-.096,0,.019,.046,.018);
+        ring(g,blue,0,0,0,.247,.004,32,P);
+        for(const s of signs)star(g,.245*s,0,0,.042,trim);
+      }
+      if(high){
+        ring(g,mist(0x8aefff),0,0,0,.247,.016,32,P);
+        for(const t of [P/4,P/2,3*P/4])flare(g,.248*C(t),.248*S(t),0,.037,aqua);
+        const trail=series(25,u=>[u*.54-.27,.274-1.63*(u-.5)**2,.019-.118*u]);
+        streak(g,0xfec648,trail,.003,32);
+        for(const j of [1,4,19,22])jewel(g,glint,...trail[j],.014,.025,.011);
+        halo(gem,0x60dcff,.148,.16,.34);
+      }
+      break;
+    }
+    case 16:{ // Floating vocabulary notebook and a faceted folded paper crane
+      const violet=0x3d318a,lav=0x9970ef,pink=0xf45198;
+      const book=group(b,0,.154,0);book.rotation.x=-1.006;
+      book.scale.setScalar(1+(tier-1)*.101);
+      disc(book,violet,0,0,0,.021,.271,12);
+      for(const s of signs){
+        const page=group(book);page.rotation.z=.254*s;
+        const cover=group(page,.096*s,.001,0);cover.rotation.x=P/2;
+        plate(cover,violet,.193,.27,.019,.011);
+        const gilt=up?trim:gold;
+        plate(cover,gilt,.18,.258,.004,.007,0,0,.013);
+        plate(cover,silk(0x46389d),.171,.249,.005,.004,0,0,.019);
+        ring(cover,gilt,0,0,.023,.055,.0027,24);
+        star(cover,0,0,.027,.079,gilt);
+        jewel(cover,rose,0,0,.039,.008,.012,.005);
+        for(const dx of signs)for(const dy of signs){
+          const corner=group(cover,.064*dx,.104*dy,.024);corner.rotation.z=-dx*dy*.785;
+          jewel(corner,gilt,0,0,0,.007,.022,.005);
+        }
+        box(page,silk(0xe6cca7),s*.092,.021,0,.177,.028,.246);
+        const point=(u,v,j=3)=>[s*(.004+.176*u),.032+j*.004+.012*S(P*u)+.017*j*u/3,.12*v];
+        for(let j=0;j<4;j++){
+          const edge=v=>series(11,u=>point(u,v,j));
+          strip(page,j===3?paper:silk(j%2?0xf6e5ce:0xcbaf94),edge(-1),edge(1));
+          line(page,up?trim:cream,edge(1),.0013,10);
+        }
+        const stroke=(u,v,w,c,r)=>{
+          const pts=series(8,t=>{const p=point(u+t*w,v);p[1]+=.003;return p});
+          line(page,c,pts,r,8);
+        };
+        stroke(.15,-.789,.64,violet,.005);
+        for(let j=0;j<5;j++){
+          const v=-.51+j*.293;
+          stroke(.128,v,.107,j%2?pink:lav,.004);
+          stroke(.29,v,j%3===0?.43:.527,0x8c7592,.0022);
+          stroke(.29,v+.083,.321,0xc48980,.0014);
+        }
+        for(const [v,c] of [[-.69,pink],[-.345,lav],[0,0x4488fb]])
+          box(page,c,s*.188,.025,v*.127,.027,.005,.037);
+      }
+      const ribbon=group(book,-.031,.058,.071);
+      const path=x=>[[x,0,-.15],[x,.003,.043],[x+.01,-.029,.087],[x-.008,-.105,.105],[x+.004,-.143,.126]];
+      strip(ribbon,silk(pink),path(-.015),path(.015));
+      line(ribbon,cream,path(-.014),.0019,9);
+      jewel(ribbon,gold,.005,-.138,.126,.019,.023,.006);
+      // Independent folded faces retain sharp creases even on the small board.
+      function crane(parent,size){
+        const g=group(parent);g.scale.setScalar(size);
+        const fold=(color,A,B,D)=>{
+          const geom=new T.BufferGeometry();
+          geom.setAttribute('position',new T.Float32BufferAttribute([...A,...B,...D],3));
+          geom.computeVertexNormals();put(g,light(color),geom);
+        };
+        const belly=[0,-.041,0],ridge=[0,.072,0],front=[0,.002,.067],rear=[0,.005,-.07];
+        const neck=[0,.135,.134],beak=[0,.082,.211],tail=[0,.085,-.196];
+        for(const s of signs){
+          const stem=[.059*s,.009,.005],tip=[.212*s,.093,-.046],base=[.04*s,.015,-.067];
+          const crease=[.117*s,.068,-.029],throat=[.012*s,.102,.151];
+          fold(0xa775df,belly,stem,front);fold(0x8659c7,belly,stem,rear);
+          fold(0xf2ceff,front,ridge,stem);fold(0xd7a4fd,rear,stem,ridge);
+          fold(0xf8efff,front,tip,crease);fold(0xffaedf,front,crease,stem);
+          fold(0xbc85ef,stem,crease,base);fold(0xe7bdff,base,crease,tip);
+          fold(0xb087e0,base,rear,stem);fold(0xdfaeff,stem,rear,tail);
+          fold(0xfcddff,base,tail,rear);fold(0xe1acff,stem,front,neck);
+          fold(0xb676ed,belly,front,throat);fold(0xffdbff,throat,front,neck);
+          fold(0xff8fcf,neck,throat,beak);
+          link(g,white,tip,front,.002,.002,4);
+          if(up)link(g,high?yellow:rose,crease,tip,.003,.002,4);
+        }
+      }
+      const bird=group(a,0,.137,0);bird.rotation.y=-.55;
+      crane(bird,.93+(tier-1)*.147);
+      if(up){
+        halo(a,0xe382ff,.132,-.15,.54,28).position.y=.054;
+        for(const s of signs)flare(a,.121*s,.126+.034*s,.121,.026,rose);
+      }
+      if(high){
+        for(const [x,y,z,d] of [[-.363,1.683,-.09,-.69],[.402,1.435,-.064,.817]]){
+          const follower=group(fx,x,y,z);
+          follower.rotation.set(-.11,d,d*.3);crane(follower,.47);
+          flare(follower,.031,.066,.071,.023,yellow);
+        }
+        halo(book,0xffd28d,.225,.33,.082).position.y=.072;
+        streak(a,0xff93de,[[-.223,.157,-.01],[-.089,.066,.047],[.13,.101,.065],[.207,.232,.014]],.004);
+      }
+      break;
+    }
+    case 17:{ // Broad flat brush, wet rainbow bristles and a hardwood thumb palette
+      const alloy=up?trim:gold,glint=up?edge:cream;
+      const teal=0x087779,wood=0xa65c2c,copper=tier===2?nickel:0xba662a;
+      const pigments=[0xf82f4d,0xff831b,0xffdb27,0x40da69,0x28c6e0,0x3371ed,0xb244ed];
+      const brush=group(a);brush.scale.y=1+(tier-1)*.118;
+      lathe(brush,leather,[[0,-.23],[.019,-.218],[.028,-.15],[.021,-.068],[.022,.053],[.033,.129],[.043,.151],[.022,.182]],12);
+      lathe(brush,alloy,[[0,-.25],[.023,-.22],[.024,-.19],[.021,-.18]],12);
+      for(let j=0;j<3;j++)band(brush,light(pigments[j*2+1]),-.18+j*.007,.026,.003);
+      for(const y of [-.152,-.123,.089,.134])band(brush,alloy,y,y<0?.028:y<.1?.028:.037,.004);
+      plate(brush,copper,.217,.069,.056,.021,0,.211,0,.003);
+      poly(brush,alloy,[[-.033,.131],[-.097,.189],[.097,.189],[.033,.131]],.05,0,.005);
+      plate(brush,alloy,.236,.117,.078,.011,0,.286,0,.004);
+      for(const y of [.222,.24,.331])plate(brush,glint,.24,.008,.092,.003,0,y,0,.001);
+      for(const s of signs){
+        for(const sign of signs){
+          scroll(brush,copper,.044*sign,.276,s*.042,.079*sign,.045);
+          jewel(brush,teal,.091*sign,.269,s*.044,.013,.009,.004);
+        }
+        jewel(brush,teal,0,.291,s*.044,.048,.03,.007);
+        jewel(brush,high?rose:up?blue:glint,0,.291,s*.05,.032,.019,.006);
+      }
+      for(let j=0;j<pigments.length;j++){
+        const x=(j-3)*.033,h=.542+.018*C(j*.536-1.61)+.008*S(j*4.1),v=.44+.019*S(j*2.1),c=pigments[j];
+        const tuft=group(brush,x,.34,0);
+        tuft.rotation.z=-x*.48;
+        const stripe=[[-.016,0],[.016,0],[.017,v-.327],[-.017,v-.312]];
+        poly(tuft,silk(0xe9c595),stripe,.06);
+        poly(brush,light(c),[[1.047*x-.019,v],[1.047*x+.019,v-.021],[1.104*x+.019,h-.002],[1.104*x+.008,h+.007],[1.104*x-.003,h],[1.104*x-.019,h+.006]],.064);
+        for(const s of signs){
+          const z=s*.034;
+          for(let i=-1;i<2;i++){
+            const u=x+.009*i;
+            link(brush,i?0xb98346:glint,[u,.346,z],[u+.047*x,v-.004,z],.0018,.0008,4);
+            const bottom=v+.012*S(i*7.9+j*2);
+            const tone=i>0?white:light(c);
+            link(brush,tone,[u+.047*x-.003,bottom,z],[u+.104*x+.002,h+.009*s,z],i>0?.002:.005,.001,4);
+          }
+        }
+        orb(brush,light(c),x,v-.006,.032,.014,.026,.007,7);
+        if(j===1||j===5){
+          orb(brush,light(c),x,v-.043,.034,.008,.024,.005,7);
+          link(brush,white,[x-.004,v-.056,.039],[x-.004,v-.026,.039],.0012);
+        }
+        if(up&&j%2===0){
+          const y=h+.028+.022*C(j);
+          orb(brush,light(c),x,y,0,.01,.016,.01,8);flare(brush,x,y,.01,.01,white);
+        }
+      }
+      const pal=group(b,.069,.059,.081);pal.rotation.z=.193;
+      pal.scale.setScalar(1+(tier-1)*.095);
+      const oval=series(42,(_,j)=>{const t=j*F/42;return [.225*C(t)*(1-.085*S(t)),.171*S(t)-.014*C(2*t)]});
+      const hole=series(19,(_,j)=>{const t=-j*F/19;return [-.091+.043*C(t),-.058+.031*S(t)]});
+      poly(pal,silk(wood),oval,.027,0,.004,hole);
+      outline(pal,up?trim:glint,oval,.018,up?.008:.0034);
+      outline(pal,up?trim:glint,hole,.018,.0025);
+      for(let i=0;i<5;i++){
+        const grain=series(9,u=>[.004+.158*u,-.066+.031*i-.013*S(3*u+.45*i),.018]);
+        line(pal,0xe0a064,grain,.0017,8);
+      }
+      for(const [x,y,t,c] of [[.127,-.083,.25,white],[.086,-.069,.4,light(0xef7cd9)],[.056,.056,-.14,light(0xffad42)],[-.041,.045,.5,light(0xfb6b3a)]]){
+        const smear=group(pal,x,y,.02);smear.rotation.z=t;
+        orb(smear,c,0,0,0,.046,.011,.006,8);
+        orb(smear,c,.004,-.011,0,.032,.008,.005,7);
+      }
+      for(let j=0;j<pigments.length;j++){
+        const t=P*1.059-j*.605,x=.182*C(t),y=.131*S(t)-.014*C(2*t);
+        const dab=group(pal,x,y,.023);
+        dab.rotation.z=t-.8;
+        const c=pigments[j];
+        orb(dab,light(c),0,0,0,.032,.028,.014,9);
+        orb(dab,light(c),-.017,-.016,0,.021,.017,.009,8);
+        orb(dab,light(c),-.046,-.022,0,.006,.006,.005,6);
+        line(dab,white,[[-.017,.004,.011],[-.008,.01,.014],[.008,.008,.014]],.002,5);
+      }
+      if(up){
+        star(pal,.021,.006,.025,.042,trim);
+        ring(pal,alloy,.021,.006,.023,.044,.002,18);
+      }
+      if(high){
+        for(let j=0;j<7;j++){
+          const arc=series(16,u=>[.135*C(u*F+.3),.085+.419*u+j*.013,.101*S(u*F+.3)]);
+          line(brush,light(pigments[j]),arc,.005,22);
+        }
+        for(const [j,x,y,z] of [[1,-.294,1.607,-.212],[3,.445,1.213,-.127],[5,.351,1.533,-.166]]){
+          const bead=group(fx,x,y,z);bead.rotation.z=.67*S(j);
+          orb(bead,light(pigments[j]),0,0,0,.029,.034,.029);
+          link(bead,light(pigments[j]),[0,0,0],[0,.082,0],.029,.002);
+          flare(bead,-.012,.015,.02,.022,white);
+        }
+      }
+      break;
+    }
+    case 18:{ // Teacher's A+ seal. Raised glyphs remain legible from either side.
+      const rim=up?trim:gold,glint=up?edge:cream;
+      const violet=0x6624a7,purple=0x4c1468,grape=0x9511ce;
+      const headY=.366+.029*(tier-1);
+      lathe(a,violet,[[0,-.185],[.023,-.168],[.025,-.14],[.02,.078],[.037,.147],[.057,headY-.13],[.059,headY-.088]],16);
+      for(const y of [-.159,-.132,.074,.103])band(a,rim,y,y<.09?.025:.03,.004);
+      finial(a,rim,headY-.144,.051);
+      coil(a,silk(0x9d51be),-.12,.07,.023,.0028,7);
+      const stamp=group(a,0,headY,0);stamp.scale.setScalar(.89+(tier-1)*.106);
+      stamp.rotation.z=-P/10;
+      // A turned violet crown on the back of the stamp body, brass cartridge below.
+      const crown=group(stamp,0,0,-.038);crown.rotation.x=-P/2;
+      lathe(crown,violet,[[.118,0],[.148,.044],[.143,.076],[.125,.101],[.093,.121],[.08,.128],[.09,.15],[.065,.17],[0,.17]],24);
+      for(const [r,y] of [[.15,.039],[.144,.071],[.089,.147]])band(crown,rim,y,r,.008,24);
+      for(let j=0;j<10;j++){
+        const mark=group(crown);mark.rotation.y=F*j/10;
+        jewel(mark,glint,0,.097,.126,.012,.021,.011).rotation.x=-.61;
+      }
+      disc(stamp,violet,0,0,.002,.168,.14,32);
+      for(const z of [-.056,.026,.061,.085])ring(stamp,rim,0,0,z,.168,.008,32);
+      disc(stamp,rim,0,0,.068,.171,.051,32);
+      for(let i=0;i<12;i++){
+        const tab=group(stamp);tab.rotation.z=i*F/12;
+        jewel(tab,i%2?glint:rim,0,.168,-.015,.029,.012,.023);
+        jewel(tab,grape,0,.172,.057,.014,.006,.019);
+      }
+      disc(stamp,grape,0,0,.102,.153,.029,32);
+      disc(stamp,light(purple),0,0,.12,.15,.019,32);
+      ring(stamp,lavender,0,0,.131,.145,.003,32);
+      // Two laurel sprays and a small four-pointed star frame the seal.
+      const ink=high?yellow:light(0xffd8ff);
+      for(const s of signs){
+        const stem=t=>[s*.119*S(t),-.119*C(t),.134];
+        line(stamp,ink,series(16,u=>stem(.19+2.59*u)),.0024,16);
+        for(let j=0;j<11;j++){
+          const t=.33+.241*j,sprig=group(stamp,...stem(t));
+          sprig.rotation.z=s*(t-P/2);
+          for(const d of signs)jewel(sprig,ink,s*d*.008,0,.001,.0048,.015,.004).rotation.z=-s*d*.62;
+        }
+      }
+      flare(stamp,0,-.119,.135,.019,ink);
+      flare(stamp,0,.119,.135,.019,ink);
+      function mark(parent,scale,depth){
+        const seal=group(parent,0,0,depth);seal.scale.setScalar(scale);
+        const glyph=[[-.112,-.068],[-.096,-.064],[-.04,.082],[-.019,.082],[.035,-.064],[.048,-.068],[.048,-.077],[-.016,-.077],[-.016,-.068],[.001,-.064],[-.011,-.029],[-.062,-.029],[-.076,-.064],[-.059,-.068],[-.059,-.077],[-.112,-.077]];
+        poly(seal,ink,glyph,.012,0,.001,[[-.058,-.012],[-.016,-.012],[-.036,.045]]);
+        const cross=group(seal,.067,.022,0);
+        plate(cross,ink,.083,.02,.014,.003);
+        plate(cross,ink,.02,.083,.014,.003,0,0,.001);
+      }
+      mark(stamp,.828,.136);
+      const back=group(stamp);back.rotation.y=P;mark(back,.42,.212);
+      if(up){
+        for(let i=0;i<6;i++){
+          const t=group(stamp);t.rotation.z=i*P/3;
+          jewel(t,glint,0,.174,-.014,.041,.026,.044);
+          jewel(t,high?lavender:blue,0,.19,-.014,.029,.019,.028);
+          jewel(t,white,-.005,.206,-.013,.006,.003,.009);
+        }
+        for(const s of signs)flare(stamp,.125*s,.103,.116,.027,lavender);
+      }
+      if(high){
+        const h=halo(stamp,0xe2aeff,.243,.296,.323,30);h.position.y=.08;
+        for(const v of [.7,2.83,4.25,5.77])flare(h,.243*C(v),.243*S(v),0,.037,yellow);
+        for(const s of signs){
+          const badge=group(fx,s*.39,1.492+.129*s,-.109);
+          badge.rotation.z=s*.44;
+          disc(badge,light(0x7139c9),0,0,0,.083,.011,18);
+          ring(badge,rim,0,0,0,.081,.008,18);
+          mark(badge,.46,.013);
+        }
+      }
+      break;
+    }
   }
   finish(parts);
 }

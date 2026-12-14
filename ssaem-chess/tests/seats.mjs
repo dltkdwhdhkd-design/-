@@ -9,7 +9,7 @@ function check(host,...clients){
   assert.equal(new Set(occupied.map(([,seat])=>seat)).size,occupied.length);
   for(const [name,seat] of occupied){
     assert.notEqual(name,'선생님');
-    assert(Number.isInteger(seat)&&seat>=0&&seat<8);
+    assert(Number.isInteger(seat)&&seat>=0&&seat<16);
   }
   for(const s of clients){
     assert.deepEqual(chairs(s),occupied);
@@ -57,7 +57,7 @@ function check(host,...clients){
     check(host,a,b);
     const keyA=host.members[0].key;
     const keyB=host.members[1].key;
-    for(const seat of [-1,8,1.5,'3',null,{},undefined]){
+    for(const seat of [-1,16,1.5,'3',null,{},undefined]){
       host.room.onData(keyA,{op:'sit',seat});
       assert.deepEqual(chairs(host),[['해',0],['달',1]]);
     }
@@ -148,24 +148,24 @@ function check(host,...clients){
 // All eight chairs belong to students, including index zero. A ninth guest
 // is rejected and a vacated chair becomes usable again immediately.
 {
-  const names=Array.from({length:8},(_,i)=>'학생'+(i+1));
+  const names=Array.from({length:16},(_,i)=>'학생'+(i+1));
   const {host,peers,add,leaves,teardown}=classroom(names);
   try{
     check(host,...peers);
-    assert.deepEqual(peers.map(mine),[0,1,2,3,4,5,6,7]);
+    assert.deepEqual(peers.map(mine),names.map((_,i)=>i));
     add('초과');
     assert.equal(leaves.length,1);
-    assert.equal(host.members.length,8);
+    assert.equal(host.members.length,16);
     host.room.onClose(host.members[0].key);
-    assert.equal(host.members.length,7);
+    assert.equal(host.members.length,15);
     const other=add('신입');
     assert.equal(mine(other),0);
-    check(host,other,...peers.slice(1,8));
+    check(host,other,...peers.slice(1,16));
     host.start();
-    assert.equal(host.match.players.length,8);
+    assert.equal(host.match.players.length,16);
     assert.equal(host.match.players[0].name,'신입');
     assert(host.match.players.every(p=>!p.bot));
     assert.equal(other.me,0);
   }finally{teardown()}
 }
-console.log('방장 관전 전용, 8개 좌석 배정·이동·충돌 처리, 첫 좌석 조작, 접속 복구와 재경기 통과');
+console.log('방장 관전 전용, 16개 좌석 배정·이동·충돌 처리, 첫 좌석 조작, 접속 복구와 재경기 통과');

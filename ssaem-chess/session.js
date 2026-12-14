@@ -4,13 +4,13 @@ import {Room} from './net.js';
 import {saveGuest,forgetGuest} from './guest-backup.js';
 import {saveHost,restoreHost,clearHost,releaseHost,suspendHost} from './host-backup.js';
 import {fight} from './battle.js';
-import {create,action,startBattle,finishBattle,nextRound,fastForward,advanceCarousel} from './game.js';
+import {MAX_PLAYERS,create,action,startBattle,finishBattle,endMatch,nextRound,fastForward,advanceCarousel} from './game.js';
 import {canCollect} from './orbit.js';
 
 const random=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 const returnCode=()=>String(random()%100000000).padStart(8,'0');
 const clock=()=>performance.now()/1000;
-const seats=Array.from({length:8},(_,i)=>i);
+const seats=Array.from({length:MAX_PLAYERS},(_,i)=>i);
 const freeSeat=(members,seat)=>seats.includes(seat)&&!members.some(m=>m.seat===seat);
 // A brief reconnect can straddle a click. Retain only a choice that is
 // still open on the host. Never replay purchases, rolls or toggles.
@@ -128,7 +128,7 @@ export class Session {
       if(idx<0){
         if(this.match)return reject('진행 중인 경기입니다. 기존 학생은 재접속에서 원래 자리로 돌아가세요.');
         const seat=freeSeat(this.members,data.seat)?data.seat:seats.find(i=>freeSeat(this.members,i));
-        if(seat===undefined)return reject('방이 가득 찼어요. 한 방에 8명까지 참가할 수 있습니다.');
+        if(seat===undefined)return reject('방이 가득 찼어요. 한 방에 16명까지 참가할 수 있습니다.');
         const name=clean(data.name);if(!name)return reject('한글, 영문, 숫자로 별명을 정해 주세요.');
         if(this.members.some(m=>m.name===name))return reject('이미 사용 중인 별명입니다. 다른 별명을 써 주세요.');
         this.members.push({key,name,active:true,seat,pin:returnCode()});
@@ -201,7 +201,7 @@ export class Session {
         if(this.match){
           const {players,round,phase,winner,pve,pairs,carousel,draft}=this.match;
           const combat=phase==='battle'||phase==='result'||phase==='end';
-          g={round,phase,winner,pve,pairs:combat?pairs:pairs.map(({a,b,ghost})=>({a,b,ghost})),carousel,draft,players:players.map((p,j)=>{
+          g={round,phase,winner,pve,endReason:this.match.endReason,quickRound:this.match.quickRound,pairs:combat?pairs:pairs.map(({a,b,ghost})=>({a,b,ghost})),carousel,draft,players:players.map((p,j)=>{
             const {name,hp,level,perks,board,rank,streak,ready,bot,last,wins,pick,incomeBuff}=p;
             const pub={name,hp,level,perks,board,rank,streak,ready,bot,last,wins,pick,incomeBuff};
             if(i===j||combat)pub.tactic=p.tactic;
@@ -292,6 +292,33 @@ export class Session {
     }
     this.setClock(length+.15);this.sync();
   }
+  // These are local host methods only. Neither the lobby protocol nor a
+  // player command can finish a round. Bind confirmation to a specific round.
+  conclude(kind,epoch,round){
+    const g=this.match;
+    if(this.mode!=='host'||this.closed||!g||g.phase==='end'||
+       this.epoch!==epoch||g.round!==round)return false;
+    if(kind==='match'){
+      if(!endMatch(g,'host'))return false;
+      this.setClock(0);this.sync();return true;
+    }
+    if(kind!=='round')return false;
+    if(g.phase==='result'){nextRound(g);this.prep();return true}
+    if(g.phase==='carousel')advanceCarousel(g,1e5);
+    if(g.phase==='prep')startBattle(g);
+    if(g.phase!=='battle')return false;
+    g.quickRound=g.round;
+    this.settleRound();
+    return true;
+  }
+  settleRound(){
+    const g=this.match;
+    if(g.phase!=='battle')return;
+    finishBattle(g);
+    // A temporary loss of every student's connection is not an elimination.
+    if(!this.members.some((m,i)=>g.players[i].hp>0))fastForward(g);
+    this.setClock(2.7);this.sync();
+  }
   advance(){
     const g=this.match;
     if(this.closed||this.mode==='guest'||this.paused||!g||g.phase==='end')return;
@@ -304,12 +331,8 @@ export class Session {
     }
     if(this.elapsed()<this.total)return;
     if(g.phase==='prep')this.begin();
-    else if(g.phase==='battle'){
-      finishBattle(g);
-      // A temporary loss of every student's connection is not an elimination.
-      if(!this.members.some((m,i)=>g.players[i].hp>0))fastForward(g);
-      this.setClock(2.7);this.sync();
-    }else if(g.phase==='result'){nextRound(g);this.prep()}
+    else if(g.phase==='battle')this.settleRound();
+    else if(g.phase==='result'){nextRound(g);this.prep()}
   }
   destroy(){
     this.closed=true;clearInterval(this.tick);clearInterval(this.backup);

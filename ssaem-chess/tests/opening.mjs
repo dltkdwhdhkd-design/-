@@ -28,7 +28,7 @@ const allItems=p=>p.items.concat(p.board.concat(p.bench).flatMap(u=>[u?.item,u?.
 const boardIndex=p=>p.board.findIndex(Boolean);
 const round=g=>{ startBattle(g); finishBattle(g); nextRound(g); };
 
-assert.equal(TRAITS.length,13);
+assert.equal(TRAITS.length,19);
 assert.deepEqual(traits(T.map(t=>({id:t.id,item:'lunch'}))),TRAITS.map(t=>t.max));
 assert.equal(ITEMS.length,12);
 assert.equal(INCOME_BUFFS.length,3);
@@ -42,7 +42,7 @@ assert(!itemById('__proto__')&&!buffById('constructor'));
   const g=draft(8);
   assert.equal(g.phase,'carousel');
   assert.deepEqual(g,draft(8));
-  assert.deepEqual(CAROUSEL_ROUNDS,[1,5,10,15,20,25,30,35]);
+  assert.deepEqual(CAROUSEL_ROUNDS,[1,5,10,15,20]);
   assert.equal(new Set(g.carousel.map(x=>x.id)).size,9);
   assert.equal(new Set(g.carousel.map(x=>x.item)).size,9);
   const [first,second]=g.draft.order;

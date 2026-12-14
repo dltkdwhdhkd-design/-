@@ -49,7 +49,7 @@ function invariants(g){
   assert.equal(g.players.length,8);
   assert.deepEqual(g,base());
   assert.throws(()=>create([],12));
-  assert.throws(()=>create(Array(9).fill('abc'),1));
+  assert.throws(()=>create(Array(17).fill('abc'),1));
   assert.equal(create(['a','b'],2,false).players.length,2);
   assert.equal(create(['a','b'],2).players.length,8);
   assert.ok(new Set(g.players.map(p=>p.shop.join(','))).size===8);

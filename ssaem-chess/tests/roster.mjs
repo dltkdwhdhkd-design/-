@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {T,fight} from '../battle.js';
 
-// T01~T14. 기본 공격 및 스킬의 전체 길이와 발동 시점은 30fps, 투사체 비행은 60틱 기준이다.
+// T01~T19. 기본 공격 및 스킬의 전체 길이와 발동 시점은 30fps, 투사체 비행은 60틱 기준이다.
 const expected=[
   ['신주희','기술가정','지원','대형 국자','든든한 한 끼',18,9,40,16,18],
   ['장유진','체육','돌격','전투 라켓','스매시',16,7,36,20,0],
@@ -16,7 +16,12 @@ const expected=[
   ['변하다','역사','돌격','쌍 청동 단검','연표 쌓기',14,6,28,12,0],
   ['안정효','과학','사격','둥근바닥 플라스크와 시험관 벨트','화학 반응',18,9,40,18,16],
   ['이상조','과학','탱커','양손 전자석 건틀릿','작용 반작용',16,7,32,12,0],
-  ['야기우라','일본어 원어민','사격','히라가나 카루타 카드','카루타 카드',14,6,34,14,15]
+  ['야기우라','일본어 원어민','사격','히라가나 카루타 카드','카루타 카드',14,6,34,14,15],
+  ['남정삼','수학','탱커','정육각 방패','정육면체 결계',18,9,38,16,0],
+  ['황석중','수학','사격','각도기 지팡이','포물선',20,10,44,19,18],
+  ['최희경','일본어','지원','단어장과 종이학','종이학 편지',18,8,40,16,14],
+  ['조홍범','미술','사격','넓적붓과 팔레트','무지개 덧칠',16,7,36,15,10],
+  ['강미정','영어','돌격','알파벳 스탬프','Perfect!',16,7,36,17,0]
 ];
 const team=(ids,star=2,perks=[])=>({board:ids.map(id=>({id,star})),perks});
 const match=(ids,defense=team([5,5,5]))=>fight(team(ids,3,['focus','start']),defense,12);
@@ -66,7 +71,7 @@ for(const [id,t] of T.entries()) {
     assert(i>=0);
     assert.equal(ticks(e.t),impact(cast)+i*ticks(cast.interval),name);
     if(e.type==='hit') assert(e.skill);
-    if(e.type==='stun') assert.equal(e.duration,1.5);
+    if(e.type==='stun') assert.equal(e.duration,id===18?1:1.5);
     if(e.type==='shield') assert.equal(e.duration,4);
   }
   const values=type=>effects.filter(e=>e.type===type).map(e=>e.value);
@@ -118,4 +123,4 @@ for(const type of ['attack','skill']) {
   const canceled=interrupted.find(e=>e.type===type&&e.cancelAt!=null);
   assert(canceled&&actions(interrupted,type).some(e=>e.t>=canceled.cancelAt&&e.variant===canceled.variant));
 }
-console.log('T01~T14 이름, 과목, 역할, 장비, 기본 공격, 스킬, 동작 프레임과 중단 처리 검증 완료');
+console.log('T01~T19 이름, 과목, 역할, 장비, 기본 공격, 스킬, 동작 프레임과 중단 처리 검증 완료');
