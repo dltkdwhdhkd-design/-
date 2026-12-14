@@ -1,0 +1,187 @@
+// Authoritative match clock and lobby. Only player commands cross the network
+// during preparation. Battles send formations and seeds, never frame streams.
+import {Room} from './net.js';
+import {fight} from './battle.js';
+import {create,action,startBattle,finishBattle,nextRound,fastForward} from './game.js';
+
+const random=()=>crypto.getRandomValues(new Uint32Array(1))[0];
+const clock=()=>performance.now()/1000;
+export function clean(raw){
+  return Array.from(String(raw??'').normalize('NFC').replace(/[^가-힣ㄱ-ㅎㅏ-ㅣa-zA-Z0-9 _-]/gu,'').trim()).slice(0,8).join('');
+}
+export class Session {
+  constructor(mode,change,notify){
+    this.mode=mode;this.change=change;this.notify=notify;
+    this.members=[];this.me=0;this.match=null;this.rate=1.5;this.roundTime=40;this.fill=true;
+    this.code='';this.detail='';this.status='';this.epoch=0;this.paused=false;
+    this.tick=setInterval(()=>this.advance(),120);
+  }
+  connect(name,code='',seconds=40){
+    this.code=code||String(1000+random()%9000);
+    this.roundTime=seconds;
+    const host=this.mode==='host';
+    if(host)this.members=[{key:'self',name,active:true}];
+    this.room=new Room({
+      onStatus:(kind,detail)=>{
+        this.status=kind;this.detail=detail;
+        if(!this.match)this.change('lobby');
+        else if(kind==='disconnected'||kind==='error')this.notify(detail);
+      },
+      onOpen:key=>{if(!host)this.room.send(key,{op:'join',name});},
+      onClose:key=>{
+        if(!host||this.closed)return;
+        const idx=this.members.findIndex(m=>m.key===key);
+        if(idx<1)return;
+        if(!this.match)this.members.splice(idx,1);
+        else {
+          this.members[idx].active=false;
+          this.match.players[idx].bot=true;
+          this.notify(this.members[idx].name+' 연결 끊김 · AI가 대신합니다.');
+        }
+        this.sync();
+      },
+      onData:(key,data)=>{
+        if(!data||typeof data!=='object'||this.closed)return;
+        if(host)this.incoming(key,data);
+        else if(key==='host')this.receive(data);
+      }
+    });
+    if(host)this.room.host(this.code);else this.room.join(this.code);
+  }
+  incoming(key,data){
+    let idx=this.members.findIndex(m=>m.key===key);
+    const reject=msg=>this.room.send(key,{op:'reject',msg});
+    if(data.op==='join'){
+      if(idx<0){
+        if(this.match)return reject('이미 시작된 경기입니다.');
+        if(this.members.length>=8)return reject('방이 가득 찼어요. 한 방에 8명까지 참가할 수 있습니다.');
+        const name=clean(data.name);if(!name)return reject('한글, 영문, 숫자로 별명을 정해 주세요.');
+        if(this.members.some(m=>m.name===name))return reject('이미 사용 중인 별명입니다. 다른 별명을 써 주세요.');
+        this.members.push({key,name,active:true});
+      }else{
+        const returning=!this.members[idx].active;
+        this.members[idx].active=true;
+        if(this.match){
+          const p=this.match.players[idx];
+          p.bot=false;
+          if(returning&&this.match.phase==='prep')p.ready=false;
+          if(returning)this.notify(p.name+' 님이 다시 연결됐습니다.',false);
+        }
+      }
+      this.sync();return;
+    }
+    if(idx<1||!this.members[idx].active)return;
+    if(data.op==='act'&&this.match&&data.round===this.match.round&&data.epoch===this.epoch){
+      const error=this.perform(idx,data.cmd);
+      if(error)this.room.send(key,{op:'error',msg:error});
+    }
+  }
+  receive(d){
+    if(d.op==='reject'||d.op==='closed'){
+      const msg=String(d.msg||'방장이 방을 닫았습니다.').slice(0,90);
+      this.change('leave',msg);return;
+    }
+    if(d.op==='error'){this.notify(String(d.msg).slice(0,90));return}
+    if(d.op!=='state'||!Array.isArray(d.members)||!d.members[d.me])return;
+    const first=!this.match;
+    this.members=d.members;this.me=d.me;this.match=d.g;this.roundTime=d.roundTime;this.fill=d.fill;
+    this.epoch=d.epoch;this.rate=d.rate;this.total=d.total;this.anchor=clock()-(d.elapsed||0)/this.rateForPhase();
+    this.change(!d.g?'lobby':first?'start':'state',d.fx);
+  }
+  sync(fx){
+    if(this.room&&this.mode==='host'){
+      const members=this.members.map(({name,active})=>({name,active}));
+      const packet={op:'state',members,epoch:this.epoch,rate:this.rate,total:this.total,elapsed:this.elapsed(),
+        roundTime:this.roundTime,fill:this.fill};
+      this.members.forEach((m,i)=>{
+        if(!i||!m.active)return;
+        let g=null;
+        if(this.match){
+          const {players,round,phase,winner,pve,pairs}=this.match;
+          g={round,phase,winner,pve,pairs,players:players.map((p,j)=>{
+            const {name,hp,level,perks,board,rank,streak,ready,bot,last,wins}=p;
+            const pub={name,hp,level,perks,board,rank,streak,ready,bot,last,wins};
+            if(i===j)Object.assign(pub,{choices:p.choices,shop:p.shop,locked:p.locked,gold:p.gold,xp:p.xp,bench:p.bench,income:p.income});
+            return pub;
+          })};
+        }
+        this.room.send(m.key,{...packet,me:i,g,fx:fx?.i===i?fx:null});
+      });
+    }
+    this.change(this.match?'state':'lobby',fx?.i===this.me?fx:null);
+  }
+  start(){
+    if(this.mode==='guest')return;
+    this.members=this.members.filter(m=>m.active);
+    if(!this.members.length)this.members=[{key:'self',name:'나',active:true}];
+    if(this.mode==='host'&&this.members.length<2){this.notify('친구가 한 명 이상 참가해야 시작할 수 있어요.');return}
+    this.epoch++;
+    this.match=create(this.members.map(m=>m.name),random(),this.fill);
+    this.prep();
+  }
+  setClock(total){this.total=total;this.anchor=clock();this.paused=false;}
+  rateForPhase(){return this.match?.phase==='battle'?this.rate:1}
+  elapsed(){return this.paused?this.saved:Math.max(0,clock()-(this.anchor??clock()))*this.rateForPhase()}
+  pause(enable){
+    if(this.mode!=='solo'||enable===this.paused)return;
+    if(enable)this.saved=this.elapsed();else this.anchor=clock()-this.saved/this.rateForPhase();
+    this.paused=enable;
+  }
+  faster(){
+    if(this.mode!=='solo')return;
+    const t=this.elapsed();this.rate=this.rate===1.5?3:this.rate===3?1:1.5;
+    this.anchor=clock()-t/this.rateForPhase();this.change('state');
+  }
+  prep(){
+    const p=this.match.players.find(p=>p.choices.length&&p.hp>0);
+    this.setClock(this.roundTime+(p?10:0));this.sync();
+  }
+  command(cmd){
+    if(!this.match||this.paused)return;
+    if(this.mode==='guest'){
+      if(!this.room.send('host',{op:'act',round:this.match.round,epoch:this.epoch,cmd}))this.notify('방장에게 다시 연결하고 있습니다.');
+    }else {
+      const e=this.perform(0,cmd);if(e)this.notify(e);
+    }
+  }
+  perform(i,cmd){
+    const g=this.match,p=g.players[i];
+    if(g.phase!=='prep'||this.elapsed()>=this.total)return '준비 시간이 끝났습니다.';
+    let id=cmd?.type==='buy'?p.shop[cmd.i]:null;
+    const count=s=>p.board.concat(p.bench).filter(u=>u&&u.id===id&&u.star===s).length;
+    let up=id!=null&&count(1)===2?(count(2)===2?3:2):0;
+    const err=action(g,i,cmd);
+    if(err)return err;
+    this.sync({i,key:up?'star'+up:cmd.type,id,up});
+    if(cmd.type==='ready'&&g.players.every(q=>q.ready||q.bot||!q.hp))this.begin();
+  }
+  begin(){
+    const g=this.match;
+    if(g.phase!=='prep')return;
+    const pairs=startBattle(g);
+    // The slowest human duel determines the room clock.
+    let length=1;
+    for(const pair of pairs){
+      const {a,b,ghost,seed}=pair;
+      if(g.players[a].bot&&(b<0||ghost||g.players[b].bot))continue;
+      const r=fight(g.players[a],b<0?{monster:g.round}:g.players[b],seed,false);
+      length=Math.max(length,r.duration);
+    }
+    this.setClock(length+.15);this.sync();
+  }
+  advance(){
+    const g=this.match;
+    if(this.closed||this.mode==='guest'||this.paused||!g||g.phase==='end'||this.elapsed()<this.total)return;
+    if(g.phase==='prep')this.begin();
+    else if(g.phase==='battle'){
+      finishBattle(g);
+      if(!g.players.some(p=>!p.bot&&p.hp>0))fastForward(g);
+      this.setClock(2.7);this.sync();
+    }else if(g.phase==='result'){nextRound(g);this.prep()}
+  }
+  destroy(){
+    this.closed=true;clearInterval(this.tick);
+    if(this.mode==='host')this.room?.broadcast({op:'closed'});
+    this.room?.destroy();
+  }
+}

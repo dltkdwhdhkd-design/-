@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#082823">
+<meta name="description" content="칠판 위의 전략 대전. 선생님 14명으로 팀을 꾸려 과목 조합을 완성하세요. 혼자서 또는 친구들과 최대 8인까지.">
+<title>쌤토체스 · 교과 조합 대전</title>
+<link rel="icon" href="art/crest.svg">
+<link rel="preload" as="image" href="art/academy.webp">
+<link rel="preload" as="font" type="font/woff2" href="art/title.woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="home" class="page">
+  <div class="painting"></div>
+  <div class="motes" aria-hidden="true"></div>
+  <div class="tools">
+    <button class="round" data-do="audio" title="효과음"></button>
+    <button class="round" data-do="full" title="전체 화면" data-icon="full"></button>
+  </div>
+  <main class="welcome">
+    <div class="emblem"><i></i><img src="art/crest.svg" alt=""><i></i></div>
+    <h1>쌤<span>토</span>체스</h1>
+    <div class="subline">교 과 &nbsp; 조 합 &nbsp; 대 전</div>
+    <p>선생님 14명, 조합 13가지.<br>나만의 팀을 꾸려 칠판 위의 최후의 승자가 되세요.</p>
+    <nav class="start">
+      <button data-do="solo" class="gold"><span data-icon="play"></span>혼자 연습<span class="small">AI 7명과 대결</span></button>
+      <button data-do="host"><span data-icon="people"></span>방 만들기</button>
+      <button data-do="join"><span data-icon="join"></span>참가하기</button>
+    </nav>
+    <div class="guides"><button data-do="book"><span data-icon="book"></span>선생님 · 조합표</button><b>✦</b><button data-do="help"><span data-icon="help"></span>게임 방법</button></div>
+  </main>
+  <div class="footnote">SSAEM CHESS &nbsp; / &nbsp; 1 – 8 PLAYERS</div>
+</div>
+<div id="game" class="page" hidden>
+  <header>
+    <div class="wordmark"><img src="art/crest.svg" alt=""><strong>쌤토체스</strong></div>
+    <div class="clockwrap"><div id="round"></div><div id="phase"></div><div id="timer"></div><div class="track"><i id="bar"></i></div></div>
+    <button id="go" data-do="ready" class="gold">전투 시작</button>
+    <div class="tools">
+      <button data-do="speed" id="speed" title="연습 전투 속도">1.5×</button>
+      <button data-do="book" data-icon="book" title="선생님과 조합표"></button>
+      <button data-do="audio" title="효과음"></button>
+      <button data-do="menu" data-icon="menu" title="메뉴"></button>
+    </div>
+  </header>
+  <section class="field">
+    <aside class="panel" id="left"></aside>
+    <section id="core">
+      <div class="thin"><button id="mtraits" data-do="traits"></button><span id="mstat"></span><button id="mranks" data-do="ranks"></button></div>
+      <div id="stage">
+        <canvas id="arena" aria-label="전투 칠판. 내 진영은 아래쪽 네 줄입니다."></canvas>
+        <div id="vs"></div>
+        <div id="hint"></div>
+        <div id="unitinfo" hidden></div>
+        <div id="outcome" hidden></div>
+      </div>
+      <div id="bench"></div>
+    </section>
+    <aside class="panel" id="right"></aside>
+  </section>
+  <section id="market">
+    <div id="wallet"></div>
+    <div id="cards"></div>
+    <div id="sellzone" hidden></div>
+  </section>
+</div>
+<div id="overlay" hidden><section role="dialog" aria-modal="true" tabindex="-1" id="modal"></section></div>
+<div id="toast" hidden role="status"></div>
+<div id="drag" hidden></div>
+<noscript>이 게임을 실행하려면 자바스크립트를 켜 주세요.</noscript>
+<script type="module" src="app.js"></script>
+</body></html>
