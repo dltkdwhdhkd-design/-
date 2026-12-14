@@ -63,8 +63,21 @@
 }
 
 .lobby .desk-help{margin:0 0 .7em;color:var(--pale);font-size:14px;line-height:1.55;word-break:keep-all}
-.lobby .guests a.open-chair{display:flex;align-items:center;background:#0923228a;border:1px dashed #90d4bb73;border-radius:7px;color:#b4d6ce;text-decoration:none;font-size:14px;white-space:nowrap}
-.lobby .guests a.open-chair span{margin-left:auto;color:var(--mint);font-weight:700}
-.lobby .guests a.open-chair:hover,.lobby .guests a.open-chair:focus-visible,.lobby .guests button.waiting{background:#266553de;border-style:solid;border-color:var(--mint)}
-@media(max-width:390px){.lobby .guests a.open-chair{padding:.45em;font-size:13px;gap:.25em}.lobby .guests a.open-chair span{font-size:12px}}
-@media(max-width:345px){.lobby .guests a.open-chair{font-size:12px;padding:4px;gap:2px}.lobby .guests a.open-chair small{min-width:1em}}
+.lobby .guests .open-chair{display:flex;align-items:center;background:#0923228a;border:1px dashed #90d4bb73;border-radius:7px;color:#b4d6ce;text-decoration:none;font-size:14px;white-space:nowrap}
+.lobby .guests .open-chair span{margin-left:auto;color:var(--mint);font-weight:700}
+.lobby .guests .open-chair:hover,.lobby .guests .open-chair:focus-visible,.lobby .guests button.waiting{background:#266553de;border-style:solid;border-color:var(--mint)}
+@media(max-width:390px){.lobby .guests .open-chair{padding:.45em;font-size:13px;gap:.25em}.lobby .guests .open-chair span{font-size:12px}}
+@media(max-width:345px){.lobby .guests .open-chair{font-size:12px;padding:4px;gap:2px}.lobby .guests .open-chair small{min-width:1em}}
+
+#home .start .rejoin{grid-column:1/-1;font-size:clamp(15px,1.08vw,18px);height:clamp(40px,5.3vh,60px);color:#fcf2d1;background:linear-gradient(#122e31df,#102222df);border-color:#a39668}
+.return-list .ticket,.saved-seat{display:flex;align-items:stretch;gap:8px}
+.return-list .ticket{width:100%;align-items:center;justify-content:space-between;text-align:left;padding:13px 15px}
+.return-list .ticket small{display:block;margin-top:5px;color:#bbd4d1;font-size:14px;font-weight:500}
+.return-list .ticket b,.return-pin b{color:var(--gold)}
+.return-list .saved-seat,.return-list .ticket[data-do=returnHost]{margin:.65em 0}
+.return-list .forget{padding:0 10px}
+.return-pin{font-size:14px;color:#cae5e1;line-height:1.6;margin:10px 0}
+.return-pin summary{cursor:pointer;color:var(--mint);font-weight:bold}
+.return-pin p{margin:6px 0}
+.return-pin b{letter-spacing:2px;font-variant-numeric:tabular-nums;user-select:text}
+@media(max-height:660px){.start{gap:7px}#home .start .rejoin{height:36px}.welcome p{margin-block:1.5vh}.guides{margin-top:6px}}

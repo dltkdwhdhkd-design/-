@@ -15,7 +15,13 @@ export class Relay {
     this.links=new Map();
     this.after=0;this.out=[];this.flight=[];this.failures=0;
     this.good=this.pulse=this.started=time();
-    this.wake=()=>{if(!document.hidden)this.schedule(0)};
+    this.lastReply=Date.now();
+    if(this.host&&room.hostResume){
+      const d=room.hostResume;
+      this.rid=d.rid;this.key=d.key;this.after=d.after;
+      this.links=new Map(d.links.map(([id,tab])=>[id,{tab,last:time()}]));
+    }
+    this.wake=()=>{if(!globalThis.document?.hidden)this.schedule(0)};
     globalThis.addEventListener('online',this.wake);
     globalThis.document?.addEventListener('visibilitychange',this.wake);
     this.pump();
@@ -30,11 +36,14 @@ export class Relay {
     const tab=this.host?this.links.get(to).tab:this.tab;
     // Copy now, before another action mutates the match. Superseded public
     // snapshots need not queue up behind a slow mobile connection.
-    const data=[tab,structuredClone(body)];
-    const size=bytes.encode(JSON.stringify(data)).length;
+    const payload=JSON.stringify([tab,body]);
+    if(this.host&&body?.op==='reject')this.links.get(to).rejected=true;
+    const data=JSON.parse(payload);
+    const size=bytes.encode(payload).length;
     if(size>(this.host?61440:3072))return false;
     if(this.host&&body?.op==='state'){
-      const i=this.out.findLastIndex(x=>x.to===to&&x.data[1]?.op==='state');
+      let i=this.out.length-1;
+      while(i>=0&&(this.out[i].to!==to||this.out[i].data[1]?.op!=='state'))i--;
       if(i>=0){
         const prev=this.out[i].data[1];
         if(!prev.fx&&prev.epoch===body.epoch&&prev.g?.round===body.g?.round&&prev.g?.phase===body.g?.phase)this.out.splice(i,1);
@@ -56,7 +65,11 @@ export class Relay {
     if(this.host){
       if(!valid(from))return;
       if(body?.op==='join'){
-        if(!link&&this.links.size>=32)return;
+        if(!link&&this.links.size>=32){
+          const idle=[...this.links].find(([,l])=>l.rejected);
+          if(!idle)return;
+          this.links.delete(idle[0]);
+        }
         this.links.set(from,link={tab});
         this.room.onOpen(from);
       }
@@ -67,7 +80,9 @@ export class Relay {
       }
     }else{
       if(from!=='host'||tab!==this.tab)return;
-      if(body?.op==='state')this.confirmed=true;
+      if(body?.op==='state'){
+        this.confirmed=true;this.ready();
+      }
     }
     if(body&&typeof body==='object')this.room.onData(from,body);
   }
@@ -84,7 +99,8 @@ export class Relay {
       return result;
     }finally{clearTimeout(timer)}
   }
-  fail(message){
+  fail(message,reason='network'){
+    this.room.failure=reason;
     this.room._status('error',message);
     this.room.destroy();
   }
@@ -92,7 +108,18 @@ export class Relay {
     if(this.done||this.busy)return;
     this.busy=true;
     let delay=this.host?155:215;
-    const op=this.rid?'sync':this.host?'host':'join';
+    // A suspended tab may still reach the relay while the teacher has
+    // already evicted its heartbeat. Re-register even after a clean HTTP
+    // response. Old purchases/seat moves must not replay in a later round.
+    let gap=Math.max(time()-this.good,Date.now()-this.lastReply);
+    if(!this.host&&this.rid&&this.confirmed&&(gap>12000||this.failures&&gap>3500)){
+      this.confirmed=false;this.started=time();
+      this.out=[];this.flight=[];this.tab=token();
+      this.links.clear();
+      this.room._status('disconnected','이전 자리로 다시 연결하고 있습니다.');
+      this.reopen=true;
+    }
+    const op=this.reopen?'join':this.rid?'sync':this.host?'host':'join';
     try{
       if(op==='sync'){
         if(!this.host&&time()-this.pulse>4000){
@@ -124,17 +151,23 @@ export class Relay {
       }
       if(!reply.ok){
         if(reply.error==='occupied')return this.room._occupied();
-        if(reply.error==='missing')return this.fail('열린 방을 찾지 못했습니다. 방 코드 네 자리를 다시 확인해 주세요.');
-        if(reply.error==='closed')return this.fail(this.host?'방이 만료됐습니다. 새 방을 열어 주세요.':'방장이 방을 닫았거나 방이 만료됐습니다.');
+        if(reply.error==='missing')return this.fail('열린 방이 없습니다. 화면에 표시된 방 코드 네 자리를 확인해 주세요.','missing');
+        if(reply.error==='closed')return this.fail(this.host?'방이 만료됐습니다. 새 방을 열어 주세요.':'방장이 방을 닫았거나 방이 만료됐습니다.','closed');
         return this.fail('방에 연결하지 못했습니다. 다시 입장해 주세요.');
       }
-      const recovering=this.failures&&time()-this.good>3500;
-      this.good=time();this.failures=0;this.flight=[];
+      if(op==='join'&&(this.rid||this.room.ticket?.rid)&&reply.rid!==(this.rid||this.room.ticket?.rid)){
+        return this.fail('이전 방은 종료됐습니다. 새로 참가하려면 방 코드를 입력하세요.','expired');
+      }
+      const slept=!this.host&&this.confirmed&&op==='sync'&&Math.max(time()-this.good,Date.now()-this.lastReply)>12000;
+      this.failures=0;this.flight=[];
+      if(slept){delay=0;return}
+      this.good=time();this.lastReply=Date.now();this.reopen=false;
       if(op!=='sync'){
         this.rid=reply.rid;this.after=reply.cursor||0;
         if(!this.host)this.links.set('host',{tab:this.tab,last:time()});
       }
-      this.ready();
+      if(this.host||this.confirmed)this.ready();
+      if(this.done)return;
       for(const msg of reply.msgs)this.read(msg);
       if(this.done)return;
       if(this.host){
@@ -143,21 +176,21 @@ export class Relay {
             this.links.delete(id);this.room.onClose(id);
           }
         }
-      }else if(op==='join'||recovering){
-        this.pulse=time();this.room.onOpen('host');
+      }else if(op==='join'){
+        this.started=this.pulse=time();this.room.onOpen('host');
       }
-      if(!this.host&&!this.confirmed&&time()-this.started>19000)return this.fail('방장의 응답이 없습니다. 방을 열어 두었는지 확인해 주세요.');
+      if(!this.host&&!this.confirmed&&time()-this.started>26000)return this.fail('방장의 응답이 없습니다. 방을 열어 두었는지 확인해 주세요.');
       delay=this.out.length||reply.msgs.length===24?0:delay;
     }finally{
       this.busy=false;this.schedule(delay);
     }
   }
-  close(){
+  close(suspended=false){
     if(this.done)return;
     this.done=true;clearTimeout(this.timer);
     globalThis.removeEventListener('online',this.wake);
     globalThis.document?.removeEventListener('visibilitychange',this.wake);
-    if(!this.rid)return;
+    if(suspended||!this.rid)return;
     const goodbye=this.host?[]:[{uid:token(),to:'host',data:[this.tab,false]}];
     this.post(this.host?'close':'sync',goodbye,true).catch(()=>{});
   }

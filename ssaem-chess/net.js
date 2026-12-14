@@ -19,7 +19,12 @@ export class Room {
     this.recovering = new Map();
     this.localLinks = new Map();
     this.tab = nonce();
-    this.pageLeave = () => this.destroy();
+    this.pageLeave = () => {
+      if(this.hosting&&this.relay&&this.onSuspend){
+        this.onSuspend();
+        this.destroy(true);
+      }else this.destroy();
+    };
     this.wake = () => {
       if (this.done || !this.clock || document.hidden) return;
       // On return from a suspended tab, allow the heartbeat to arrive
@@ -50,10 +55,10 @@ export class Room {
     for (const id of this.links.keys()) this.send(id, payload);
   }
 
-  destroy() {
+  destroy(suspended=false) {
     if (this.done) return;
     this.done = true;
-    this.relay?.close();
+    this.relay?.close(suspended||this.hosting&&(this.failure==='network'||!!this.hostResume));
     removeEventListener('pagehide', this.pageLeave);
     globalThis.document?.removeEventListener('visibilitychange', this.wake);
     clearInterval(this.clock);
@@ -100,22 +105,31 @@ export class Room {
   // may claim the same guest slot. A refresh releases the lock.
   async _identity() {
     const key = this.addr + ':seat';
-    let seat;
-    try { seat = sessionStorage.getItem(key); } catch {}
+    let seat=this.ticket?.key;
+    try {
+      const old=sessionStorage.getItem(key+':name');
+      if(!seat&&!this.freshSeat&&(!old||old===this.name))seat=sessionStorage.getItem(key);
+    } catch {}
     if (!valid(seat)) seat = nonce();
     const activate = id => {
       if (this.done) return;
       this.seat = id;
-      try { sessionStorage.setItem(key, id); } catch {}
+      try { sessionStorage.setItem(key, id);sessionStorage.setItem(key+':name',this.name||''); } catch {}
       this._begin();
     };
-    if (!navigator.locks) {
-      if (performance.getEntriesByType('navigation')[0]?.type === 'navigate') seat = nonce();
+    let locks;
+    try{locks=globalThis.navigator?.locks}catch{}
+    if (!locks) {
+      if (!this.ticket&&performance.getEntriesByType('navigation')[0]?.type === 'navigate') seat = nonce();
       return activate(seat);
     }
     const claim = async id => {
-      await navigator.locks.request(PREFIX + id, {ifAvailable:true}, lock => {
+      await locks.request(PREFIX + id, {ifAvailable:true}, lock => {
         if (this.done) return;
+        if(!lock&&this.ticket){
+          this._status('error','이 자리는 다른 탭에서 접속 중입니다. 먼저 열어 둔 탭을 닫고 재접속해 주세요.');
+          this.destroy();return;
+        }
         if (!lock) return claim(nonce());
         return new Promise(release => {
           this.unlock = release;

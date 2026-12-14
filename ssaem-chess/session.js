@@ -1,11 +1,14 @@
 // Authoritative match clock and lobby. Only player commands cross the network
 // during preparation. Battles send formations and seeds, never frame streams.
 import {Room} from './net.js';
+import {saveGuest,forgetGuest} from './guest-backup.js';
+import {saveHost,restoreHost,clearHost,releaseHost,suspendHost} from './host-backup.js';
 import {fight} from './battle.js';
 import {create,action,startBattle,finishBattle,nextRound,fastForward,advanceCarousel} from './game.js';
 import {canCollect} from './orbit.js';
 
 const random=()=>crypto.getRandomValues(new Uint32Array(1))[0];
+const returnCode=()=>String(random()%100000000).padStart(8,'0');
 const clock=()=>performance.now()/1000;
 const seats=Array.from({length:8},(_,i)=>i);
 const freeSeat=(members,seat)=>seats.includes(seat)&&!members.some(m=>m.seat===seat);
@@ -31,7 +34,7 @@ export class Session {
     this.code='';this.detail='';this.status='';this.epoch=0;this.paused=false;
     this.tick=setInterval(()=>this.advance(),120);
   }
-  connect(name,code='',seconds=50,seat=null){
+  connect(name,code='',seconds=50,seat=null,ticket=null,pin=''){
     this.requestedSeat=seats.includes(seat)?seat:null;
     this.code=code||String(1000+random()%9000);
     this.roundTime=seconds;
@@ -39,6 +42,18 @@ export class Session {
     this.room=new Room({
       onStatus:(kind,detail)=>{
         this.status=kind;this.detail=detail;
+        if(host&&kind==='online'){
+          if(this.hostResume&&restoreHost(this))return;
+          saveHost(this);
+        }
+        if(kind==='error'){
+          if(host){
+            clearInterval(this.backup);
+            if(this.room.failure==='network')releaseHost(this);else clearHost(this);
+          }else if(['missing','closed','expired'].includes(this.room.failure)){
+            forgetGuest(this.lastSaved||ticket);
+          }
+        }
         if(!this.match)this.change('lobby');
         else if(kind==='error')this.change('leave',detail);
         else if(kind==='disconnected')this.notify(detail);
@@ -46,7 +61,8 @@ export class Session {
       onOpen:key=>{
         if(host)return;
         this.rejoining=!!this.match;
-        this.room.send(key,{op:'join',name,seat:this.members[this.me]?.seat??this.requestedSeat});
+        this.room.send(key,{op:'join',name,seat:this.members[this.me]?.seat??this.requestedSeat,
+          pin:!this.members[this.me]&&pin?pin:undefined});
       },
       onClose:key=>{
         if(!host||this.closed)return;
@@ -66,7 +82,17 @@ export class Session {
         else if(key==='host')this.receive(data);
       }
     });
-    if(host)this.room.host(this.code);else this.room.join(this.code);
+    if(host){
+      this.room.hostResume=this.hostResume;
+      this.room.onSuspend=()=>{
+        clearInterval(this.backup);clearInterval(this.tick);suspendHost(this);
+      };
+      this.room.host(this.code);
+      this.backup=setInterval(()=>saveHost(this),3000);
+    }else{
+      Object.assign(this.room,{name,ticket,freshSeat:!!pin});
+      this.room.join(this.code);
+    }
   }
   sit(seat){
     if(this.mode!=='guest'||this.match||this.closed||!seats.includes(seat))return;
@@ -81,16 +107,31 @@ export class Session {
     this.notify('방장과 연결되면 다시 자리를 골라 주세요.');
   }
   incoming(key,data){
-    const idx=this.members.findIndex(m=>m.key===key);
+    let idx=this.members.findIndex(m=>m.key===key);
     const reject=msg=>this.room.send(key,{op:'reject',msg});
     if(data.op==='join'){
+      // A new device must prove possession of the student's private recovery
+      // number. Never take a live student's seat using a nickname alone.
+      if(idx<0&&data.pin){
+        const name=clean(data.name);
+        const target=this.members.findIndex(m=>m.name===name);
+        if(target<0||typeof data.pin!=='string'||!/^\d{8}$/.test(data.pin))return reject('방 코드, 별명, 개인 복귀 번호를 확인해 주세요.');
+        const m=this.members[target];
+        if(m.active)return reject('기존 연결이 아직 열려 있습니다. 이전 탭을 닫고 약 20초 뒤 다시 시도해 주세요.');
+        if(m.retryAt>Date.now())return reject('복귀 번호를 다시 확인하고 잠시 후 시도해 주세요.');
+        if(!m.pin||m.pin!==data.pin){
+          m.retryAt=Date.now()+2000;
+          return reject('방 코드, 별명, 개인 복귀 번호를 확인해 주세요.');
+        }
+        m.key=key;m.pin=returnCode();idx=target;
+      }
       if(idx<0){
-        if(this.match)return reject('이미 시작된 경기입니다.');
+        if(this.match)return reject('진행 중인 경기입니다. 기존 학생은 재접속에서 원래 자리로 돌아가세요.');
         const seat=freeSeat(this.members,data.seat)?data.seat:seats.find(i=>freeSeat(this.members,i));
         if(seat===undefined)return reject('방이 가득 찼어요. 한 방에 8명까지 참가할 수 있습니다.');
         const name=clean(data.name);if(!name)return reject('한글, 영문, 숫자로 별명을 정해 주세요.');
         if(this.members.some(m=>m.name===name))return reject('이미 사용 중인 별명입니다. 다른 별명을 써 주세요.');
-        this.members.push({key,name,active:true,seat});
+        this.members.push({key,name,active:true,seat,pin:returnCode()});
       }else{
         const returning=!this.members[idx].active;
         this.members[idx].active=true;
@@ -123,6 +164,8 @@ export class Session {
   receive(d){
     if(d.op==='reject'||d.op==='closed'){
       const msg=String(d.msg||'방장이 방을 닫았습니다.').slice(0,90);
+      if(d.op==='closed')forgetGuest(this.lastSaved);
+      this.rejection=d.op==='reject';
       this.change('leave',msg);return;
     }
     if(d.op==='error'){if(!this.match)this.change('lobby');this.notify(String(d.msg).slice(0,90));return}
@@ -130,6 +173,8 @@ export class Session {
     const first=!this.match;
     this.requestedSeat=null;
     this.members=d.members;this.me=d.me;this.match=d.g;this.roundTime=d.roundTime;this.fill=d.fill;
+    this.pin=d.pin;
+    saveGuest(this);
     this.epoch=d.epoch;this.rate=d.rate;this.total=d.total;this.anchor=clock()-(d.elapsed||0)/this.rateForPhase();
     const pending=this.pendingChoice,returning=this.rejoining;
     this.rejoining=false;
@@ -165,9 +210,10 @@ export class Session {
             return pub;
           })};
         }
-        this.room.send(m.key,{...packet,me:i,g,fx:fx?.i===i?fx:null});
+        this.room.send(m.key,{...packet,me:i,pin:m.pin,g,fx:fx?.i===i?fx:null});
       });
     }
+    if(this.mode==='host')saveHost(this);
     this.change(this.match?'state':'lobby',fx?.i===this.me?fx:null);
   }
   start(){
@@ -266,7 +312,10 @@ export class Session {
     }else if(g.phase==='result'){nextRound(g);this.prep()}
   }
   destroy(){
-    this.closed=true;clearInterval(this.tick);
+    this.closed=true;clearInterval(this.tick);clearInterval(this.backup);
+    if(this.mode==='host'){
+      if(this.room?.failure==='network'||this.hostResume)releaseHost(this);else clearHost(this);
+    }
     if(this.mode==='host')this.room?.broadcast({op:'closed'});
     this.room?.destroy();
   }
