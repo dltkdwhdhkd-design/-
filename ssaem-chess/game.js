@@ -153,7 +153,7 @@ function collect(g,t){
     p.board[isFront(slot)?3:24]={id:slot.id,star:1,item:slot.item};
   }else if(hire(p,slot.id,slot.item)){
     // A packed bench never destroys equipment or displaces a locked card.
-    p.items.push(slot.item);p.gold+=sellPrice({star:1});d.converted=true;
+    p.items.push(slot.item);p.gold+=sellPrice({star:1});d.converted=slot.converted=true;
   }
   d.until=t+(d.auto?.38:.77);
 }
@@ -717,6 +717,8 @@ export function finishBattle(g) {
 
 export function nextRound(g) {
   if (g.phase !== 'result') return;
+  // Older practice saves can already contain a settled final round.
+  if (g.round >= MAX_ROUNDS) { endMatch(g, 'limit'); return; }
   g.round++;
   g.pve = PVE.includes(g.round);
   g.pairs = [];

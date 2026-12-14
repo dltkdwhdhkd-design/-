@@ -98,7 +98,9 @@ export class Session {
     if(this.mode!=='guest'||this.match||this.closed||!seats.includes(seat))return;
     if(this.me<0){
       this.requestedSeat=seat;
-      if(this.status==='online')this.room.send('host',{op:'sit',seat});
+      // onOpen uses requestedSeat if the link isn't ready yet. A queued
+      // join can already be in flight before we receive the first state.
+      this.room?.send('host',{op:'sit',seat});
       return;
     }
     if(this.members[this.me]?.seat===seat)return;

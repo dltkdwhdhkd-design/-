@@ -97,8 +97,8 @@ export class Report{
         b.hp=0;log(e,target+' 격파','퇴장','keyhit');
       }else if(e.type==='heal'||e.type==='shield'){
         if(e.t>0)log(e,(e.type==='heal'?'회복':'보호막')+' → '+target,'+'+count(e.value),'ours');
-      }else if(e.type==='haste'&&e.from===e.to)log(e,(this.units[e.from].side===this.us?'아군':'상대')+' 전체 공격 속도','+40%','ours');
-      else if(e.type==='stun')log(e,'기절 → '+target,'1.5초','keyhit');
+      }else if(e.type==='haste'&&e.from===e.to)log(e,(this.units[e.from].side===this.us?'아군':'상대')+' 전체 공격 속도','+'+e.value+'%','ours');
+      else if(e.type==='stun')log(e,'기절 → '+target,e.duration+'초','keyhit');
     }
     const msg=end?'전투 결과':t<TACTIC_SECONDS?'전술 적용 '+Math.ceil(TACTIC_SECONDS-t)+'초':'자유 전투';
     write(this.el.querySelector('.rr-live b'),msg+(this.blocks?' · 호위 '+this.blocks+'회':''));

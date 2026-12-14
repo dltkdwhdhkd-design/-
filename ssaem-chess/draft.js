@@ -92,7 +92,7 @@ export function mountWheel(session,sound){
     const g=session.match,d=g.draft,i=owner(g),us=me===i,done=d.taken>=0;
     wheel.dataset.owner=i;
     wheel.classList.toggle('myturn',us&&!done);
-    $('ontap').textContent=done?(d.auto?'자동 영입':'영입 완료'):us?'내 차례':g.players[i].name+' 차례';
+    $('ontap').textContent=done?(d.converted?'장비와 3골드 획득':d.auto?'자동 영입':'영입 완료'):us?'내 차례':g.players[i].name+' 차례';
     $('turncount').textContent=(d.turn+1)+' / '+order.length+'번째'+(mine>d.turn?' · 나는 '+(mine+1)+'번째':'');
     const changed=i!==prevOwner;
     if(changed){
@@ -106,7 +106,7 @@ export function mountWheel(session,sound){
         el.classList.toggle('served',p.pick>=0);
       }
       const slot=g.carousel[p.pick];
-      row.querySelector('strong').innerHTML=slot?seal(itemById(slot.item))+T[slot.id].name:j===i?'영입 중':p.bot?'AI':'대기';
+      row.querySelector('strong').innerHTML=slot?seal(itemById(slot.item))+(slot.converted?'+3골드':T[slot.id].name):j===i?'영입 중':p.bot?'AI':'대기';
     }
     tokens.forEach((el,k)=>{
       const picked=g.carousel[k].takenBy>=0;
@@ -117,7 +117,7 @@ export function mountWheel(session,sound){
     if(done&&prevPick!==d.taken){prevPick=d.taken;if(us)sound.ui('buy')}
     const own=g.carousel[g.players[me]?.pick];
     const tip=me<0?'방장 관전 · 참가자들이 순서대로 영입합니다.':mine<0?'생존한 팀의 영입을 관전 중입니다.':own?
-      (us&&d.converted?'대기석이 가득 차 장비와 3골드를 받았습니다.':T[own.id].name+' · '+itemById(own.item).name+' 영입 완료'):
+      (own.converted||us&&d.converted?'대기석이 가득 차 장비와 3골드를 받았습니다.':T[own.id].name+' · '+itemById(own.item).name+' 영입 완료'):
       us?(d.goal>=0?'선생님에게 달려가는 중입니다.':'선생님을 누르거나 방향키로 이동 · '+CAROUSEL_TIME+'초 후 자동 영입'):
       (mine-d.turn)+'명 뒤 내 차례입니다. 미리 눌러 장비를 살펴보세요.';
     if($('drafttip').textContent!==tip)$('drafttip').textContent=tip;

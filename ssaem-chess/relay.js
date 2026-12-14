@@ -5,6 +5,7 @@ const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toStr
 const time=()=>performance.now();
 const valid=s=>typeof s==='string'&&/^[a-f0-9]{32}$/.test(s);
 const bytes=new TextEncoder();
+const BATCH=24; // Same send and receive limit as the classroom relay.
 export class Relay {
   constructor(room){
     this.room=room;
@@ -129,7 +130,7 @@ export class Relay {
         }
         if(!this.flight.length){
           let size=0;
-          while(this.out.length&&this.flight.length<24&&size+this.out[0].size<480000){
+          while(this.out.length&&this.flight.length<BATCH&&size+this.out[0].size<480000){
             const {to,data,uid,size:n}=this.out.shift();
             this.flight.push({to,data,uid});size+=n;
           }
@@ -170,7 +171,10 @@ export class Relay {
       if(this.done)return;
       for(const msg of reply.msgs)this.read(msg);
       if(this.done)return;
-      if(this.host){
+      // After a background tab wakes, heartbeats for later seats may still
+      // be queued behind the first batch. Drain it before expiring links.
+      const more=reply.msgs.length>=BATCH;
+      if(this.host&&!more){
         for(const [id,l] of this.links){
           if(time()-l.last>19000){
             this.links.delete(id);this.room.onClose(id);
@@ -180,7 +184,7 @@ export class Relay {
         this.started=this.pulse=time();this.room.onOpen('host');
       }
       if(!this.host&&!this.confirmed&&time()-this.started>26000)return this.fail('방장의 응답이 없습니다. 방을 열어 두었는지 확인해 주세요.');
-      delay=this.out.length||reply.msgs.length===24?0:delay;
+      delay=this.out.length||more?0:delay;
     }finally{
       this.busy=false;this.schedule(delay);
     }

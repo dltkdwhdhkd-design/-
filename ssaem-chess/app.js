@@ -475,9 +475,12 @@ function render(){
     
     if(g.phase!=='result')report.clear();
     sound.stop();lastPhase=key;
-    // Fast settlement can skip the battle packet entirely. Recreate the
-    // replay from the authoritative pairing so damage and history still match.
-    if(g.quickRound===g.round&&g.endReason!=='host'&&(!replay||replayRound!==g.round)&&g.pairs.length){
+    // A reconnect or a quick settlement can miss the battle packet. Restore
+    // the settled board with the same pairing and seed, without paying twice.
+    const settled=g.phase==='result'||(g.phase==='end'&&g.endReason!=='host');
+    // If only bots remain, keep the last human battle for the final recap.
+    const keepLast=g.phase==='end'&&replay&&replayRound<g.round&&!pairFor(viewpoint());
+    if(settled&&!keepLast&&(!replay||replayRound!==g.round)&&g.pairs.length){
       playBattle(true);sound.stop();arena.seek(replay.duration);
     }
     if(g.phase==='carousel'){

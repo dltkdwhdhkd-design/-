@@ -231,10 +231,14 @@ for(const merge of [false,true]){
   ok(g,{type:'pick',i:8});
   advanceCarousel(g,g.draft.arrive);
   assert.equal(g.draft.converted,!merge);
+  assert.equal(!!g.carousel[p.pick].converted,!merge);
   assert.deepEqual(allItems(p),items.concat(item).sort());
   assert.equal(p.gold,gold+(merge?0:3));
   assert.deepEqual(p.board[7],merge?{id,star:3,item:'cover',item2:'flash'}:{id,star:2,item:'cover'});
   if(!merge)assert.deepEqual(p.bench,bench);
+  advanceCarousel(g,g.draft.until+.01);
+  assert.equal(owner(g),1);
+  assert.equal(!!g.carousel[p.pick].converted,!merge);
   advanceCarousel(g,200);
   assert.equal(g.phase,'prep');
   assert.equal(p.shop[3],locked);
