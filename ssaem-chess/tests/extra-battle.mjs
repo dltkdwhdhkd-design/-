@@ -27,7 +27,7 @@ assert.deepEqual(T.slice(14).map(t=>t.style),['','스킬형','','하이브리드
 for(const [j,[frames,hit,castFrames,launch,flight,effect,values]] of [
   [18,9,38,16,0, 'shield',[210]],
   [20,10,44,19,18,'hit',[460,460,460]],
-  [18,8,40,16,14,'heal',[175]],
+  [18,8,40,16,14,'heal',[215]],
   [16,7,36,15,10,'hit',[242,242]],
   [16,7,36,17,0, 'hit',[323]],
 ].entries()){
@@ -97,39 +97,39 @@ assert.equal(counts(3,14,15)[14],1);
 assert.equal(counts(13,16)[15],1);
 assert.equal(counts(8,9,18)[15],1);
 assert.equal(counts(3,14,14,15)[1],3);
-assert.equal(stats(14,15)[0].crit,.35);
-assert.equal(stats(14,15,3)[0].critDamage,1.8);
-assert.deepEqual(stats(14,15,3,4,5).map(u=>u.critDamage),[2.2,2.2,2.2,2.2,1.8]);
-for(const [n,rate] of [1,1,1.15,1.35,1.35,1.5].entries()){
+assert.equal(stats(14,15)[0].power,1.24);
+assert.equal(stats(14,15,3)[2].crit,.28);
+assert.deepEqual(stats(14,15,3,4,5).map(u=>[u.crit,u.power]),[[0,1.4],[0,1.4],[.48,1],[0,1.4],[0,1]]);
+for(const [n,rate] of [1,1,1.08,1.16,1.16,1.28].entries()){
   assert.equal(stats(5,...[8,9,13,16,18].slice(0,n))[0].rate,rate);
 }
 {
   const [science,artist,outsider]=stats(11,17,5);
-  assert.equal(science.mp,T[11].startMp+18);
-  assert.equal(artist.mp,18);
+  assert.equal(science.mp,T[11].startMp+32);
+  assert.equal(artist.mp,32);
   assert.equal(outsider.mp,0);
   const p=team([14]);
   p.board[14]=unit(17);
   const preview=previewBoard(p);
   assert.equal(preview[0].armor,T[14].armor+16);
   assert.equal(preview[0].atk,T[14].atk);
-  near(preview[14].atk,T[17].atk*1.12);
+  near(preview[14].atk,T[17].atk*1.08);
   assert.equal(preview[14].armor,T[17].armor);
-  assert.deepEqual(stats(16,18,5).map(u=>u.mpGain),[22,22,18]);
-  assert.deepEqual(stats(17,10,5).map(u=>u.lifesteal),[.15,.15,0]);
-  near(previewBoard(team([17,10],1,['lifesteal']))[0].lifesteal,.53);
+  assert.deepEqual(stats(16,18,5).map(u=>u.mpGain),[24,24,18]);
+  assert.deepEqual(stats(17,10,5).map(u=>u.lifesteal),[0,.22,0]);
+  near(previewBoard(team([17,10],1,['lifesteal']))[1].lifesteal,.60);
   const trip=match([17,10]),[heal]=from(trip,'heal',1);
   const attack=from(trip,'hit',1).find(e=>!e.skill&&e.t===heal.t);
-  assert.equal(heal.value,Math.round(.15*(attack.hpBefore-attack.hpAfter)));
+  assert.equal(heal.value,Math.min(trip.frames[0].units[1].maxHp-heal.hpBefore,Math.round(.22*(attack.hpBefore-attack.hpAfter))));
 
   const debate=match([5,6,18],dummy);
   const [social,korean,english]=debate.frames[0].units;
-  assert.equal(social.shield,Math.round(.3*social.maxHp)+Math.round(.15*social.maxHp));
-  assert.equal(korean.shield,Math.round(.15*korean.maxHp));
-  assert.equal(english.shield,Math.round(.3*english.maxHp));
+  assert.equal(social.shield,Math.round(.18*social.maxHp));
+  assert.equal(korean.shield,0);
+  assert.equal(english.shield,Math.round(.18*english.maxHp));
   assert.equal(debate.frames.find(f=>f.t===8).units[1].shield,0);
 
-  for(const [ids,rate,haste] of [[[1,2],.12,40],[[17,1,2],.16,48]]){
+  for(const [ids,rate,haste] of [[[1,2],.04,40],[[17,1,2],.07,48]]){
     const r=match(ids),concert=ids.length-1;
     const recovery=r.events.find(e=>e.type==='heal'&&e.to===concert);
     const u=r.frames[0].units[concert];
@@ -330,7 +330,7 @@ console.log('교사 19명, 시너지 19종, 적중 시점, 20라운드 이후 �
     assert(casts.length>0);
     for(const cast of casts)assert.equal(cast.aim,cast.targets[0]);
   }
-  assert.equal(stats(5,10,14)[2].hp,1024);
+  assert.equal(stats(5,10,14)[2].hp,997);
   for(const [id,expected] of [[9,104],[11,242],[14,242]]){
     const r=fight(side([[3,id,1,'charm']]),{...side([[3,5]]),practice:true},1);
     const effect=r.events.find(e=>e.from===0&&(e.type==='shield'||e.type==='hit'&&e.skill));

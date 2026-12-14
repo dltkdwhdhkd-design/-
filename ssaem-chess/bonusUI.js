@@ -1,5 +1,5 @@
 // Presentation only. All ownership checks and changes live in game.js.
-import {T,GEAR_KEYS,equipment,gearReason} from './battle.js';
+import {T,GEAR_KEYS,equipment,gearReason,skillDescription} from './battle.js';
 import {icon} from './icons.js';
 import {itemById,buffById,incomeDetails} from './game.js';
 
@@ -81,7 +81,7 @@ function fittedGear(gear,i,editable){
       '<span>빈칸</span>')+'</div>').join('')+'</div>';
 }
 function teacherKit(t,u,i,gear,editable){
-  const desc=t.passive||t.desc;
+  const desc=t.passive||skillDescription(t,u.star);
   const lab=t.style?'<button class="kit-lab" data-do="lab" data-id="'+t.id+'" data-star="'+u.star+'" data-pos="'+i+'">'+icon('beat')+'피해 비교</button>':'';
   return '<section class="kit-profile" style="'+tint(t)+'">'+
     '<div class="kit-profile-title"><img src="'+portrait(t.id)+'" alt="">'+

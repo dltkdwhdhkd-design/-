@@ -23,10 +23,11 @@ for(const {id} of T) {
 }
 const levels=team([6,7,10,5,8,9,3,2,0]);
 const first=fight(levels,team([0])).frames[0].units;
-assert.equal(first[0].mp,40);
-assert.equal(first[0].maxHp,Math.round(T[6].hp*1.45));
-assert.equal(first[6].maxMp,Math.ceil(T[3].mana*.6));
-assert.equal(first[4].shield,Math.round(first[4].maxHp*.3));
+assert.equal(first[0].mp,24);
+assert.equal(first[0].maxHp,Math.round(T[6].hp*1.32));
+assert.equal(first[6].maxMp,Math.ceil(T[3].mana*.75));
+assert.equal(first[4].shield,0); // The hybrid gets attack and skill power.
+assert.equal(first[5].shield,Math.round(first[5].maxHp*.18));
 
 const start=performance.now();
 let seed=123;

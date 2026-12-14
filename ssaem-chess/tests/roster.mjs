@@ -82,7 +82,12 @@ for(const [id,t] of T.entries()) {
     assert.equal(ticks(next.duration),Math.round(2*attackFrames/speed));
   };
   switch(id){
-    case 0: assert.deepEqual(values('heal'),[300]); boosted(1.3); break;
+    case 0: {
+      const heal=effects.find(e=>e.type==='heal');
+      assert.deepEqual(values('heal'),[370]);
+      assert.equal(heal.hpAfter,after[0].maxHp); // excess recovery is capped
+      boosted(1.3); break;
+    }
     case 1: hits(230); assert.deepEqual(values('stun'),[1.5]); break;
     case 2: boosted(1.4); break;
     case 3:
@@ -90,10 +95,10 @@ for(const [id,t] of T.entries()) {
       break;
     case 4:
       assert.notEqual(cast.to,attack.to);
-      hits(Math.round(replay.frames[0].units[cast.to].hp*.3+336)); break;
+      hits(Math.round(replay.frames[0].units[cast.to].hp*.3+450)); break;
     case 5: assert.deepEqual(values('shield'),[240]); break;
     case 6: hits(240); assert(after[cast.to].broken); break;
-    case 7: assert.deepEqual(values('heal'),[180]); break;
+    case 7: assert.deepEqual(values('heal'),[330]); break;
     case 8: // Three completed attacks empower this 3-star cast by 15%.
       hits(321,321,321); assert.equal(new Set(cast.targets).size,3); break;
     case 9: hits(90,90,90); assert.deepEqual(values('stun'),[1.5,1.5,1.5]); break;

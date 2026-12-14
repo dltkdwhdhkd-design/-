@@ -4,7 +4,7 @@ import {readPractice,storePractice,resumePractice} from './practice.js';
 import {finale} from './finale.js';
 import {mountLab,damageSummary,analysisView} from './damage.js';
 import {Report} from './report.js';
-import {T,PERKS,TRAITS,traits,fight,TACTIC_SECONDS} from './battle.js';
+import {T,PERKS,TRAITS,traits,fight,TACTIC_SECONDS,skillDescription} from './battle.js';
 import {MAX_PLAYERS,startingHp,teamHp,extraDamage,drawDamage,XP,sellPrice,itemById} from './game.js';
 import {listGuests,forgetGuest} from './guest-backup.js';
 import {listHosts,claimHost,attachHost} from './host-backup.js';
@@ -468,7 +468,7 @@ function refreshBoard(hover=-1){
   if(open){
     const t=T[u.id];
     html('unitinfo','<div class="line"><img class="avatar" src="'+artUrl(t.id)+'" style="'+colors(t)+'" alt=""><div><b>'+t.name+' <em>'+'★'.repeat(u.star)+'</em></b><div class="tiny">'+t.subject+' · '+t.role+' · 사거리 '+t.range+'</div></div>'+
-      btn('sell','판매 '+price(sellPrice(u)),'sell')+btn('cancel',icon('close'),'','aria-label="선택 해제"')+'</div><p><em>'+t.skill+'</em> &nbsp;'+t.desc+'</p>'+unitEquipment(u,selected,p));
+      btn('sell','판매 '+price(sellPrice(u)),'sell')+btn('cancel',icon('close'),'','aria-label="선택 해제"')+'</div><p><em>'+t.skill+'</em> &nbsp;'+skillDescription(t,u.star)+'</p>'+unitEquipment(u,selected,p));
   }
   const full=p.board.filter(Boolean).length>=p.level;
   $('hint').textContent=!p.hp?'탈락 · 다른 팀의 경기를 관전합니다.':p.ready?'준비 완료 · 다른 참가자를 기다립니다.':selected>=0?'':!p.board.some(Boolean)?(p.bench.some(Boolean)?'대기석에서 선생님을 골라 주세요.':'아래 상점에서 선생님을 영입하세요.'):!full&&p.bench.some(Boolean)?'출전할 수 있는 자리가 남았어요.':'';

@@ -1,4 +1,4 @@
-import { T, TRAITS, ITEMS, itemById, gearReason } from './battle.js';
+import { T, TRAITS, ITEMS, itemById, gearReason, skillDescription } from './battle.js';
 import { icon } from './icons.js';
 
 const esc = value => String(value).replace(/[&<>"']/g, c =>
@@ -46,12 +46,6 @@ function loadout(t) {
     </div>
     <ol>${picks.join('')}</ol>
   </section>`;
-}
-
-function skillDescription(t,star) {
-  if(!t.skillBase||star===1)return t.desc;
-  if(t.id===4)return `체력이 가장 많이 남은 적에게 현재 체력의 30%와 기본 피해 ${t.skillBase[star-1]}의 합만큼 피해를 줍니다.`;
-  return t.desc.replace(String(t.skillBase[0]),String(t.skillBase[star-1]));
 }
 
 function passiveDescription(t,star) {
@@ -161,7 +155,7 @@ function mount(modal,id,star){
     stats[0].textContent=Math.round(t.hp*scale);
     stats[1].textContent=Math.round(t.atk*scale);
     panel.querySelector('.impact').textContent=skillDescription(t,star);
-    if(t.skillBase)panel.querySelector('.guide-passive p').innerHTML=passiveDescription(t,star);
+    if(t.style&&t.skillBase)panel.querySelector('.guide-passive p').innerHTML=passiveDescription(t,star);
     image.src=art(id)+'_s'+star+'.webp';
     image.alt=t.name+' '+star+'성 전신 일러스트';
     if(viewer)viewer.tier(star);
@@ -223,8 +217,8 @@ function instructions() {
     ['beat', '장비별 피해 비교와 피해 분석', '이상조나 사격 선생님의 도감에서 별 단계를 고르고 장비별 피해 비교를 누르세요. 허수아비 셋을 12초씩 12번 공격한 평균으로 장비 효과를 비교해요. 표적 수를 하나로 바꿀 수도 있어요.', '다음 준비 시간에 피해 분석을 열면 직전 전투에서 누가 기본 공격과 스킬로 얼마나 피해를 줬는지 볼 수 있어요.'],
     ['people', '대기석에서 칠판으로', '상점에서 3골드로 영입한 선생님을 누르고 칠판 아래쪽 네 줄 중 한 칸을 누르세요. 직접 끌어다 놓아도 돼요. 다른 선생님이 있는 칸에 놓으면 자리를 바꿔요.', '앞줄은 탱커와 돌격, 뒷줄은 사격과 지원에 어울려요.'],
     ['star', '같은 선생님 셋을 모으세요', '칠판과 대기석을 합쳐 1성 셋이 모이면 2성, 2성 셋이 모이면 3성이 돼요. 한 단계마다 체력과 공격력이 1.8배가 돼요.'],
-    ['team', '조합은 칠판에서만', '체육과 음악을 함께 세우면 적을 쓰러뜨릴 때마다 아군 전체가 체력을 12%씩 회복해요. 같은 선생님을 여러 명 세워도 조합에는 한 명으로 계산해요.'],
-    ['link', '교체 전에 조합을 비교하세요', '준비 중 내 조합에서 조합 설계를 열면 새로 발동할 효과와 사라지는 효과가 함께 보여요. 상점의 조합 +숫자는 기존 조합 단계를 잃지 않고 추가하거나 강화할 수 있는 효과의 수예요.', '남정삼을 앞 두 줄에, 조홍범을 뒤 두 줄에 세우면 입체 도형이 발동해 각각 방어력과 공격력이 올라요.'],
+    ['team', '조합은 칠판에서만', '체육과 음악을 함께 세우면 처음 세 번의 적 처치마다 아군 전체가 자기 최대 체력의 4%씩 회복해요. 같은 선생님을 여러 명 세워도 조합에는 한 명으로 계산해요.'],
+    ['link', '교체 전에 조합을 비교하세요', '준비 중 내 조합에서 조합 설계를 열면 새로 발동할 효과와 사라지는 효과가 함께 보여요. 상점의 조합 +숫자는 기존 조합 단계를 잃지 않고 추가하거나 강화할 수 있는 효과의 수예요.', '입체 도형이 발동하면 앞줄의 남정삼은 방어력이, 뒷줄의 조홍범은 공격력과 스킬 피해가 올라요. 전술 설정에서 선생님을 누르면 적용된 능력치를 볼 수 있어요.'],
     ['eye', '상대를 정찰하고 전술을 정해요', '준비 중 전술 설정을 열어 이번 상대의 배치와 장비를 확인하세요. 왼쪽·중앙·오른쪽 중 한 구역과 전술을 골라 적용하면 전투 첫 8초 동안 지시를 따라요.', '빈자리를 채운 AI의 전술은 준비 중에 볼 수 있어요. 학생의 전술은 전투가 시작되면 공개돼요. 좌우는 내 칠판 기준이에요.'],
     ['aim', '집중 공격과 후방 침투', '집중 공격은 체력이 가장 낮은 적을 노려요. 목표가 멀면 사거리 안의 적부터 공격해요. 후방 침투는 돌격 역할 한 명만 빈길을 따라 뒷줄을 노려요.', 'AI의 침투 방향을 보고 그쪽 앞줄에 탱커를 세워 보세요. 침투 중인 적이 아군과 맞닿으면 멈춰 싸워요.'],
     ['shield', '호위와 돌격', '호위는 우리 구역에서 체력이 가장 낮은 아군 곁으로 근접 선생님이 이동해 기본 공격을 대신 맞아요. 돌격은 지정 구역 맨 앞 적을 향해 1.5배 속도로 이동하다 사거리에 적이 들어오면 멈춰 싸워요.', '호위는 스킬 피해를 대신 막지 못해요. 돌격으로 한곳에 모이면 광역 스킬에 취약해요.'],

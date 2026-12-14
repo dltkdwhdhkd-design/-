@@ -1,6 +1,6 @@
 // Preview one legal change at a time. Never change a board or spend money
 // while the player is comparing candidates.
-import {T,TRAITS,traits,itemById} from './battle.js';
+import {T,TRAITS,traits,itemById,geometryEffect} from './battle.js';
 import {icon} from './icons.js';
 
 export const nextTier=(index,n)=>TRAITS[index].tiers.find(v=>n<v)??TRAITS[index].max;
@@ -58,7 +58,7 @@ export function preview(p,choice,slot){
   const action=frozen?'준비 완료 해제 후 이용하세요':shop?canBuy?promotes?'3골드로 영입 · 자동 승급':'3골드로 영입':'골드나 대기석이 부족해요':other?T[other.id].name+' 대신 출전':'빈칸에 출전';
   const target=(o.slot<14?'앞':'뒤')+' 두 줄';
   const geo=active.includes(14)&&TRAITS[14].ids.includes(u.id);
-  const pos=geo?'입체 도형 · '+target+'에서 '+(o.slot<14?'방어력 +16':'공격력 +12%'):'추천 위치는 '+(t.range===1?'앞 두 줄':'뒤 두 줄');
+  const pos=geo?'입체 도형 · '+target+'에서 '+geometryEffect(t,o.slot).text:'추천 위치는 '+(t.range===1?'앞 두 줄':'뒤 두 줄');
   const noChange=!gain.length&&!loss.length;
   return '<section class="planner"><div class="plan-pick"><h3>출전 후보 <small>대기석 · 상점</small></h3>'+
     '<div class="candidates">'+pool.map(({u:v,k:j})=>face(v,(j<9?'대기 '+stars(v):'상점 '+(j-8)),k===j,'data-do="candidate" data-id="'+j+'"')).join('')+'</div>'+

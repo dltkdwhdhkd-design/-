@@ -60,6 +60,7 @@
 .tc-who b{font-size:1.18em}
 .tc-who small{color:var(--gold);letter-spacing:-.06em}
 .tc-info{min-width:0}
+.tc-opening{margin-top:.22em;color:var(--mint);font-size:.87em;line-height:1.45;word-break:keep-all;font-variant-numeric:tabular-nums}
 .tc-who em{color:var(--mint);font-style:normal;font-weight:700}
 .tc-equipped,.tc-equipped span{display:flex;align-items:center}
 .tc-equipped{font-size:.91em;margin-top:.18em;gap:.1em .82em;flex-wrap:wrap;color:var(--pale)}

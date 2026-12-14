@@ -15,7 +15,7 @@ assert.equal(options(p,one(17))[0].slot,24);
 assert.equal(options(p,one(18))[0].slot,3);
 assert.deepEqual(changes(p,one(17),0).loss,[1]);
 assert.deepEqual(changes(p,one(17),0).gain,[14]);
-assert.match(preview(p,1,24),/공격력 \+12%/);
+assert(preview(p,1,24).includes('뒤 두 줄에서 공격력·스킬 피해 +8%'));
 assert.match(preview(p,1,0),/방어력 \+16/);
 assert.match(preview(p,1,0),/약화/);
 assert.equal(nextTier(1,2),4);assert.equal(nextTier(2,3),5);

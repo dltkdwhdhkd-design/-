@@ -1,5 +1,5 @@
 // The prep screen and combat share the same starting stats and board coordinates.
-import {previewBoard,TACTIC_SECONDS,planFlank} from './battle.js';
+import {previewBoard,TACTIC_SECONDS,planFlank,skillDescription} from './battle.js';
 import {icon} from './icons.js';
 
 const lanes=['왼쪽','중앙','오른쪽'];
@@ -106,12 +106,24 @@ function portrait(u){
   return u.id>=0?'<img src="art/t'+String(u.id+1).padStart(2,'0')+'.webp" alt="">':
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+monsters[u.data.key]+'"/></svg>';
 }
+// Display the same opening values used by the simulation, before any casts.
+function opening(u){
+  if(u.id<0)return '';
+  const parts=['마나 '+u.mp+'/'+u.maxMp+' (+'+u.mpGain+')','공속 '+(u.data.speed*(u.rate+(u.bonus.rush||0))).toFixed(2)];
+  if(u.crit)parts.push('치명 '+Math.round(u.crit*100)+'%');
+  if(u.id===2)parts.push('합창 +'+(u.concert?48:40)+'%');
+  else if(u.power>1){
+    const label=[0,7,16].includes(u.id)?'회복':[5,14].includes(u.id)?'보호막':'스킬';
+    parts.push(label+' +'+Math.round((u.power-1)*100)+'%');
+  }
+  return parts.join(' · ');
+}
 function describe(u){
   const info=u.data;
   const heading=[info.name,info.role,info.style].filter(Boolean).join(' · ');
   const stats='체력 '+u.hp+' · 공격력 '+Math.round(u.atk)+' · 방어력 '+u.armor+' · 사거리 '+info.range;
   const gear=u.items.map(item=>item.name+' · '+item.desc);
-  return esc([heading,stats,...gear,info.skill&&info.skill+' · '+info.desc].filter(Boolean).join('\n'));
+  return esc([heading,stats,opening(u),...gear,info.skill&&info.skill+' · '+skillDescription(info,u.star)].filter(Boolean).join('\n'));
 }
 function piece(u){
   const summary=describe(u);
@@ -129,6 +141,7 @@ function detail(u){
     (u.id>=0?'<small>'+'★'.repeat(u.star)+'</small> ':'')+esc(d.role)+
     (d.style?'<em>'+esc(d.style)+'</em>':'')+'</div>'+
     '<div class="tc-stats">'+glyph('heart')+u.hp+glyph('sword')+Math.round(u.atk)+glyph('shield')+u.armor+glyph('aim')+'사거리 '+d.range+'</div>'+
+    (u.id>=0?'<div class="tc-opening" title="전투 시작 마나 / 스킬 비용 (평타당 마나) · 초당 공격 횟수 · 평타 치명타 확률 · 스킬 효과">'+opening(u)+'</div>':'')+
     (items?'<div class="tc-equipped">'+items+'</div>':'')+'</div>';
 }
 function field(){
