@@ -61,3 +61,10 @@
   #game.observer .view-team{padding:2px}
   #game.observer .view-team small{margin-top:1px}
 }
+
+.lobby .desk-help{margin:0 0 .7em;color:var(--pale);font-size:14px;line-height:1.55;word-break:keep-all}
+.lobby .guests a.open-chair{display:flex;align-items:center;background:#0923228a;border:1px dashed #90d4bb73;border-radius:7px;color:#b4d6ce;text-decoration:none;font-size:14px;white-space:nowrap}
+.lobby .guests a.open-chair span{margin-left:auto;color:var(--mint);font-weight:700}
+.lobby .guests a.open-chair:hover,.lobby .guests a.open-chair:focus-visible,.lobby .guests button.waiting{background:#266553de;border-style:solid;border-color:var(--mint)}
+@media(max-width:390px){.lobby .guests a.open-chair{padding:.45em;font-size:13px;gap:.25em}.lobby .guests a.open-chair span{font-size:12px}}
+@media(max-width:345px){.lobby .guests a.open-chair{font-size:12px;padding:4px;gap:2px}.lobby .guests a.open-chair small{min-width:1em}}

@@ -129,16 +129,25 @@ function leave(msg){
   homePractice();
   if(msg)notify(msg,false);
 }
-function connectForm(host,code=''){
+function roomURL(code,seat){
+  const url=new URL(location.href);
+  url.search='';url.hash='';
+  url.searchParams.set('room',code);
+  if(Number.isInteger(seat))url.searchParams.set('seat',seat+1);
+  url.searchParams.set('v','desk2');
+  return url.toString();
+}
+function connectForm(host,code='',chair=null){
+  const preferred=Number.isInteger(chair)&&chair>=0&&chair<8;
   let name='';try{name=sessionStorage.getItem('chess:name')||''}catch{}
-  show(host?'host':'join',host?'방 만들기 · 방장 관전':'참가하기',
+  show(host?'host':'join',host?'방 만들기 · 방장 관전':preferred?(chair+1)+'번 자리 · 학생 입장':'참가하기',
     '<form class="form" id="connect">'+
     (host?'<label>라운드 준비 시간<select name="seconds"><option value="35">35초 · 빠르게</option><option value="50" selected>50초 · 기본</option><option value="70">70초 · 천천히</option></select></label>'+
       '<p class="note">방장은 경기 시작과 관전을 맡습니다. 참가자는 최대 8명이며 서로 다른 와이파이나 모바일 데이터로 접속할 수 있습니다.</p>':
       '<label>방 코드<input name="code" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" placeholder="0000" value="'+esc(code)+'" required></label>'+
       '<label>별명<input name="nick" maxlength="8" autocomplete="off" required placeholder="한글 · 영문 · 숫자 8자 이내" value="'+esc(name)+'"></label>'+
-      '<p class="note">실명 대신 별명을 사용해 주세요. 입장하면 자동으로 자리가 정해집니다.</p>')+
-    '<button type="submit" class="block gold">'+icon(host?'people':'join')+(host?'방 열기':'입장하기')+'</button></form>');
+      '<p class="note">실명 대신 별명을 사용해 주세요. '+(preferred?'선택한 자리에 먼저 앉은 학생이 있으면 다른 빈자리로 안내합니다.':'입장하면 자동으로 자리가 정해집니다.')+'</p>')+
+    '<button type="submit" class="block gold">'+icon(host?'people':'join')+(host?'방 열기':preferred?(chair+1)+'번 자리에 앉기':'입장하기')+'</button></form>');
   $('connect').addEventListener('submit',e=>{
     e.preventDefault();const fd=new FormData(e.target),nick=clean(fd.get('nick'));
     if(!host){
@@ -147,7 +156,9 @@ function connectForm(host,code=''){
     }
     const mode=host?'host':'guest';
     session=new Session(mode,changed,notify);
-    session.connect(nick,host?'':fd.get('code'),host?Number(fd.get('seconds')):50);
+    const room=host?'':fd.get('code');
+    if(!host)history.replaceState(null,'',roomURL(room,preferred&&room===code?chair:null));
+    session.connect(nick,room,host?Number(fd.get('seconds')):50,preferred&&room===code?chair:null);
     lobby();
   });
 }
@@ -159,18 +170,21 @@ function lobby(){
   const list=Array.from({length:8},(_,i)=>{
     const p=s.members.find(m=>m.seat===i),num='<small>'+(i+1)+'</small>';
     const attr='data-chair="'+i+'"';
-    if(!p&&me)return btn('sit',num+'빈자리<span>앉기</span>','vacant',attr+' data-id="'+i+'" aria-label="'+(i+1)+'번 빈자리에 앉기"');
+    if(!p&&host&&share)return '<a class="open-chair" '+attr+' href="'+esc(roomURL(s.code,i))+'" target="_blank" rel="noopener" aria-label="'+(i+1)+'번 자리 학생용 새 탭 열기">'+num+'빈자리<span>학생 입장</span></a>';
+    if(!p&&!host&&s.status!=='error')return btn('sit',num+'빈자리<span>앉기</span>','vacant',attr+' data-id="'+i+'" aria-label="'+(i+1)+'번 빈자리에 앉기"');
     return '<div '+attr+' class="'+(!p?'muted':p===me?'mine':'')+'">'+num+(p?'<b>'+esc(p.name)+'</b>'+(p===me?'<small>나</small>':''):'빈자리')+'</div>';
   }).join('');
   const min=s.fill?1:2,short=s.members.length<min,scroll=modal==='lobby'?$('modal').scrollTop:0;
   show('lobby',host?'대기실 · 방장 관전':'대기실 · 참가자',
     '<section class="lobby"><p class="tiny">방 코드</p><div class="roomcode"><b class="code">'+(host&&!share?'····':esc(s.code))+'</b>'+btn('invite',icon('copy')+'초대 링크','',share?'':'disabled')+'</div>'+
-    '<p class="note" role="status"><span class="'+color+'">'+esc(s.detail)+'</span></p><div class="phead"><span>참가자 '+s.members.length+' / 8</span><small>준비 '+Number(s.roundTime)+'초</small></div><div class="guests">'+list+'</div>'+
+    '<p class="note" role="status"><span class="'+color+'">'+esc(s.detail)+'</span></p>'+
+    (host&&share?'<p class="desk-help">방장은 관전만 합니다. 이 PC에서 빈자리를 누르면 학생용 새 탭이 열립니다.</p>':'')+
+    '<div class="phead"><span>참가자 '+s.members.length+' / 8</span><small>준비 '+Number(s.roundTime)+'초</small></div><div class="guests">'+list+'</div>'+
     (host?'<label class="check"><input type="checkbox" id="fill" '+(s.fill?'checked':'')+'>빈자리에 AI 추가</label><p class="note">'+
       (short?'참가자 '+min+'명부터 시작할 수 있습니다. ':'')+'경기가 끝날 때까지 방장 화면을 열어 두세요.</p>'+
       btn('begin',icon('play')+'경기 시작','block gold',short||s.status==='error'?'disabled':''):
-      '<p class="note" role="status">'+(me?'<strong>'+Number(me.seat+1)+'번 자리에 앉았습니다.</strong> '+(s.members.length<8?'빈자리를 누르면 이동합니다. ':'')+'방장이 시작할 때까지 기다려 주세요.':'방장과 연결되면 참가자 목록이 표시됩니다.')+'</p>')+
-    block('leave',host?'방 닫기':'나가기')+'</section>','room');
+      '<p class="note" role="status">'+(me?'<strong>'+Number(me.seat+1)+'번 자리에 앉았습니다.</strong> '+(s.members.length<8?'빈자리를 누르면 이동합니다. ':'')+'방장이 시작할 때까지 기다려 주세요.':(s.status==='error'?'방 코드와 인터넷 연결을 확인해 주세요.':s.requestedSeat!=null?(s.requestedSeat+1)+'번 자리에 앉는 중입니다.':'방장에게 입장을 요청했습니다. 원하는 빈자리를 누르세요.'))+'</p>')+
+    (s.status==='error'&&!host?block('joinAgain','방 코드 다시 입력','gold'):'')+block('leave',host?'방 닫기':'나가기')+'</section>','room');
   $('modal').scrollTop=scroll;
   if(host)$('fill').onchange=e=>{s.fill=e.target.checked;s.sync()};
 }
@@ -525,12 +539,19 @@ document.addEventListener('click',async e=>{
     return show('exit','저장할 수 없습니다','<p class="note">브라우저 저장 공간이 부족하거나 차단되었습니다. 나가면 현재 진행 상황이 사라질 수 있습니다.</p>'+block('close','계속하기','gold')+block('leave','저장 없이 나가기','red'));
   }
   if(a==='host'||a==='join'){sound.ui('click');return connectForm(a==='host')}
-  if(a==='sit')return session?.sit(i);
+  if(a==='joinAgain'){const code=session.code;leave();return connectForm(false,code)}
+  if(a==='sit'){
+    if(session?.mode!=='guest')return;
+    if(session.me<0){session.sit(i);lobby();return}
+    const pending=session.sit(i);
+    if(pending){b.querySelector('span').textContent='이동 중';b.classList.add('waiting')}
+    return;
+  }
   if(a==='watch')return chooseTeam(i);
   if(a==='leave')return leave();
   if(a==='begin'||a==='again'){session.start();return}
   if(a==='invite'){
-    const url=new URL(location.href);url.search='';url.hash='';url.searchParams.set('room',session.code);url.searchParams.set('v','online1');
+    const url=roomURL(session.code);
     try{await navigator.clipboard.writeText(url.toString());notify('초대 링크를 복사했어요.',false)}
     catch{notify('방 코드 '+session.code+'를 알려 주세요.',false)}return;
   }
@@ -592,7 +613,7 @@ window.addEventListener('pagehide',hidePractice);
 window.addEventListener('pageshow',()=>{if(!document.hidden)showPractice()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)hidePractice();else showPractice()});
 document.querySelector('.motes').innerHTML=Array.from({length:24},(_,i)=>'<i style="left:'+((i*43)%97)+'%;top:'+((i*59)%103)+'%;animation-delay:-'+i*.78+'s;animation-duration:'+(7+i%7)+'s"></i>').join('');
-if(preset&&/^\d{4}$/.test(preset))connectForm(false,preset);
+if(preset&&/^\d{4}$/.test(preset))connectForm(false,preset,Number(new URLSearchParams(location.search).get('seat'))-1);
 else if(new URLSearchParams(location.search).has('lab'))openLab(8,2);
 window.addEventListener('pageshow',e=>{if(e.persisted&&session?.room)leave('방에 다시 참가해 주세요.')});
 window.addEventListener('load',()=>{T.forEach(t=>{art(t.id);art(t.id,0)})});

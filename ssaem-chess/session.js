@@ -31,7 +31,8 @@ export class Session {
     this.code='';this.detail='';this.status='';this.epoch=0;this.paused=false;
     this.tick=setInterval(()=>this.advance(),120);
   }
-  connect(name,code='',seconds=50){
+  connect(name,code='',seconds=50,seat=null){
+    this.requestedSeat=seats.includes(seat)?seat:null;
     this.code=code||String(1000+random()%9000);
     this.roundTime=seconds;
     const host=this.mode==='host';
@@ -45,7 +46,7 @@ export class Session {
       onOpen:key=>{
         if(host)return;
         this.rejoining=!!this.match;
-        this.room.send(key,{op:'join',name,seat:this.members[this.me]?.seat});
+        this.room.send(key,{op:'join',name,seat:this.members[this.me]?.seat??this.requestedSeat});
       },
       onClose:key=>{
         if(!host||this.closed)return;
@@ -68,10 +69,16 @@ export class Session {
     if(host)this.room.host(this.code);else this.room.join(this.code);
   }
   sit(seat){
-    if(this.mode!=='guest'||this.match||this.closed||this.me<0||!seats.includes(seat))return;
+    if(this.mode!=='guest'||this.match||this.closed||!seats.includes(seat))return;
+    if(this.me<0){
+      this.requestedSeat=seat;
+      if(this.status==='online')this.room.send('host',{op:'sit',seat});
+      return;
+    }
     if(this.members[this.me]?.seat===seat)return;
     if(!freeSeat(this.members,seat))return this.notify('이미 다른 학생이 앉은 자리입니다.');
-    if(!this.room.send('host',{op:'sit',seat}))this.notify('방장과 연결되면 다시 자리를 골라 주세요.');
+    if(this.room.send('host',{op:'sit',seat}))return true;
+    this.notify('방장과 연결되면 다시 자리를 골라 주세요.');
   }
   incoming(key,data){
     const idx=this.members.findIndex(m=>m.key===key);
@@ -118,9 +125,10 @@ export class Session {
       const msg=String(d.msg||'방장이 방을 닫았습니다.').slice(0,90);
       this.change('leave',msg);return;
     }
-    if(d.op==='error'){this.notify(String(d.msg).slice(0,90));return}
+    if(d.op==='error'){if(!this.match)this.change('lobby');this.notify(String(d.msg).slice(0,90));return}
     if(d.op!=='state'||!Array.isArray(d.members)||!d.members[d.me])return;
     const first=!this.match;
+    this.requestedSeat=null;
     this.members=d.members;this.me=d.me;this.match=d.g;this.roundTime=d.roundTime;this.fill=d.fill;
     this.epoch=d.epoch;this.rate=d.rate;this.total=d.total;this.anchor=clock()-(d.elapsed||0)/this.rateForPhase();
     const pending=this.pendingChoice,returning=this.rejoining;
