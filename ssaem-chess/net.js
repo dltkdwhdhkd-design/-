@@ -1,7 +1,7 @@
 // A single host owns the game. Guest transport IDs never carry a nickname.
 // Only a room address and random signalling IDs are needed to set up WebRTC.
 // Same-browser players can also meet on a local BroadcastChannel.
-const PREFIX = 'ssc-kr-v2-';
+const PREFIX = 'ssc-kr-school3-';
 const now = () => performance.now();
 const nonce = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join('');
 const valid = s => typeof s === 'string' && /^[a-f0-9]{32}$/.test(s);

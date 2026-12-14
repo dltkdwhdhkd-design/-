@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {fight,previewBoard,TACTIC_SECONDS,monsterBoard} from '../battle.js';
 import {create,action,advanceCarousel,startBattle,finishBattle,nextRound} from '../game.js';
-import {Session} from '../session.js';
+import {classroom} from './classroom.js';
 
 const order=(plan,lane=1)=>({type:'tactic',plan,lane});
 function team(cards,plan,lane=1,perks=[]){
@@ -130,16 +130,7 @@ assert.equal(TACTIC_SECONDS,8);
 // three. Each guest sees the matchup before combat but no opponent's order.
 {
   const names=['가람','나리','다솜'];
-  const errors=[];
-  const peers=names.map((_,i)=>new Session(i?'guest':'host',()=>{},msg=>errors.push(msg)));
-  const host=peers[0];
-  host.fill=false;
-  host.members=names.map((name,i)=>({name,key:String(i),active:true}));
-  const wire=value=>JSON.parse(JSON.stringify(value));
-  for(const [i,s] of peers.entries())s.room={
-    send(key,data){if(i)host.incoming(String(i),wire(data));else peers[Number(key)].receive(wire(data));return true},
-    broadcast(){},destroy(){}
-  };
+  const {host,peers,errors,teardown}=classroom(names);
   function skip(){host.anchor-=200;host.advance()}
   try{
     host.start();
@@ -159,7 +150,6 @@ assert.equal(TACTIC_SECONDS,8);
       for(const [i,s] of peers.entries()){
         const m=matchup(g,i);
         assert(m);
-        if(!i)continue;
         const {seed,...publicPair}=m;
         assert.deepEqual(matchup(s.match,i),publicPair);
         assert(s.match.pairs.every(x=>!('seed' in x)));
@@ -175,7 +165,7 @@ assert.equal(TACTIC_SECONDS,8);
         const r=duel(g,m);
         assert.deepEqual(fight(g.players[m.a],m.b<0?{monster:round}:g.players[m.b],m.seed,false),
           {...r,frames:[],events:[]});
-        for(const s of peers.slice(1)){
+        for(const s of peers){
           assert.deepEqual(s.match.pairs,planned);
           assert.deepEqual(s.match.players.map(p=>p.tactic),g.players.map(p=>p.tactic));
           const remote=duel(s.match,m);
@@ -192,7 +182,7 @@ assert.equal(TACTIC_SECONDS,8);
       skip();
     }
     assert.deepEqual(errors,[]);
-  }finally{for(const s of peers)s.destroy()}
+  }finally{teardown()}
 }
 
 // Damage accounting tracks true changes, including overkill and barriers.

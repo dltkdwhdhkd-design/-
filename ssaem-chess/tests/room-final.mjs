@@ -1,18 +1,16 @@
 // Host/rematch and transport lifecycle checks, independent of public signaling.
 import assert from 'node:assert/strict';
 import {Session} from '../session.js';
+import {classroom} from './classroom.js';
 import {Room} from '../net.js';
 import {create,MAX_ROUND} from '../game.js';
 import {fight} from '../battle.js';
 
 const nop=()=>{};
-const user=i=>({key:String(i).repeat(32),name:'참가자'+i,active:true});
 {
-  const notices=[],guest=new Session('guest',nop,nop),host=new Session('host',nop,x=>notices.push(x));
+  const {host,peers:[first,guest],errors:notices,teardown}=classroom(['참가자0','참가자1']);
+  const key=host.members[1].key;
   try{
-    host.fill=false;
-    host.members=[user(0),user(1)];
-    host.room={send:(id,p)=>guest.receive(structuredClone(p)),destroy:nop,broadcast:nop};
     host.start();
     const old=host.match;
     host.anchor-=1000;host.advance();
@@ -29,30 +27,33 @@ const user=i=>({key:String(i).repeat(32),name:'참가자'+i,active:true});
     assert.equal(host.epoch,1);
     assert.equal(host.members.length,2,'failed rematch must preserve absent seats');
     assert.equal(host.match,old);
-    host.incoming(user(1).key,{op:'join',name:user(1).name});
+    guest.room.onOpen('host');
     assert.equal(host.members[1].active,true);
     assert.equal(old.players[1].bot,false);
     host.start();
     assert.equal(guest.epoch,2);
     assert.equal(guest.match.phase,'carousel');
-    assert.equal(guest.match.players[guest.me].name,user(1).name);
+    assert.equal(guest.match.players[guest.me].name,'참가자1');
+    assert.equal(first.match.players[first.me].name,'참가자0');
     host.anchor-=1000;host.advance();
     const p=host.match.players[1],packet={op:'act',round:1,epoch:2,phase:'prep',cmd:{type:'lock',i:1}};
     for(const stale of [{epoch:1},{round:2},{phase:'carousel'},{phase:undefined}]){
-      host.incoming(user(1).key,{...packet,...stale});
+      host.incoming(key,{...packet,...stale});
       assert.equal(p.locks[1],false);
     }
-    host.incoming(user(1).key,packet);
+    host.incoming(key,packet);
     assert.equal(guest.match.players[1].locks[1],true);
-  }finally{host.destroy();guest.destroy()}
+  }finally{teardown()}
 }
-{
+// A host may switch from the first to a later fight during playback.
+for(const later of [false,true]){
   const s=new Session('host',nop,nop);
   try{
     const g=s.match=create(['관전자','참가자'],735,true,false);
     g.round=g.pairRound=4;
     g.pve=false;
     g.pairs=[{a:2,b:3,seed:484},{a:1,b:4,seed:515}];
+    if(later)g.pairs.reverse();
     g.players.forEach((p,i)=>{
       if(i===0||i>4){p.hp=0;p.rank=8-i;return}
       p.botRound=4;
@@ -60,9 +61,9 @@ const user=i=>({key:String(i).repeat(32),name:'참가자'+i,active:true});
     });
     s.begin();
     const times=g.pairs.map(m=>fight(g.players[m.a],g.players[m.b],m.seed).duration);
-    assert(times[0]>times[1]);
-    assert.equal(s.total,times[0]+.15,'spectated first fight must finish');
-    s.elapsed=()=>times[1]+.25;s.advance();
+    assert(times[later?1:0]>times[later?0:1]);
+    assert.equal(s.total,Math.max(...times)+.15,'any spectated fight must finish');
+    s.elapsed=()=>Math.min(...times)+.25;s.advance();
     assert.equal(g.phase,'battle');
   }finally{s.destroy()}
 }
@@ -80,7 +81,7 @@ const user=i=>({key:String(i).repeat(32),name:'참가자'+i,active:true});
     Room.prototype.join=nop;
     guest.connect('참가자','2395');
     Room.prototype.join=orig;
-    guest.match=create(['방장','참가자'],917,false,true);
+    guest.match=create(['학생1','학생2'],917,false,true);
     const client=guest.room;
     const host=new Room();
     host.hosting=true;
@@ -88,7 +89,7 @@ const user=i=>({key:String(i).repeat(32),name:'참가자'+i,active:true});
     client._write=()=>true;
     host._write=(link,m)=>client._read(g,m);
     client._bind(g,'host');
-    host._bind(h,user(1).key);
+    host._bind(h,'1'.repeat(32));
     client.clock=setInterval(nop,10000);
     client._write=(link,m)=>{if(m[0]==='ping')client._read(g,['pong']);return true};
     g.last-=60000;

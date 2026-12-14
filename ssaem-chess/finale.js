@@ -39,7 +39,8 @@ function playerCard(u){
 }
 
 export function finale(session,history=[],rankingHTML=''){
-  const g=session.match,p=g.players[session.me],winner=g.players[g.winner];
+  const g=session.match,winner=g.players[g.winner],host=session.mode==='host';
+  const p=host?winner:g.players[session.me];
   const board=p.board.filter(u=>u&&T[u.id]),active=traits(p.board).filter(count=>count>=2).length;
   const {wins,losses,draws,best,lead,complete}=highlights(history);
   const recorded=history.length>0;
@@ -55,7 +56,7 @@ export function finale(session,history=[],rankingHTML=''){
     `<button data-do="again" class="gold">${icon('roll')}다시 한 판</button>`;
   return `<div class="finale${p.rank===1?' fin-won':''}">
     <section class="fin-banner" aria-label="경기 결과">
-      <div class="fin-place">${icon(p.rank===1?'crown':'medal')}<small>내 순위</small><strong>${Number(p.rank)}<span>위</span></strong>${eliminated}</div>
+      <div class="fin-place">${icon(p.rank===1?'crown':'medal')}<small>${host?'우승 팀':'내 순위'}</small><strong>${Number(p.rank)}<span>위</span></strong>${eliminated}</div>
       <div class="fin-record">
         <b>${icon('trophy')}${session.mode==='solo'&&p.rank===1?'내 팀':esc(winner.name)} 우승</b>
         <div><span>대전 <b>${detail}</b></span>${bestRun}</div>
@@ -65,7 +66,7 @@ export function finale(session,history=[],rankingHTML=''){
     ${!complete?'<p class="note">대전 기록과 누적 피해는 이 기기에 남은 라운드 기준입니다.</p>':''}
     <div class="fin-table">
       <section class="fin-team">
-        <h3>${icon('team')}마지막 출전 명단<small>출전 ${board.length}명 · 조합 ${active}개</small></h3>
+        <h3>${icon('team')}${host?'우승 팀 출전 명단':'마지막 출전 명단'}<small>출전 ${board.length}명 · 조합 ${active}개</small></h3>
         ${board.length?`<ul>${board.map(playerCard).join('')}</ul>`:'<p class="note">마지막 전투에 출전한 선생님이 없습니다.</p>'}
       </section>
       <section class="fin-ranks">
@@ -74,7 +75,7 @@ export function finale(session,history=[],rankingHTML=''){
       </section>
     </div>
     <div class="fin-actions">
-      <button data-do="leave">${icon('back')}처음으로</button>
+      <button data-do="leave">${icon('back')}${host?'방 닫기':'처음으로'}</button>
       ${recorded?`<button data-do="recap">${icon('book')}경기 기록</button>`:''}
       ${action}
     </div>

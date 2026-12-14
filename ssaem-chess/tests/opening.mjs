@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {T,TRAITS,traits,fight} from '../battle.js';
 import {Session} from '../session.js';
+import {classroom} from './classroom.js';
 import {owner} from '../orbit.js';
 import {
   create,action,startBattle,finishBattle,nextRound,advanceCarousel,CAROUSEL_TIME,
@@ -273,22 +274,7 @@ for(const merge of [false,true]){
 // Exercise the actual host/guest protocol with eight isolated JSON replicas.
 // No live room, signaling service or public network is needed.
 {
-  const errors=[];
-  const sessions=names.map((_,i)=>new Session(i===0?'host':'guest',()=>{},msg=>errors.push(msg)));
-  const host=sessions[0];
-  host.members=names.map((name,i)=>({name,key:'key'+i,active:true}));
-  function deliver(fn) {
-    return (key,data)=>{
-      const json=JSON.stringify(data);
-      assert(Buffer.byteLength(json)<61440);
-      fn(key,JSON.parse(json));
-      return true;
-    };
-  }
-  host.room={send:deliver((key,data)=>sessions[Number(key.slice(3))].receive(data)),broadcast(){},destroy(){}};
-  sessions.slice(1).forEach((guest,i)=>{
-    guest.room={send:deliver((_,data)=>host.incoming('key'+(i+1),data)),destroy(){}};
-  });
+  const {host,peers:sessions,errors,teardown}=classroom(names);
   try {
     host.start();
     assert(sessions.every(s=>s.match.phase==='carousel'&&s.total===CAROUSEL_TIME));
@@ -308,7 +294,8 @@ for(const merge of [false,true]){
       assert.deepEqual(p.board,host.match.players[i].board);
       assert.equal(p.pick,i);
       assert.equal(p.incomeChoices.length,3);
-      if(i) for(const key of ['items','bench','shop','locks','incomeChoices','rng']) assert(!(key in s.match.players[0]));
+      const other=s.match.players[(i+1)%sessions.length];
+      for(const key of ['items','bench','shop','locks','incomeChoices','rng'])assert(!(key in other));
       s.command({type:'income',id:'coupon'});
       s.command({type:'lock',i:0});
       s.command({type:'roll'});
@@ -336,7 +323,7 @@ for(const merge of [false,true]){
       assert(p.locks[0]);
     }
   } finally {
-    sessions.forEach(s=>s.destroy());
+    teardown();
   }
 }
 {

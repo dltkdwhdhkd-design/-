@@ -1,7 +1,7 @@
 // Local protocol regression. Each guest receives a separately encoded wire
 // packet, just like a remote classroom participant, without a live network.
 import assert from 'node:assert/strict';
-import {Session} from '../session.js';
+import {classroom} from './classroom.js';
 import {Room} from '../net.js';
 import {CAROUSEL_TIME, create} from '../game.js';
 import {ring} from '../orbit.js';
@@ -14,28 +14,14 @@ assert.equal(CAROUSEL_TIME,10);
 assert.ok(new Set(Array.from({length:10},(_,seed)=>create(people,seed,false,true).draft.order.join())).size>1);
 
 function table(n){
-  const members=people.slice(0,n).map((name,i)=>({name,key:'seat'+i,active:true}));
-  const peers=members.map((_,i)=>new Session(i?'guest':'host',()=>{},()=>{}));
-  const host=peers[0];
-  host.fill=false;
-  host.members=members;
-  const pipe=receive=>(key,message)=>{
-    const packet=JSON.stringify(message);
-    assert(Buffer.byteLength(packet)<61440);
-    receive(key,JSON.parse(packet));
-    return true;
-  };
-  peers.forEach((p,i)=>{
-    p.room={
-      send:pipe((key,m)=>i?host.incoming(members[i].key,m):peers[Number(key.slice(4))].receive(m)),
-      broadcast(){},destroy(){}
-    };
-  });
+  const {host,peers,teardown}=classroom(people.slice(0,n));
+  host.start();
+  const members=host.members;
   function wait(seconds){host.anchor-=seconds;host.advance()}
   function check(){
     const g=host.match;
     for(const [i,p] of peers.entries()){
-      if(i===0||!members[i].active)continue;
+      if(!members[i].active)continue;
       assert.equal(p.me,i);
       assert.equal(p.epoch,host.epoch);
       assert.equal(p.match.phase,g.phase);
@@ -65,8 +51,7 @@ function table(n){
     for(let iter=0;!pred()&&iter<30;iter++)wait(.15);
     assert(pred(),'회전판 차례가 다음 상태로 넘어가지 않았습니다.');
   }
-  function teardown(){peers.forEach(p=>p.destroy())}
-  host.start();check();
+  check();
   return {host,peers,members,wait,check,refuse,advanceTo,teardown};
 }
 
@@ -172,7 +157,7 @@ for(const n of [3,8]){
       assert.equal(owner(g),i);
       // A command from an earlier draft cannot claim an item, even if
       // both the sender and the requested target are valid this turn.
-      if(i!==0)for(const stale of [{round:1},{epoch:host.epoch-1},{phase:'prep'}]){
+      for(const stale of [{round:1},{epoch:host.epoch-1},{phase:'prep'}]){
         const before=JSON.stringify(g);
         host.incoming(host.members[i].key,{op:'act',cmd:pick(turn),round:g.round,
           phase:'carousel',epoch:host.epoch,...stale});
@@ -264,7 +249,7 @@ for(const n of [3,8]){
   try{
     const g=host.match;
     wait(100000);
-    // Set up a late-game result with an eliminated host and two other spectators.
+    // Set up a late-game result with three eliminated spectators.
     g.round=29;
     g.phase='result';
     const hp=[0,29,8,0,17,31,12,0];

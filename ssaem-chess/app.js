@@ -11,6 +11,7 @@ import {Sound} from './sound.js';
 import {icon} from './icons.js';
 import {guide} from './guide.js';
 import {mountWheel} from './draft.js';
+import {mascot} from './mascot.js';
 import {incomeSelection,accounting,fundsChip,
   allUnits,bagIcon,badge,unitEquipment,inventory} from './bonusUI.js';
 
@@ -38,8 +39,11 @@ let lastDamage=null,replayRound=0,records=[],fixture=null;
 const analysisBtn=()=>lastDamage?block('damage',lastDamage.round+'R 피해 분석','analyze'):'';
 let session=null,modal='',selected=-1,hand=null,lastPhase='',replay=null,watch=-1,silent=false,toastId=0,prevSeconds=0;
 const game=()=>session?.match;
-const player=()=>game()?.players[session.me];
-const canMove=()=>game()?.phase==='prep'&&player()?.hp>0&&!player().ready&&!session.paused;
+const observing=()=>session?.mode==='host';
+// The board can follow a team, but the host has no player slot or input rights.
+const viewpoint=()=>observing()?watch:session.me;
+const player=()=>game()?.players[viewpoint()];
+const canMove=()=>!observing()&&game()?.phase==='prep'&&player()?.hp>0&&!player().ready&&!session.paused;
 const unitAt=i=>i<28?player()?.board[i]:player()?.bench[i-28];
 let unmount=null,bagTarget=-1;
 const forced=new Set(['perk','income','carousel','end']);
@@ -127,37 +131,47 @@ function leave(msg){
 }
 function connectForm(host,code=''){
   let name='';try{name=sessionStorage.getItem('chess:name')||''}catch{}
-  show(host?'host':'join',host?'방 만들기':'참가하기',
+  show(host?'host':'join',host?'방 만들기 · 방장 관전':'참가하기',
     '<form class="form" id="connect">'+
-    (host?'':'<label>방 코드<input name="code" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" placeholder="0000" value="'+esc(code)+'" required></label>')+
-    '<label>별명<input name="nick" maxlength="8" autocomplete="off" required placeholder="한글 · 영문 · 숫자 8자 이내" value="'+esc(name)+'"></label>'+
-    (host?'<label>라운드 준비 시간<select name="seconds"><option value="35">35초 · 빠르게</option><option value="50" selected>50초 · 기본</option><option value="70">70초 · 천천히</option></select></label>':'')+
-    '<p class="note">실명 대신 별명을 사용해 주세요. 방장과 참가자의 기기가 직접 연결됩니다.</p>'+
+    (host?'<label>라운드 준비 시간<select name="seconds"><option value="35">35초 · 빠르게</option><option value="50" selected>50초 · 기본</option><option value="70">70초 · 천천히</option></select></label>'+
+      '<p class="note">방장은 경기 시작과 관전을 맡습니다. 참가자는 최대 8명이며 서로 다른 와이파이나 모바일 데이터로 접속할 수 있습니다.</p>':
+      '<label>방 코드<input name="code" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" placeholder="0000" value="'+esc(code)+'" required></label>'+
+      '<label>별명<input name="nick" maxlength="8" autocomplete="off" required placeholder="한글 · 영문 · 숫자 8자 이내" value="'+esc(name)+'"></label>'+
+      '<p class="note">실명 대신 별명을 사용해 주세요. 입장하면 자동으로 자리가 정해집니다.</p>')+
     '<button type="submit" class="block gold">'+icon(host?'people':'join')+(host?'방 열기':'입장하기')+'</button></form>');
   $('connect').addEventListener('submit',e=>{
     e.preventDefault();const fd=new FormData(e.target),nick=clean(fd.get('nick'));
-    if(!nick)return notify('별명을 입력해 주세요.');
-    try{sessionStorage.setItem('chess:name',nick)}catch{}
+    if(!host){
+      if(!nick)return notify('별명을 입력해 주세요.');
+      try{sessionStorage.setItem('chess:name',nick)}catch{}
+    }
     const mode=host?'host':'guest';
     session=new Session(mode,changed,notify);
     session.connect(nick,host?'':fd.get('code'),host?Number(fd.get('seconds')):50);
     lobby();
   });
 }
+const deployed=location.protocol==='https:'&&!['localhost','127.0.0.1','[::1]'].includes(location.hostname);
 function lobby(){
   const s=session,host=s.mode==='host';
+  const me=host?null:s.members[s.me],share=(!deployed||s.status==='online')&&(host||me);
   const color=s.status==='online'?'mint':s.status==='error'?'red':'';
   const list=Array.from({length:8},(_,i)=>{
-    const p=s.members[i];
-    return '<div class="'+(p?'':'muted')+'"><small>'+(i+1)+'</small>'+(p?'<b>'+esc(p.name)+'</b>'+(i===0?'<small>방장</small>':i===s.me?'<small>나</small>':''):'빈자리')+'</div>';
+    const p=s.members.find(m=>m.seat===i),num='<small>'+(i+1)+'</small>';
+    const attr='data-chair="'+i+'"';
+    if(!p&&me)return btn('sit',num+'빈자리<span>앉기</span>','vacant',attr+' data-id="'+i+'" aria-label="'+(i+1)+'번 빈자리에 앉기"');
+    return '<div '+attr+' class="'+(!p?'muted':p===me?'mine':'')+'">'+num+(p?'<b>'+esc(p.name)+'</b>'+(p===me?'<small>나</small>':''):'빈자리')+'</div>';
   }).join('');
-  show('lobby',host?'대기실 · 방장':'대기실',
-    '<section class="lobby"><p class="tiny">방 코드</p><div class="roomcode"><b class="code">'+esc(s.code)+'</b>'+btn('invite',icon('copy')+'초대 링크')+'</div>'+
-    '<p class="note"><span class="'+color+'">'+esc(s.detail)+'</span></p><div class="phead"><span>참가자 '+s.members.length+' / 8</span><small>준비 '+Number(s.roundTime)+'초</small></div><div class="guests">'+list+'</div>'+
-    (host?'<label class="check"><input type="checkbox" id="fill" '+(s.fill?'checked':'')+'>빈자리에 AI 추가</label><p class="note">경기가 끝날 때까지 이 화면을 열어 두세요. 최대 8명이 한 방에서 함께 플레이합니다.</p>'+
-    btn('begin',icon('play')+'경기 시작','block gold',s.members.length<2||s.status==='error'?'disabled':''):
-    '<p class="note">'+(s.members.length?'방장이 시작하면 경기에 입장합니다.':'방장과 연결되면 참가자 목록이 표시됩니다.')+'</p>')+
-    block('leave',host?'방 닫기':'나가기')+'</section>');
+  const min=s.fill?1:2,short=s.members.length<min,scroll=modal==='lobby'?$('modal').scrollTop:0;
+  show('lobby',host?'대기실 · 방장 관전':'대기실 · 참가자',
+    '<section class="lobby"><p class="tiny">방 코드</p><div class="roomcode"><b class="code">'+(host&&!share?'····':esc(s.code))+'</b>'+btn('invite',icon('copy')+'초대 링크','',share?'':'disabled')+'</div>'+
+    '<p class="note" role="status"><span class="'+color+'">'+esc(s.detail)+'</span></p><div class="phead"><span>참가자 '+s.members.length+' / 8</span><small>준비 '+Number(s.roundTime)+'초</small></div><div class="guests">'+list+'</div>'+
+    (host?'<label class="check"><input type="checkbox" id="fill" '+(s.fill?'checked':'')+'>빈자리에 AI 추가</label><p class="note">'+
+      (short?'참가자 '+min+'명부터 시작할 수 있습니다. ':'')+'경기가 끝날 때까지 방장 화면을 열어 두세요.</p>'+
+      btn('begin',icon('play')+'경기 시작','block gold',short||s.status==='error'?'disabled':''):
+      '<p class="note" role="status">'+(me?'<strong>'+Number(me.seat+1)+'번 자리에 앉았습니다.</strong> '+(s.members.length<8?'빈자리를 누르면 이동합니다. ':'')+'방장이 시작할 때까지 기다려 주세요.':'방장과 연결되면 참가자 목록이 표시됩니다.')+'</p>')+
+    block('leave',host?'방 닫기':'나가기')+'</section>','room');
+  $('modal').scrollTop=scroll;
   if(host)$('fill').onchange=e=>{s.fill=e.target.checked;s.sync()};
 }
 function changed(kind,fx){
@@ -181,8 +195,7 @@ function menu(){
     block('close',icon('play')+'경기 계속하기','gold')+block('book',icon('book')+'선생님 · 조합표')+
     analysisBtn()+block('lab','사격 장비 비교')+block('help',icon('help')+'게임 방법')+block('audio','')+
     (document.fullscreenEnabled?block('full',icon('full')+'전체 화면 전환'):'')+
-    (room?block('invite',icon('copy')+'초대 링크 복사'):'')+
-    block('exit',icon('exit')+(room?'나가기':'저장하고 나가기'),'red'));paintSound();
+    block('exit',icon('exit')+(observing()?'방 닫기':room?'나가기':'저장하고 나가기'),'red'));paintSound();
 }
 function pick(){
   const choices=player().choices.map(id=>{
@@ -197,19 +210,20 @@ function formation(p){
   list.sort((a,b)=>b.n-a.n||a.i-b.i);
   const n=list.filter(v=>v.n>=2).length;
   html('mtraits',icon('team')+'조합 '+n);
-  const intro='<div class="tip note"><b>첫 영입</b>하단 상점에서 3골드로 선생님을 뽑으세요.<b>출전 준비</b>대기석의 선생님을 누르고 칠판 아래쪽 칸을 누르세요.<b>추천 배치</b>탱커와 돌격은 앞줄에, 사격과 지원은 뒷줄에 세워 보세요.</div>';
-  return '<div class="phead"><span>'+icon('team')+'내 조합</span><em>출전 '+p.board.filter(Boolean).length+' / '+p.level+'</em></div>'+
+  const intro=observing()?'<div class="tip note">아직 출전한 선생님이 없습니다.</div>':'<div class="tip note"><b>첫 영입</b>하단 상점에서 3골드로 선생님을 뽑으세요.<b>출전 준비</b>대기석의 선생님을 누르고 칠판 아래쪽 칸을 누르세요.<b>추천 배치</b>탱커와 돌격은 앞줄에, 사격과 지원은 뒷줄에 세워 보세요.</div>';
+  return '<div class="phead"><span>'+icon('team')+(observing()?'관전 조합':'내 조합')+'</span><em>출전 '+p.board.filter(Boolean).length+' / '+p.level+'</em></div>'+
   (list.length?list.map(({n,i,tr})=>btn('synergy','<i style="--c:'+(n>=2?'#ffce6e':T[tr.ids[0]].light)+'">'+icon(i)+'</i><b>'+tr.name+'</b><small>'+n+' / '+(n===3?3:2)+'</small>','trait '+(n>=2?'on':''),'data-id="'+i+'" title="'+esc(tr.desc)+'"')).join(''):intro)+
   (p.perks.length?'<div class="training">'+p.perks.map(id=>{const k=PERKS.findIndex(p=>p.id===id);return btn('training',icon(perkIcons[k])+PERKS[k].name,'','data-id="'+k+'"')}).join('')+'</div>':'')+
-  analysisBtn()+fundsChip(p)+'<button data-do="synergies" class="block">'+icon('book')+'조합표</button>';
+  analysisBtn()+(observing()?'':fundsChip(p))+'<button data-do="synergies" class="block">'+icon('book')+'조합표</button>';
 }
 function rankList(end=false){
   const g=game(),sorted=g.players.map((p,i)=>({p,i})).sort((a,b)=>(a.p.rank||0)-(b.p.rank||0)||b.p.hp-a.p.hp||b.p.wins-a.p.wins);
   const position=sorted.findIndex(r=>r.i===session.me)+1;
-  html('mranks',icon('trophy')+position+'위 · '+player().hp);
+  html('mranks',icon('trophy')+(observing()?'순위':position+'위 · '+player().hp));
   return sorted.map(({p,i},k)=>{
     const mark=!end&&g.phase==='prep'&&!p.bot&&p.ready?'<span class="okay">✓</span>':'';
-    return '<div class="rank '+(i===session.me?'me ':'')+(p.rank&&!end?'out':'')+'"><span class="num">'+(p.rank||k+1)+'</span>'+
+    const focus=observing()&&!end?i===watch:i===session.me;
+    return '<div class="rank '+(focus?'me ':'')+(p.rank&&!end?'out':'')+'"><span class="num">'+(p.rank||k+1)+'</span>'+
       '<div class="place"><div class="line"><b>'+esc(p.name)+(i===session.me&&p.name!=='나'?' (나)':'')+'</b>'+mark+
       '<span>'+(end?Number(p.wins)+'승 &nbsp; ':'')+icon('heart')+Number(p.hp)+'</span></div><div class="track"><i style="width:'+Math.min(100,p.hp*100/START_HP)+'%"></i></div></div></div>';
   }).join('');
@@ -223,7 +237,7 @@ function finishRecord(){
 }
 function endScreen(quiet=false){
   const p=player(),g=game();
-  if(!quiet)sound.ui(p.rank===1?'champion':'lose');
+  if(!quiet)sound.ui(observing()||p.rank===1?'champion':'lose');
   show('end','최종 순위 · '+Number(g.round)+'라운드',finale(session,records,rankList(true)),'wide',true);
 }
 function recap(round){
@@ -260,9 +274,14 @@ function refreshBoard(hover=-1){
   if(!g||g.phase!=='prep')return;
   const u=unitAt(selected);
   if(!u||!canMove())selected=-1;
-  const match=g.pairs.find(m=>m.a===session.me||!m.ghost&&m.b===session.me);
-  const foe=match&&(match.a===session.me?match.b:match.a);
-  arena.prep(p.board,selected,hover,g.pve?g.round:0,g.players[foe]?.board||null,p.tactic);
+  const match=pairFor(viewpoint());
+  const foe=match&&(match.a===viewpoint()?match.b:match.a);
+  arena.prep(p.board,selected,hover,g.pve?g.round:0,g.players[foe]?.board||null,observing()?null:p.tactic);
+  if(observing()){
+    $('vs').textContent='관전 · '+p.name+'  VS  '+(g.players[foe]?.name||'수업 방해 몬스터')+(match?.ghost?' · 분신':'');
+    $('hint').textContent='';
+    return;
+  }
   $('vs').hidden=selected>=0;
   q('.seat').forEach((el,j)=>{el.classList.toggle('selected',selected===28+j);el.classList.toggle('hover',hover===28+j)});
   const open=selected>=0&&!hand?.dragging;
@@ -275,11 +294,66 @@ function refreshBoard(hover=-1){
   const full=p.board.filter(Boolean).length>=p.level;
   $('hint').textContent=!p.hp?'탈락 · 다른 팀의 경기를 관전합니다.':p.ready?'준비 완료 · 다른 참가자를 기다립니다.':selected>=0?'':!p.board.some(Boolean)?(p.bench.some(Boolean)?'대기석에서 선생님을 골라 주세요.':'아래 상점에서 선생님을 영입하세요.'):!full&&p.bench.some(Boolean)?'출전할 수 있는 자리가 남았어요.':'';
 }
+function pairFor(i){
+  return game().pairs.find(m=>m.a===i||!m.ghost&&m.b===i);
+}
+// The cast follows the same seed and clock as the students. Switching boards
+// seeks to the current instant without restarting the round or its sounds.
+function playBattle(switched=false){
+  const g=game(),view=viewpoint();
+  const {a,b,ghost,seed}=pairFor(view)||g.pairs[0];
+  const side=b>=0&&b===view&&!ghost?1:0;
+  watch=side?b:a;
+  const enemy=side?a:b;
+  $('hint').textContent='';
+  $('vs').textContent=(watch!==session.me?'관전 · '+g.players[watch].name+' ':'')+'VS  '+(enemy<0?'수업 방해 몬스터':g.players[enemy].name)+(ghost?' · 분신':'');
+  replay=fight(g.players[a],b<0?{monster:g.round}:g.players[b],seed);
+  replayRound=g.round;
+  fixture={side,round:g.round,foe:enemy<0?'몬스터':g.players[enemy].name+(ghost?' 분신':''),pve:g.pve,tactic:g.players[watch].tactic};
+  report.start(replay,side,g.players[watch],g.players[enemy]);
+  arena.play(replay,side);
+  if(!switched)sound.ui('battle');
+  sound.play(replay,side);
+  if(switched){
+    const t=session.elapsed();
+    arena.seek(t);report.update(t);sound.seek(t,session.rateForPhase());
+  }
+}
+const badges=Array.from({length:8},(_,i)=>mascot(i));
+function watchTeams(){
+  const g=game(),pre=g.phase==='prep',count=g.players.length;
+  $('bench').style.setProperty('--teams',count);
+  $('bench').style.setProperty('--cols',Math.min(count,4));
+  $('bench').style.setProperty('--lines',Math.ceil(count/4));
+  html('bench',g.players.map((p,i)=>{
+    const member=session.members[i],here=i===watch;
+    const tag=p.bot?(member?'AI 대행':'AI'):pre?(p.ready?'준비 완료':'배치 중'):'';
+    const info=p.rank?p.rank+'위':(tag?tag+' · ':'')+'♥ '+p.hp;
+    const label=(member?Number(member.seat+1)+'번 ':'')+p.name;
+    return btn('watch',badges[i]+'<span><b>'+esc(p.name)+'</b><small>'+info+'</small></span>','view-team',
+      'data-id="'+i+'" aria-pressed="'+here+'" aria-label="'+esc(label)+' 관전 · '+info+'" title="'+esc(label)+' · '+info+'" '+(p.rank||g.phase==='result'?'disabled':''));
+  }).join(''));
+}
+function chooseTeam(i){
+  const g=game();
+  if(!observing()||!g?.players[i]?.hp||watch===i||!['prep','battle'].includes(g.phase))return;
+  watch=i;lastDamage=null;
+  if(g.phase==='battle')playBattle(true);
+  render();
+}
 function render(){
-  const g=game(),p=player(),s=session,solo=s.mode==='solo',pre=g.phase==='prep',battle=g.phase==='battle';
+  const g=game(),s=session,solo=s.mode==='solo',pre=g.phase==='prep',battle=g.phase==='battle',host=observing();
   const key=s.epoch+'/'+g.round+'/'+g.phase,changed=lastPhase!==key;
+  if(host&&(g.phase==='carousel'&&g.round===1||watch<0||((pre||battle)&&!g.players[watch]?.hp))){
+    watch=g.players.findIndex(p=>p.hp>0&&!p.bot);
+    if(watch<0)watch=Math.max(0,g.players.findIndex(p=>p.hp>0));
+    lastDamage=null;
+  }
+  const p=player();
   $('home').hidden=true;$('game').hidden=false;
   if(changed){
+    $('game').classList.toggle('observer',host);
+    $('arena').setAttribute('aria-label',host?'관전 칠판. 선택한 팀이 아래쪽입니다.':'전투 칠판. 내 진영은 아래쪽 네 줄입니다.');
     clearTimeout(toastId);$('toast').hidden=true;
     selected=-1;stopDrag();closeModal();$('unitinfo').hidden=true;$('outcome').hidden=true;
     $('hint').textContent='';$('vs').textContent='';prevSeconds=0;
@@ -291,25 +365,17 @@ function render(){
       if(g.round===1){lastDamage=null;records=[];fixture=null}
       replay=null;
       arena.clear();sound.ui('start');
-      show('carousel',g.round+'라운드 · 회전초밥','<div id="wheel"></div>','carousel',true);
+      show('carousel',g.round+'라운드 · 회전초밥'+(host?' 관전':''),'<div id="wheel"></div>','carousel',true);
       unmount=mountWheel(s,sound);
     }else if(pre){
       replay=null;sound.ui('round');
-      if(p.incomeChoices.length&&p.hp>0)show('income','수입 혜택 선택',incomeSelection(p),'wide',true);
-      else if(p.choices.length&&p.hp>0)pick();
-      if(g.round>1&&p.hp&&!p.choices.length)notify('+'+p.income+' 골드'+(p.last?.bonusGold?' (보너스 '+p.last.bonusGold+' 포함)':'')+'  ·  경험치 +2',false);
+      if(!host){
+        if(p.incomeChoices.length&&p.hp>0)show('income','수입 혜택 선택',incomeSelection(p),'wide',true);
+        else if(p.choices.length&&p.hp>0)pick();
+        if(g.round>1&&p.hp&&!p.choices.length)notify('+'+p.income+' 골드'+(p.last?.bonusGold?' (보너스 '+p.last.bonusGold+' 포함)':'')+'  ·  경험치 +2',false);
+      }
     }else if(battle){
-      let pair=g.pairs.find(m=>m.a===s.me||!m.ghost&&m.b===s.me)||g.pairs[0];
-      const {a,b,ghost,seed}=pair;
-      const side=b===s.me&&!ghost?1:0;
-      watch=side?b:a;
-      const enemy=side?a:b;
-      $('vs').textContent=(watch!==s.me?'관전 · '+g.players[watch].name+' ':'')+'VS  '+(enemy<0?'수업 방해 몬스터':g.players[enemy].name)+(ghost?' · 분신':'');
-      replay=fight(g.players[a],b<0?{monster:g.round}:g.players[b],seed);
-      replayRound=g.round;
-      fixture={side,round:g.round,foe:enemy<0?'몬스터':g.players[enemy].name+(ghost?' 분신':''),pve:g.pve,tactic:p.tactic};
-      report.start(replay,side,g.players[watch],g.players[enemy]);
-      arena.play(replay,side);sound.ui('battle');sound.play(replay,side);
+      playBattle();
     }else if(g.phase==='result'){
       if(replay){
         report.update(replay.duration,true);
@@ -318,7 +384,7 @@ function render(){
       if(replay)arena.resultStart=Math.max(replay.duration,arena.clock);
       const r=g.players[watch]?.last||p.last;
       const verdict=r.win===1?'승리':r.win===-1?'패배':'무승부';
-      const info=watch!==s.me?'관전 중':p.rank?Number(p.rank)+'위로 탈락':r.damage?'내 체력 −'+Number(r.damage):r.dealt?'상대 체력 −'+Number(r.dealt):g.pve?'몬스터 라운드 종료':'라운드 종료';
+      const info=watch!==s.me?esc(g.players[watch]?.name||'')+' 관전 중':p.rank?Number(p.rank)+'위로 탈락':r.damage?'내 체력 −'+Number(r.damage):r.dealt?'상대 체력 −'+Number(r.dealt):g.pve?'몬스터 라운드 종료':'라운드 종료';
       $('outcome').className=r.win===-1?'loss':'';$('outcome').hidden=false;
       const loot=watch===s.me&&r.item?itemById(r.item):null;
       const bonus=watch===s.me&&r.bonusGold?[r.winBonus?'승리 +1':r.lossBonus?'패배 위로금 +1':'',r.streakBonus?Math.abs(p.streak)+(p.streak>0?'연승':'연패')+' +'+r.streakBonus:''].filter(Boolean).join(' · '):'';
@@ -329,20 +395,33 @@ function render(){
     }
   }
   if(g.phase==='carousel'){unmount?.refresh?.();return}
+  if(g.phase==='end'){if(modal==='end'&&host)endScreen(true);return}
   const fielded=p.board.filter(Boolean).length;
-  html('bag',bagIcon+'<span>장비</span><b>'+p.items.length+'</b>');
-  $('bag').setAttribute('aria-label','장비 가방 · 보관 중 '+p.items.length+'개');
-  $('bag').classList.toggle('hasGear',p.items.length>0);
-  html('round',Number(g.round)+'라운드<em>'+(g.pve?'몬스터':'대전')+'</em>');
+  $('bag').hidden=host;
+  $('go').dataset.do=host?'ranks':'ready';
+  if(host){
+    $('go').disabled=false;$('go').classList.remove('gold');
+    html('go',icon('trophy')+'전체 순위');
+    watchTeams();
+  }else{
+    html('bag',bagIcon+'<span>장비</span><b>'+p.items.length+'</b>');
+    $('bag').setAttribute('aria-label','장비 가방 · 보관 중 '+p.items.length+'개');
+    $('bag').classList.toggle('hasGear',p.items.length>0);
+    $('go').disabled=!pre||!p.hp;$('go').classList.toggle('gold',pre&&!p.ready);
+    html('go',!p.hp?'관전 중':!pre?(battle?'전투 중':'결과'):(p.ready?'준비 취소':icon(solo?'play':'check')+(solo?'전투 시작':'준비 완료')));
+  }
+  html('round',Number(g.round)+'라운드<em>'+(host?'방장 관전':g.pve?'몬스터':'대전')+'</em>');
   $('phase').textContent=pre?'준비':battle?'전투':'결과';
-  $('go').disabled=!pre||!p.hp;$('go').classList.toggle('gold',pre&&!p.ready);
-  html('go',!p.hp?'관전 중':!pre?(battle?'전투 중':'결과'):(p.ready?'준비 취소':icon(solo?'play':'check')+(solo?'전투 시작':'준비 완료')));
   $('speed').hidden=!solo;$('speed').textContent=s.rate+'×';
   html('mstat',lastDamage&&pre?btn('damage','피해 분석','analyze'):'출전 '+fielded+' / '+Number(p.level)+(p.streak?' · '+Math.abs(p.streak)+(p.streak>0?'연승':'연패'):''));
   if(!pre)return;
   html('left',formation(p));
   html('right','<div class="phead"><span>'+icon('trophy')+'순위</span><small>생존 '+g.players.filter(q=>q.hp>0).length+'명</small></div>'+rankList()+
    '<div class="myroom">'+(solo?'혼자 연습':'방 코드 '+esc(s.code))+(p.streak?' · '+Math.abs(p.streak)+(p.streak>0?'연승':'연패'):'')+'</div>');
+  if(host){
+    html('wallet','');html('cards','');
+    return refreshBoard();
+  }
   html('bench',p.bench.map((u,i)=>btn('seat',u?'<img src="'+artUrl(u.id,u.star)+'" alt="'+T[u.id].name+'"><span class="stars">'+'★'.repeat(u.star)+'</span><span class="sname">'+T[u.id].name+'</span>'+badge(u.item,u.item2):i+1,
     'seat '+(u?'used':''),'data-slot="'+(i+28)+'" aria-label="대기석 '+(i+1)+(u?' '+T[u.id].name:'')+'" style="'+(u?colors(T[u.id]):'')+'"')).join(''));
   html('vs',planBar(s));
@@ -446,6 +525,8 @@ document.addEventListener('click',async e=>{
     return show('exit','저장할 수 없습니다','<p class="note">브라우저 저장 공간이 부족하거나 차단되었습니다. 나가면 현재 진행 상황이 사라질 수 있습니다.</p>'+block('close','계속하기','gold')+block('leave','저장 없이 나가기','red'));
   }
   if(a==='host'||a==='join'){sound.ui('click');return connectForm(a==='host')}
+  if(a==='sit')return session?.sit(i);
+  if(a==='watch')return chooseTeam(i);
   if(a==='leave')return leave();
   if(a==='begin'||a==='again'){session.start();return}
   if(a==='invite'){

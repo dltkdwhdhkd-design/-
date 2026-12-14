@@ -7,6 +7,8 @@ import {canCollect} from './orbit.js';
 
 const random=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 const clock=()=>performance.now()/1000;
+const seats=Array.from({length:8},(_,i)=>i);
+const freeSeat=(members,seat)=>seats.includes(seat)&&!members.some(m=>m.seat===seat);
 // A brief reconnect can straddle a click. Retain only a choice that is
 // still open on the host. Never replay purchases, rolls or toggles.
 function available(g,me,cmd){
@@ -24,7 +26,8 @@ export function clean(raw){
 export class Session {
   constructor(mode,change,notify){
     this.mode=mode;this.change=change;this.notify=notify;
-    this.members=[];this.me=0;this.match=null;this.rate=1;this.roundTime=50;this.fill=true;
+    // Only students own slots. The host never has a player or draft index.
+    this.members=[];this.me=mode==='solo'?0:-1;this.match=null;this.rate=1;this.roundTime=50;this.fill=true;
     this.code='';this.detail='';this.status='';this.epoch=0;this.paused=false;
     this.tick=setInterval(()=>this.advance(),120);
   }
@@ -32,7 +35,6 @@ export class Session {
     this.code=code||String(1000+random()%9000);
     this.roundTime=seconds;
     const host=this.mode==='host';
-    if(host)this.members=[{key:'self',name,active:true}];
     this.room=new Room({
       onStatus:(kind,detail)=>{
         this.status=kind;this.detail=detail;
@@ -43,12 +45,12 @@ export class Session {
       onOpen:key=>{
         if(host)return;
         this.rejoining=!!this.match;
-        this.room.send(key,{op:'join',name});
+        this.room.send(key,{op:'join',name,seat:this.members[this.me]?.seat});
       },
       onClose:key=>{
         if(!host||this.closed)return;
         const idx=this.members.findIndex(m=>m.key===key);
-        if(idx<1)return;
+        if(idx<0)return;
         if(!this.match)this.members.splice(idx,1);
         else {
           this.members[idx].active=false;
@@ -65,16 +67,23 @@ export class Session {
     });
     if(host)this.room.host(this.code);else this.room.join(this.code);
   }
+  sit(seat){
+    if(this.mode!=='guest'||this.match||this.closed||this.me<0||!seats.includes(seat))return;
+    if(this.members[this.me]?.seat===seat)return;
+    if(!freeSeat(this.members,seat))return this.notify('이미 다른 학생이 앉은 자리입니다.');
+    if(!this.room.send('host',{op:'sit',seat}))this.notify('방장과 연결되면 다시 자리를 골라 주세요.');
+  }
   incoming(key,data){
-    let idx=this.members.findIndex(m=>m.key===key);
+    const idx=this.members.findIndex(m=>m.key===key);
     const reject=msg=>this.room.send(key,{op:'reject',msg});
     if(data.op==='join'){
       if(idx<0){
         if(this.match)return reject('이미 시작된 경기입니다.');
-        if(this.members.length>=8)return reject('방이 가득 찼어요. 한 방에 8명까지 참가할 수 있습니다.');
+        const seat=freeSeat(this.members,data.seat)?data.seat:seats.find(i=>freeSeat(this.members,i));
+        if(seat===undefined)return reject('방이 가득 찼어요. 한 방에 8명까지 참가할 수 있습니다.');
         const name=clean(data.name);if(!name)return reject('한글, 영문, 숫자로 별명을 정해 주세요.');
         if(this.members.some(m=>m.name===name))return reject('이미 사용 중인 별명입니다. 다른 별명을 써 주세요.');
-        this.members.push({key,name,active:true});
+        this.members.push({key,name,active:true,seat});
       }else{
         const returning=!this.members[idx].active;
         this.members[idx].active=true;
@@ -87,7 +96,17 @@ export class Session {
       }
       this.sync();return;
     }
-    if(idx<1||!this.members[idx].active)return;
+    if(idx<0||!this.members[idx].active)return;
+    if(data.op==='sit'&&!this.match){
+      // Commit the move atomically. A second claimant keeps the old seat.
+      if(!seats.includes(data.seat)||this.members[idx].seat===data.seat)return;
+      if(!freeSeat(this.members,data.seat)){
+        this.room.send(key,{op:'error',msg:'다른 학생이 먼저 앉았어요. 빈자리를 다시 골라 주세요.'});
+        return;
+      }
+      this.members[idx].seat=data.seat;
+      this.sync();return;
+    }
     if(data.op==='act'&&this.match&&data.round===this.match.round&&data.epoch===this.epoch&&
       data.phase===this.match.phase){
       const error=this.perform(idx,data.cmd);
@@ -120,11 +139,11 @@ export class Session {
   }
   sync(fx){
     if(this.room&&this.mode==='host'){
-      const members=this.members.map(({name,active})=>({name,active}));
+      const members=this.members.map(({name,active,seat})=>({name,active,seat}));
       const packet={op:'state',members,epoch:this.epoch,rate:this.rate,total:this.total,elapsed:this.elapsed(),
         roundTime:this.roundTime,fill:this.fill};
       this.members.forEach((m,i)=>{
-        if(!i||!m.active)return;
+        if(!m.active)return;
         let g=null;
         if(this.match){
           const {players,round,phase,winner,pve,pairs,carousel,draft}=this.match;
@@ -147,8 +166,13 @@ export class Session {
     if(this.mode==='guest')return;
     // A failed rematch must leave the old seats intact for reconnects.
     const active=this.members.filter(m=>m.active);
-    if(this.mode==='host'&&active.length<2){this.notify('친구가 한 명 이상 참가해야 시작할 수 있어요.');return}
-    this.members=active.length?active:[{key:'self',name:'나',active:true}];
+    if(this.mode==='host'){
+      if(!active.length)return this.notify('학생이 한 명 이상 참가해야 시작할 수 있어요.');
+      if(!this.fill&&active.length<2)return this.notify('학생이 두 명 이상 필요해요. 혼자라면 빈자리에 AI를 추가해 주세요.');
+      // Lobby seats may have gaps. Match indices are dense and stay fixed
+      // for the entire game, even if a student temporarily disconnects.
+      this.members=active.sort((a,b)=>a.seat-b.seat);
+    }else this.members=[{key:'self',name:'나',active:true,seat:0}];
     this.epoch++;
     this.match=create(this.members.map(m=>m.name),random(),this.fill,true);
     this.setClock(this.match.draft.until);
@@ -175,7 +199,7 @@ export class Session {
     this.setClock(this.roundTime+(p?10:0));this.sync(fx);
   }
   command(cmd){
-    if(!this.match||this.paused)return;
+    if(this.mode==='host'||!this.match||this.paused)return;
     if(this.mode==='guest'){
       const packet={op:'act',round:this.match.round,phase:this.match.phase,epoch:this.epoch,cmd};
       if(available(this.match,this.me,cmd))this.pendingChoice=packet;
@@ -203,12 +227,12 @@ export class Session {
     const g=this.match;
     if(g.phase!=='prep')return;
     const pairs=startBattle(g);
-    // Eliminated participants watch the first pairing, even if both are bots.
+    // The host can switch to any pairing. Eliminated players see the first.
     const watching=g.players.some(p=>!p.bot&&p.hp<=0);
     let length=1;
     for(const pair of pairs){
       const {a,b,ghost,seed}=pair;
-      if(g.players[a].bot&&(b<0||ghost||g.players[b].bot)&&!(watching&&pair===pairs[0]))continue;
+      if(this.mode!=='host'&&g.players[a].bot&&(b<0||ghost||g.players[b].bot)&&!(watching&&pair===pairs[0]))continue;
       const r=fight(g.players[a],b<0?{monster:g.round}:g.players[b],seed,false);
       length=Math.max(length,r.duration);
     }
@@ -228,7 +252,8 @@ export class Session {
     if(g.phase==='prep')this.begin();
     else if(g.phase==='battle'){
       finishBattle(g);
-      if(!g.players.some(p=>!p.bot&&p.hp>0))fastForward(g);
+      // A temporary loss of every student's connection is not an elimination.
+      if(!this.members.some((m,i)=>g.players[i].hp>0))fastForward(g);
       this.setClock(2.7);this.sync();
     }else if(g.phase==='result'){nextRound(g);this.prep()}
   }

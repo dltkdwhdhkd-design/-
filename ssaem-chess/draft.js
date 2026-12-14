@@ -91,14 +91,14 @@ export function mountWheel(session,sound){
       el.disabled=picked;
     });
     if(done&&prevPick!==d.taken){prevPick=d.taken;if(us)sound.ui('buy')}
-    const own=g.carousel[g.players[me].pick];
-    const tip=mine<0?'생존한 팀의 영입을 관전 중입니다.':own?
+    const own=g.carousel[g.players[me]?.pick];
+    const tip=me<0?'방장 관전 · 참가자들이 순서대로 영입합니다.':mine<0?'생존한 팀의 영입을 관전 중입니다.':own?
       (us&&d.converted?'대기석이 가득 차 장비와 3골드를 받았습니다.':T[own.id].name+' · '+itemById(own.item).name+' 영입 완료'):
       us?(d.goal>=0?'선생님에게 달려가는 중입니다.':'선생님을 누르거나 방향키로 다가가세요. 10초 후 자동 영입합니다.'):
       (mine-d.turn)+'명 뒤 내 차례입니다. 미리 눌러 장비를 살펴보세요.';
     if($('drafttip').textContent!==tip)$('drafttip').textContent=tip;
-    if(us&&d.goal>=0)inspect(d.goal);
-    else if(preview<0||g.carousel[preview].takenBy>=0&&g.players[me].pick!==preview)inspect(g.carousel.findIndex(x=>x.takenBy<0));
+    if((us||me<0)&&d.goal>=0)inspect(d.goal);
+    else if(preview<0||g.carousel[preview].takenBy>=0&&g.players[me]?.pick!==preview)inspect(g.carousel.findIndex(x=>x.takenBy<0));
   }
   function frame(){
     const g=session.match;

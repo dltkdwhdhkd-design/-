@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="damage.css">
 <link rel="stylesheet" href="finale.css">
 <link rel="stylesheet" href="league.css">
+<link rel="stylesheet" href="observer.css?v=school1">
 </head>
 <body>
 <div id="home" class="page">
@@ -33,7 +34,7 @@
     <p>선생님 14명, 조합 13가지.<br>나만의 팀을 꾸려 칠판 위의 최후의 승자가 되세요.</p>
     <nav class="start">
       <button data-do="solo" class="gold"><span data-icon="play"></span>혼자 연습<span class="small">AI 7명과 대결</span></button>
-      <button data-do="host"><span data-icon="people"></span>방 만들기</button>
+      <button data-do="host"><span data-icon="people"></span>방 만들기 · 관전</button>
       <button data-do="join"><span data-icon="join"></span>참가하기</button>
     </nav>
     <div class="guides"><button data-do="book"><span data-icon="book"></span>선생님 · 조합표</button><b>✦</b><button data-do="help"><span data-icon="help"></span>게임 방법</button></div>
@@ -82,15 +83,17 @@
 <script type="importmap">
 {
   "imports": {
+    "./draft.js": "./draft.js?v=school1",
+    "./finale.js": "./finale.js?v=school1",
     "./arena.js": "./arena.js?v=board1",
     "./live3d.js": "./live3d.js?v=board1",
     "./report.js": "./report.js?v=board1",
-    "./session.js": "./session.js?v=board1",
-    "./net.js": "./net.js?v=board1",
+    "./session.js": "./session.js?v=school1",
+    "./net.js": "./net.js?v=school1",
     "./sound.js": "./sound.js?v=board1",
-    "./guide.js": "./guide.js?v=board1"
+    "./guide.js": "./guide.js?v=school1"
   }
 }
 </script>
-<script type="module" src="app.js?v=board1"></script>
+<script type="module" src="app.js?v=school1"></script>
 </body></html>
