@@ -141,6 +141,9 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .tower-head { display: flex; align-items: baseline; gap: 5px; padding: 6px 10px; background: #000; font-size: 13px; letter-spacing: .12em; color: var(--muted); }
 .tower-head b { font-size: 20px; color: var(--fg); letter-spacing: 0; }
 .tower-head .dim { color: var(--muted); letter-spacing: 0; font-size: 15px; }
+.lap-shield { display: flex; align-items: center; gap: 6px; padding: 4px 8px; background: #09363e; color: #95f5ff; font: 700 11px/1.25 var(--f-body); white-space: nowrap; }
+.lap-shield::before { content: ""; width: 9px; height: 11px; background: currentColor; clip-path: polygon(50% 0,100% 17%,95% 67%,50% 100%,5% 67%,0 17%); }
+.tv-tower .lap-shield { padding: 5px 12px; font-size: 13px; }
 #towerRows { list-style: none; margin: 0; padding: 2px 0; }
 #towerRows li { display: grid; grid-template-columns: 22px 4px 1fr auto; align-items: center; gap: 6px; height: 23px; padding: 0 8px 0 4px; font-size: 14.5px; transition: background .2s; }
 #towerRows li .p { text-align: right; font-weight: 700; color: var(--fg); }
@@ -557,6 +560,9 @@ body.v-cockpit .fps { top: calc(124px + var(--sat)); }
   .tb-next button { font-size: 0; padding: 3px 0; }
   .tb-keys { display: none; }
 }
+/* Keyboard layout stacks these panels, even when the opening-lap strip is visible. */
+body:not(.touch) .tower { position: relative; }
+body:not(.touch) .tyrebox { position: relative; top: calc(16px + var(--sat)); }
 body.touch .tyrebox { left: auto; right: calc(10px + var(--sar)); top: calc(152px + var(--sat)); }
 body.touch .tb-keys { display: none; }
 @media (max-width: 760px) and (orientation: portrait) { body.touch .tyrebox { top: calc(200px + var(--sat)); } }
@@ -1064,6 +1070,7 @@ td.pts { color: var(--accent); font-weight: 700; text-align: right; }
   <div id="hud" hidden>
     <div class="tower" id="tower">
       <div class="tower-head"><span>LAP</span><b id="lapNow">1</b><span class="dim">/<span id="lapTot">3</span></span><em id="wxTag" class="wx" hidden>비</em></div>
+      <div class="lap-shield" id="lapShield" hidden>첫 랩 · 차량 충돌 없음</div>
       <ol id="towerRows"></ol>
     </div>
     <div class="timing">
@@ -1317,7 +1324,8 @@ td.pts { color: var(--accent); font-weight: 700; text-align: right; }
           <div class="g-rules"><b>레이스 규칙</b><ol>
             <li><b>10랩 이상</b> 레이스는 <b>피트 스톱 1번이 의무</b>예요. 그보다 짧은 레이스는 자유예요. 의무 스톱을 안 하고 끝나면 <b>+30초</b>. 끝에서 두 번째 랩까지 안 했으면 피트에서 자동으로 불러요(P로 취소).</li>
             <li><b>트랙 리밋</b>: 네 바퀴가 모두 흰 선 밖으로 나가면 경고. 경고 3번을 넘으면 그때마다 <b>+5초</b>.</li>
-            <li><b>충돌 유발</b>: 앞차를 뒤에서 들이받으면 <b>+5초</b>.</li>
+            <li><b>첫 바퀴</b>에는 다른 차를 그대로 통과해요. 벽에 부딪히면 속도가 줄어요.</li>
+            <li>두 차 모두 <b>2랩</b>에 진입하면 충돌 판정이 시작돼요. 이미 겹쳐 있다면 서로 떨어진 뒤부터 적용돼요. 앞차를 뒤에서 들이받으면 <b>+5초</b>.</li>
             <li>페널티 시간은 결승 기록에 더해서 최종 순위를 정해요.</li>
           </ol></div>
           <p class="g-note">실수 없는 이론 랩으로 계산한 예측이에요. 타이어는 세게 쓸수록(급가속·급제동·미끄러짐) 더 빨리 닳고, 닳을수록 마찰력이 줄어요. 줄을 누르면 그 전략을 내 계획으로 정해요. 레이스 중에는 <kbd>P</kbd>(터치는 PIT 버튼)로 언제든 피트에 들어갈 수 있어요.</p>
@@ -1361,6 +1369,7 @@ td.pts { color: var(--accent); font-weight: 700; text-align: right; }
     </div>
     <div class="tv-tower" id="tvTower" hidden>
       <div class="tv-thead"><span class="code" id="tvRoomCode">----</span><span id="tvLap">LAP 1/3</span><span id="tvWx" class="wx" hidden>비</span></div>
+      <div class="lap-shield" id="tvShield" hidden></div>
       <ol id="tvRows"></ol>
       <p class="tv-hint">이름을 누르면 그 차를 따라가요</p>
     </div>
@@ -2236,15 +2245,53 @@ var GP = (function () {
   }
 
   /* ---------------- Car-to-car contact ---------------- */
+  // The grid is lap 0. A car enters lap 1 when it first crosses the start line.
+  function openingLap(c) { return !c.endless && c.lap < 2; }
+  // Only remember pairs that actually overlap. Never serialize these references.
+  var passing = new WeakMap();
+  function isPassing(a, b) {
+    var set = passing.get(a);
+    return !!set && set.has(b);
+  }
+  function rememberPass(a, b) {
+    var set = passing.get(a);
+    if (!set) passing.set(a, set = new WeakSet());
+    set.add(b);
+  }
+  function endPass(a, b) {
+    passing.get(a).delete(b);
+    passing.get(b).delete(a);
+  }
+  // Both renderers fade only nearby rivals. The focus car stays solid.
+  function ghostLevel(focus, c) {
+    if (!focus || focus === c || focus.inPit || c.inPit) return 0;
+    var x = focus.x - c.x, y = focus.y - c.y, d2 = x * x + y * y;
+    if (d2 >= 49 || !(openingLap(focus) || openingLap(c) || isPassing(focus, c))) return 0;
+    return d2 < 9 ? 3 : d2 < 25 ? 2 : 1;
+  }
   function collidePair(a, b, bRemote, raceT) {
     var R = 1.12, hit = false;
     if (a.inPit || b.inPit) return false; // the pit wall keeps pit traffic apart
+    var held = isPassing(a, b), ghost = held || openingLap(a) || openingLap(b);
+    var x = a.x - b.x, y = a.y - b.y, reach = 2 * (1.4 + R);
+    if (x * x + y * y > reach * reach) {
+      if (held) endPass(a, b);
+      return false;
+    }
+    var ahx = Math.cos(a.h) * 1.4, ahy = Math.sin(a.h) * 1.4;
+    var bhx = Math.cos(b.h) * 1.4, bhy = Math.sin(b.h) * 1.4;
     for (var p = -1; p <= 1; p += 2) {
       for (var q = -1; q <= 1; q += 2) {
-        var ax = a.x + Math.cos(a.h) * 1.4 * p, ay = a.y + Math.sin(a.h) * 1.4 * p;
-        var bx = b.x + Math.cos(b.h) * 1.4 * q, by = b.y + Math.sin(b.h) * 1.4 * q;
+        var ax = a.x + ahx * p, ay = a.y + ahy * p;
+        var bx = b.x + bhx * q, by = b.y + bhy * q;
         var dx = ax - bx, dy = ay - by, d = Math.hypot(dx, dy);
-        if (d >= 2 * R || d < 1e-6) continue;
+        if (d >= 2 * R) continue;
+        // Do not push overlapping cars apart when the second car completes lap 1.
+        if (ghost) {
+          if (!held) { rememberPass(a, b); rememberPass(b, a); }
+          return false;
+        }
+        if (d < 1e-6) continue;
         var nx = dx / d, ny = dy / d, pen = 2 * R - d;
         if (bRemote) { a.x += nx * pen; a.y += ny * pen; }
         else { a.x += nx * pen / 2; a.y += ny * pen / 2; b.x -= nx * pen / 2; b.y -= ny * pen / 2; }
@@ -2252,7 +2299,7 @@ var GP = (function () {
         // who drove into whom is judged on the speeds before the bump (afterwards the cars have already bounced apart).
         // A car on the network is drawn where it probably is (it can be a few metres off), so only a clear
         // rear-end into it counts; contacts between cars simulated on the same device are judged normally.
-        // lap-1 bunching at the start is not judged; after that only a real hit counts (about 20 km/h faster than the car hit)
+        // Only a clear hit counts (about 20 km/h faster than the car hit).
         if (rv < -6 && raceT > 6) {
           if (!bRemote) { blame(a, b, -rv, 6); blame(b, a, -rv, 6); }
           else if (-rv > 8) blame(a, b, -rv, 8);
@@ -2276,6 +2323,7 @@ var GP = (function () {
         }
       }
     }
+    if (held) endPass(a, b); // all four pairs of circles have separated
     return hit;
   }
 
@@ -2605,7 +2653,7 @@ var GP = (function () {
       }
     } else if (Math.abs(c.lat) < T.hw + 0.3) { c.tlOff = false; c.tlOffT = 0; }
     // hitting the car in front from behind
-    if (c.fault && raceT - (c.faultPenT || -99) > 6) {
+    if (c.fault && !openingLap(c) && raceT - (c.faultPenT || -99) > 6) {
       c.faultPenT = raceT;
       var e = addPenalty(c, 'crash', RULES.crashPen, raceT); e.other = c.fault.other; ev.push(e);
     }
@@ -2698,6 +2746,7 @@ var GP = (function () {
     makeCar: makeCar, placeOnGrid: placeOnGrid, computeSlip: computeSlip, stepCar: stepCar, refreshCar: refreshCar,
     pitCheck: pitCheck, pitStep: pitStep, aiPit: aiPit, canPit: canPit, fuelControl: fuelControl,
     RULES: RULES, requiredStops: requiredStops, stintAge: stintAge, rules: rules, crewRadio: crewRadio,
+    openingLap: openingLap, ghostLevel: ghostLevel,
     collidePair: collidePair, aiDrive: aiDrive, updateLap: updateLap, resetToTrack: resetToTrack,
     finalizeLedger: finalizeLedger, cornerSpeed: cornerSpeed, clamp: clamp, wrapAng: wrapAng
   };
@@ -3245,7 +3294,11 @@ var Render = (function () {
     if (state.line && !state.line.hidden) drawLine(ctx, state.line);
     // cars
     var cars = state.cars;
-    for (i = 0; i < cars.length; i++) { var car = cars[i]; if (car.hidden) continue; drawCar(ctx, car, state.t); }
+    for (i = 0; i < cars.length; i++) {
+      var car = cars[i]; if (car.hidden || car === state.focus) continue;
+      drawCar(ctx, car, state.t, GP.ghostLevel(state.focus, car));
+    }
+    if (state.focus && !state.focus.hidden) drawCar(ctx, state.focus, state.t, 0);
     // particles
     parts.forEach(function (p) {
       var a = +Math.max(0, Math.min(1, p.l / p.m)).toFixed(3); // never 1e-7 (invalid in a CSS colour)
@@ -3334,9 +3387,10 @@ var Render = (function () {
     }
   }
 
-  function drawCar(ctx, c, t) {
+  function drawCar(ctx, c, t, fade) {
     var spr = carSprite(c.color, c.accent || '#ffffff', c.wing, c.tyre);
     ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.h);
+    if (fade) ctx.globalAlpha *= 1 - 0.25 * fade;
     ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(0.3, 0.35, 2.9, 1.05, 0, 0, 6.283); ctx.fill();
     // front tyres (steered)
     var d = c.delta || 0;
@@ -3561,6 +3615,13 @@ var View3D = (function () {
     mats.tyreRing = new THREE.MeshBasicMaterial({ color: 0xffd21f, side: THREE.DoubleSide });
     mats.rings = GP.TYRES.map(function (t) { return new THREE.MeshBasicMaterial({ color: new THREE.Color(t.col), side: THREE.DoubleSide }); });
     mats.carM = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+    // Reuse the same materials for every car and both detail levels.
+    mats.carFade = [mats.carM];
+    [0.5, 0.26, 0.12].forEach(function (alpha) {
+      var m = mats.carM.clone();
+      m.transparent = true; m.opacity = alpha; m.depthWrite = false; m.side = THREE.FrontSide;
+      mats.carFade.push(m);
+    });
     mats.rim = new THREE.MeshLambertMaterial({ color: 0x2c3038, side: THREE.DoubleSide });
     mats.rings.concat([mats.tyreRing, mats.rim]).forEach(function (m) { m.shared = true; }); // used only as colours when merging cars
     mats.shadowM = new THREE.MeshBasicMaterial({ map: mats.shadow, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
@@ -4161,6 +4222,15 @@ var View3D = (function () {
       if (hi && !e.hi) { e.hi = makeCarHi(c); scene.add(e.hi.g); }
       e.useHi = hi;
       var o = hi ? e.hi : e.lo;
+      var fade = GP.ghostLevel(focus, c);
+      if ((o.fade || 0) !== fade) {
+        o.fade = fade;
+        o.g.traverse(function (m) {
+          if (!m.isMesh) return;
+          if (m.material === mats.shadowM) m.visible = !fade;
+          else m.material = mats.carFade[fade];
+        });
+      }
       e.lo.g.visible = !hi; if (e.hi) e.hi.g.visible = hi;
       var hx = Math.cos(c.h), hz = Math.sin(c.h), i = c.idx | 0;
       var slope = (T.GR[i] || 0) * (hx * T.TX[i] + hz * T.TY[i]);
@@ -5723,7 +5793,7 @@ var TV = (function () {
     $('tvTower').classList.toggle('big', !!r && r.cars.length > 10);
     var f = r ? pickFocus(r, now) : (attract.focus && attract.t < attract.focusUntil ? attract.focus : pickAttractFocus());
     if (f) Render.follow(f, dt, W, H, 'fixed', r ? 0.8 : 0.6);
-    Render.draw(ctx, W, H, dpr, { cars: shown.cars, t: shown.t, tags: !!r, wake: null, wet: !!shown.wet });
+    Render.draw(ctx, W, H, dpr, { cars: shown.cars, focus: r ? f : null, t: shown.t, tags: !!r, wake: null, wet: !!shown.wet });
     if (r && now - evAt > 250) { evAt = now; detectEvents(r, now); }
     if (now - (frame.sndAt || 0) > 100) { frame.sndAt = now; fieldSound(shown, !!r, !!(rm && (rm.state === 'results' || !r))); }
     if (now - (frame.hpAt || 0) > 1000) { frame.hpAt = now; soundWatch(); }
@@ -5806,6 +5876,9 @@ var TV = (function () {
     $('tvRoomCode').textContent = '방 ' + r.code.toUpperCase();
     $('tvLap').textContent = r.phase === 'lights' ? '출발 준비' : 'LAP ' + lapOf(r) + ' / ' + r.laps;
     $('tvWx').hidden = !r.wet;
+    var protectedCars = st.filter(function (c) { return !c.finished && !c.hidden && GP.openingLap(c); }).length;
+    $('tvShield').hidden = !protectedCars;
+    $('tvShield').textContent = '첫 랩 충돌 보호 중 · ' + protectedCars + '대';
     var html = st.map(function (c) {
       var g;
       if (c.finished) g = core.finishGap(r, c, lead, 1);
@@ -6549,7 +6622,7 @@ var App = (function () {
       race.cars.forEach(function (o) { if (o === p || o.hidden) return; var dx = o.x - p.x, dy = o.y - p.y, lx = dx * hx + dy * hy, ly = -dx * hy + dy * hx; if (lx > 3 && lx < 48 && Math.abs(ly) < 4.2 && lx < bd) { bd = lx; best = o; } });
       if (best) { wake = { lead: best, strength: Math.min(1, (1 - p.slipF) / 0.3) }; race.slipLead = best.name; }
     }
-    Render.draw(ctx, vw, vh, dpr, { cars: race.cars, t: race.t, tags: !attract, wake: wake, wet: race.wet, line: S.rline && p && !attract && screen !== 'crew' && !p.finished && !p.inPit ? p : null });
+    Render.draw(ctx, vw, vh, dpr, { cars: race.cars, focus: attract ? null : f, t: race.t, tags: !attract, wake: wake, wet: race.wet, line: S.rline && p && !attract && screen !== 'crew' && !p.finished && !p.inPit ? p : null });
     if (p && screen === 'race' && !paused && !PD.on) Sfx.update(p, race.phase === 'race' ? p.inp.thr : (p.revThr || 0), true);
   }
 
@@ -6573,7 +6646,7 @@ var App = (function () {
     if (now - lastTower > 220) {
       lastTower = now;
       computeStandings(r);
-      var st = r.standings, lead = st[0], compact = W < 760 || H < 520, start = 0;
+      var st = r.standings, lead = st[0], compact = W <= 760 || H <= 520, start = 0;
       var rows = compact ? 5 : 8; // a window around my position in a big field
       if (st.length > rows) { start = Math.max(0, Math.min(st.length - rows, p.pos - Math.ceil(rows / 2))); }
       towerLis.forEach(function (row, i) {
@@ -6589,6 +6662,7 @@ var App = (function () {
         setC(row.li, (c === p ? 'me' : '') + (c.finished ? ' fin' : ''));
       });
       setT(hud.lapNow, Math.max(1, Math.min(r.laps, p.lap || 1)));
+      hud.lapShield.hidden = p.finished || !GP.openingLap(p);
       setT(hud.tLast, fmt(p.lastLap));
       setT(hud.tBest, fmt(p.bestLap));
       setC(hud.tBest, p.bestLap && p.bestLap === r.fastestLap ? 'p' : '');
@@ -7650,6 +7724,7 @@ var App = (function () {
     var ph = tl ? tl[3] : 0, lapNo = Math.max(1, Math.min(r.laps, c.lap || 1));
     $('cwPos').textContent = c.hidden ? '-' : 'P' + c.pos;
     $('cwLap').textContent = r.phase !== 'race' ? '출발 준비' : c.finished ? '완주' : 'LAP ' + lapNo + ' / ' + r.laps;
+    if (r.phase === 'race' && !c.finished && GP.openingLap(c)) $('cwLap').textContent += ' · 충돌 없음';
     Array.prototype.forEach.call($('cwCars').children, function (b) { var x = CW.cars[+b.dataset.i]; if (!x) return; var t2 = teamTel(r, x), p2 = t2 ? t2[3] : 0; b.querySelector('em').textContent = (x.hidden ? '-' : 'P' + x.pos) + (p2 ? ' · PIT' : x.pitReq ? ' · BOX' : ''); });
     // timing
     var vAvg = T.L / (tl && tl[2] > 20 ? tl[2] : refLap(r)), fb = 0;
@@ -8160,7 +8235,7 @@ var App = (function () {
       return;
     }
     hud = {
-      towerRows: $('towerRows'), lapNow: $('lapNow'), lapTot: $('lapTot'), tLap: $('tLap'), tLast: $('tLast'), tBest: $('tBest'),
+      towerRows: $('towerRows'), lapNow: $('lapNow'), lapTot: $('lapTot'), lapShield: $('lapShield'), tLap: $('tLap'), tLast: $('tLast'), tBest: $('tBest'),
       sec: [$('sec0'), $('sec1'), $('sec2')], spd: $('spd'), gear: $('gear'), rpm: $('rpmBar'), ersBar: $('ersBar'), ersPct: $('ersPct'),
       ers: document.querySelector('.ers'), fSlip: $('fSlip'), fTc: $('fTc'), fOff: $('fOff'), fLift: $('fLift'), fAero: $('fAero'), lights: $('lights'), banner: $('banner'), hint: $('hint'), btnResults: $('btnResults'),
       tb: { c: $('tbC'), age: $('tbAge'), wear: $('tbWear'), bar: $('tbBar'), fuel: $('tbFuel'), fl: $('tbFuelLaps'), pit: $('tbPit'), pitMsg: $('tbPitMsg'), next: $('tbNext'), msg: $('tbMsg'), pen: $('tbPen'), crew: $('tbCrew'), radio: $('tbRadio') }, tyreKey: '', radio: null
