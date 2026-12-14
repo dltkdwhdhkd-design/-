@@ -10,6 +10,7 @@
 <link rel="preload" as="image" href="art/academy.webp">
 <link rel="preload" as="font" type="font/woff2" href="art/title.woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="bonus.css">
 </head>
 <body>
 <div id="home" class="page">
@@ -39,6 +40,7 @@
     <div class="clockwrap"><div id="round"></div><div id="phase"></div><div id="timer"></div><div class="track"><i id="bar"></i></div></div>
     <button id="go" data-do="ready" class="gold">전투 시작</button>
     <div class="tools">
+      <button data-do="bag" id="bag" title="장비 가방"></button>
       <button data-do="speed" id="speed" title="연습 전투 속도">1.5×</button>
       <button data-do="book" data-icon="book" title="선생님과 조합표"></button>
       <button data-do="audio" title="효과음"></button>

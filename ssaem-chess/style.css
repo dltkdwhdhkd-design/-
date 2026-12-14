@@ -34,6 +34,4 @@ header{display:flex;gap:clamp(8px,1.4vw,28px);align-items:center;} .wordmark{dis
 @media(max-width:379px){#game header .tools [data-do=book]{display:none}.guides{gap:4px}#wallet>button svg{display:none}#unitinfo .avatar{display:none}#wallet .budget strong{font-size:1.15em}.form input{padding:10px}.mhead h2{font-size:1.26em}.profile{grid-template-columns:36% 1fr}.roster{grid-template-columns:repeat(3,1fr)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.motes{display:none}}
 
-.aliasgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.72em;margin:1em 0}.aliasgrid label{display:flex;align-items:center;gap:.65em;font-size:.84em;color:var(--muted)}.aliasgrid span{flex:1;min-width:0}.aliasgrid img{width:3.1em;height:3.1em}.aliasgrid input{display:block;width:100%;border:1px solid var(--line);border-radius:5px;padding:6px 8px;background:#041f22;color:white;font-size:16px;margin-top:4px}
-@media(max-width:490px){.aliasgrid label{font-size:11px;gap:.4em}.aliasgrid img{width:2.3em;height:2.3em}.aliasgrid input{padding:5px;font-size:16px}}
 #timer.red{color:var(--red)}

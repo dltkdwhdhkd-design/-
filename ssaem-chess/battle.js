@@ -9,24 +9,41 @@ const palette = {
 };
 
 export const T = [
-  // 이름, 과목, 역할, 칭호, 스킬, 설명, 체력, 공격력, 방어력, 최대 마나, 사거리, 초당 공격 횟수, 동작 프레임
-  ['요리장','기술가정','지원','온기의 요리장','든든한 한 끼','체력 비율이 가장 낮은 아군의 체력을 300 회복하고 4초간 공격 속도를 30% 높입니다.',590,54,22,65,3,.68,18,9,40,16],
-  ['승부사','체육','돌격','코트의 승부사','스매시','대상에게 230의 피해를 주고 1.5초간 기절시킵니다.',800,72,32,72,1,.75,16,7,36,20],
-  ['지휘자','음악','지원','전장의 지휘자','합창 지휘','5초간 아군 전체의 공격 속도를 40% 높입니다.',610,60,22,72,3,.7,18,8,40,14],
-  ['사수','수학','사격','거듭제곱의 사수','거듭제곱','대상에게 150의 피해를 줍니다. 같은 전투에서 쓸 때마다 피해가 1.5배로 커집니다.',480,67,15,79,4,.75,16,8,32,16],
-  ['설계자','수학','사격','이등분의 설계자','이등분','체력이 가장 많이 남은 적에게 현재 체력의 30%에 160을 더한 만큼 피해를 줍니다.',510,63,18,90,3,.7,18,9,40,22],
-  ['수호자','사회','탱커','세계의 수호자','모둠 활동','자신과 옆 칸의 아군에게 4초간 피해를 240 막는 보호막을 씌웁니다.',910,50,46,90,1,.6,18,9,36,14],
-  ['검객','국어','돌격','붓끝의 검객','논설문','대상에게 240의 피해를 주고 4초간 방어력을 절반으로 낮춥니다.',790,76,34,72,1,.72,16,7,36,18],
-  ['낭송가','국어','지원','운율의 낭송가','시 낭송','아군 전체의 체력을 180 회복합니다.',570,54,21,85,3,.68,18,9,44,18],
-  ['화자','영어','사격','메아리의 화자','Speak Up!','음파가 적 3명에게 차례로 튕기며 각각 180의 피해를 줍니다.',500,64,15,84,4,.74,16,7,36,16],
-  ['감독관','영어','탱커','침묵의 감독관','Listening Test','옆 칸의 모든 적에게 90의 피해를 주고 1.5초간 기절시킵니다.',915,52,45,90,1,.62,18,9,36,16],
-  ['발굴자','역사','돌격','시간의 발굴자','연표 쌓기','대상에게 150의 피해를 줍니다. 쓸 때마다 이번 전투에서 공격력이 25%씩 오릅니다.',735,70,30,58,1,.8,14,6,28,12],
-  ['연금술사','과학','사격','반응의 연금술사','화학 반응','대상과 그 옆 칸의 모든 적에게 각각 210의 피해를 줍니다.',535,61,17,93,3,.72,18,9,40,18],
-  ['방벽','과학','탱커','반작용의 방벽','작용 반작용','4초간 피해를 230 막는 보호막을 얻고 옆 칸의 모든 적에게 그 절반만큼 피해를 줍니다.',895,53,43,82,1,.65,16,7,32,12],
-  ['카드명수','일본어','사격','카드의 명수','카루타 카드','남은 체력 비율이 가장 낮은 적 3명에게 각각 165의 피해를 줍니다.',475,59,17,87,4,.79,14,6,34,14],
-].map(([name,subject,role,title,skill,desc,hp,atk,armor,mana,range,speed,attackFrames,hitFrame,skillFrames,castFrame],id)=>{
+  // 이름, 과목, 역할, 칭호, 스킬, 효과, 능력치, 기본 공격·스킬 프레임, 별칭, 장비, 기본 공격 동작, 스킬 동작
+  ['신주희','기술가정','지원','온기의 요리장','든든한 한 끼','체력 비율이 가장 낮은 아군의 체력을 300 회복하고 4초간 공격 속도를 30% 높입니다.',590,54,22,65,3,.68,18,9,40,16,
+   '요리장','대형 국자','국자를 아래에서 위로 휘저어 금빛 수프 방울을 날립니다.','국자를 머리 위에서 한 바퀴 돌린 뒤 아군에게 내밉니다.'],
+  ['장유진','체육','돌격','코트의 승부사','스매시','대상에게 230의 피해를 주고 1.5초간 기절시킵니다.',800,72,32,72,1,.75,16,7,36,20,
+   '승부사','전투 라켓','한 발 내디디며 포핸드와 백핸드를 번갈아 칩니다.','호루라기를 불고 뛰어올라 라켓으로 스매시를 날립니다.'],
+  ['김태규','음악','지원','전장의 지휘자','합창 지휘','5초간 아군 전체의 공격 속도를 40% 높입니다.',610,60,22,72,3,.7,18,8,40,14,
+   '지휘자','지휘봉과 오선 리본','지휘봉을 내리그어 분홍빛 8분음표를 날립니다.','두 팔을 크게 벌려 올린 뒤 세 박자를 지휘합니다.'],
+  ['황민지','수학','사격','거듭제곱의 사수','거듭제곱','대상에게 150의 피해를 줍니다. 같은 전투에서 쓸 때마다 피해가 1.5배로 커집니다.',480,67,15,79,4,.75,16,8,32,16,
+   '사수','삼각자 활','삼각자 활의 시위를 당겨 푸른빛 화살을 쏩니다.','활을 가로로 눕혀 빛의 고리를 지나는 굵은 화살을 쏩니다.'],
+  ['민정은','수학','사격','이등분의 설계자','이등분','체력이 가장 많이 남은 적에게 현재 체력의 30%에 160을 더한 만큼 피해를 줍니다.',510,63,18,90,3,.7,18,9,40,22,
+   '설계자','대형 컴퍼스','컴퍼스로 반원을 그려 초승달 모양의 빛을 날립니다.','두 원의 교점을 잇는 빛의 선으로 적을 가릅니다.'],
+  ['정선민','사회','탱커','세계의 수호자','모둠 활동','자신과 옆 칸의 아군에게 4초간 피해를 240 막는 보호막을 씌웁니다.',910,50,46,90,1,.6,18,9,36,14,
+   '수호자','지구본 방패와 의사봉 망치','의사봉 망치를 내려친 뒤 방패 뒤로 거둡니다.','지구본 방패를 바닥에 내리꽂아 벌집 무늬 보호막을 펼칩니다.'],
+  ['이진우','국어','돌격','붓끝의 검객','논설문','대상에게 240의 피해를 주고 4초간 방어력을 절반으로 낮춥니다.',790,76,34,72,1,.72,16,7,36,18,
+   '검객','먹물 붓 검','가로획, 세로획, 삐침을 차례로 한 획씩 긋습니다.','먹으로 원을 그린 뒤 굵은 세로획을 긋고 도장을 찍습니다.'],
+  ['장예원','국어','지원','운율의 낭송가','시 낭송','아군 전체의 체력을 180 회복합니다.',570,54,21,85,3,.68,18,9,44,18,
+   '낭송가','떠 있는 시집과 깃펜','시집 위에서 깃펜을 튕겨 빛나는 글자 조각을 날립니다.','두 손으로 시집을 받쳐 들면 책에서 빛이 나와 아군에게 뻗어 갑니다.'],
+  ['배혜진','영어','사격','메아리의 화자','Speak Up!','음파가 적 3명에게 차례로 튕기며 각각 180의 피해를 줍니다.',500,64,15,84,4,.74,16,7,36,16,
+   '화자','확성기 캐논','확성기에서 보랏빛 음파 고리 세 겹을 내보냅니다.','확성기에 모인 빛이 말풍선 모양의 음파로 터져 나옵니다.'],
+  ['김혜진','영어','탱커','침묵의 감독관','Listening Test','옆 칸의 모든 적에게 90의 피해를 주고 1.5초간 기절시킵니다.',915,52,45,90,1,.62,18,9,36,16,
+   '감독관','스피커 타워 방패','한 발 앞으로 나서며 스피커 방패로 적을 밀칩니다.','조용히 하라는 손짓 뒤 방패를 바닥에 내리꽂아 음파를 퍼뜨립니다.'],
+  ['변하다','역사','돌격','시간의 발굴자','연표 쌓기','대상에게 150의 피해를 줍니다. 쓸 때마다 이번 전투에서 공격력이 25%씩 오릅니다.',735,70,30,58,1,.8,14,6,28,12,
+   '발굴자','쌍 청동 단검','청동빛 궤적이 엇갈려 X자를 그립니다. 피해는 한 번만 줍니다.','앞으로 돌진한 뒤 두 단검을 교차해 들어 올리면 빛의 띠가 쌓입니다.'],
+  ['안정효','과학','사격','반응의 연금술사','화학 반응','대상과 그 옆 칸의 모든 적에게 각각 210의 피해를 줍니다.',535,61,17,93,3,.72,18,9,40,18,
+   '연금술사','둥근바닥 플라스크와 시험관 벨트','왼손으로 벨트에서 시험관 한 개를 뽑아 던집니다.','플라스크에 노란 액체를 붓고 흔든 뒤 던지면 떨어진 자리에서 폭발합니다.'],
+  ['이상조','과학','탱커','반작용의 방벽','작용 반작용','4초간 피해를 230 막는 보호막을 얻고 옆 칸의 모든 적에게 그 절반만큼 피해를 줍니다.',895,53,43,82,1,.65,16,7,32,12,
+   '방벽','양손 전자석 건틀릿','오른손과 왼손을 번갈아 뻗으며 하늘색 전기 잔상을 남깁니다.','가슴 앞에서 두 건틀릿을 맞부딪친 뒤 팔을 X자로 교차해 버팁니다.'],
+  ['야기우라','일본어','사격','카드의 명수','카루타 카드','남은 체력 비율이 가장 낮은 적 3명에게 각각 165의 피해를 줍니다.',475,59,17,87,4,.79,14,6,34,14,
+   '카드명수','히라가나 카루타 카드','카드 한 장을 던지면 공중에 떠 있던 카드가 빈자리를 채웁니다.','머리 위로 떠오른 카드 세 장이 서로 다른 적을 향해 날아갑니다.'],
+].map(([name,subject,role,title,skill,desc,hp,atk,armor,mana,range,speed,attackFrames,hitFrame,skillFrames,castFrame,
+        alias,weapon,attackDesc,motionDesc],id)=>{
   const [color,light,dark]=palette[subject];
-  return {id,name,subject,role,title,skill,desc,color,light,dark,hp,atk,armor,mana,range,speed,attackFrames,hitFrame,skillFrames,castFrame};
+  const subjectLabel=subject==='일본어'?'일본어 원어민':subject;
+  return {id,name,subject,subjectLabel,role,title,skill,desc,alias,weapon,attackDesc,motionDesc,
+    color,light,dark,hp,atk,armor,mana,range,speed,attackFrames,hitFrame,skillFrames,castFrame};
 });
 
 export const TRAITS = [
@@ -70,6 +87,20 @@ export const PERKS = [
   ['pierce','핵심 정리','기본 공격이 상대 방어력의 65%를 무시합니다.'],
   ['rescue','보충 수업','선생님마다 체력이 40% 아래로 떨어지면 최대 체력의 24%를 한 번 회복합니다.'],
 ].map(([id,name,desc])=>({id,name,desc}));
+
+// 수업 장비는 고유 소품 및 팀 전체에 적용되는 연수와 별도로 장착한 선생님에게만 적용된다.
+export const ITEMS = [
+  ['lunch','영양 도시락','최대 체력 +18%','heart','#e97872',{hp:.18}],
+  ['cover','두꺼운 책표지','방어력 +24','shield','#70a6ee',{armor:24}],
+  ['marker','채점 펜','공격력 +18%','sword','#f28d5b',{atk:.18}],
+  ['watch','스톱워치','공격 속도 +18%','timer','#45c8c3',{speed:.18}],
+  ['note','예습 노트','전투 시작 시 마나 +24','book','#9b95ed',{start:24}],
+  ['lens','정밀 돋보기','치명타 확률 +22%p','aim','#e78ec0',{crit:.22}],
+  ['badge','반장 배지','전투 시작 시 10초간 최대 체력의 18%만큼 보호막','star','#efbf58',{barrier:.18}],
+  ['flash','암기 카드','기본 공격마다 마나 +4','lightning','#88cb78',{focus:4}],
+].map(([id,name,desc,icon,color,stats])=>({id,name,desc,icon,color,stats}));
+
+export const itemById=id=>ITEMS.find(item=>item.id===id);
 
 export const MONSTERS = Object.fromEntries([
   ['doze','졸음 구름','#93A9BD',280,30,8,1,.61,14,7],
@@ -130,23 +161,25 @@ function team(player) {
 function spawn(s,side,p,card,uid) {
   const {id,star=1}=card;
   const data=id<0?MONSTERS[id]:T[id];
+  const gear=id>=0&&card.item?itemById(card.item):undefined;
+  const bonus=gear?.stats;
   const {b,perks}=s;
   const has=id=>perks.has(id);
   const combo=i=>b[i]>=2&&TRAITS[i].ids.includes(id);
   const scale=star===3?3.24:star===2?1.8:1;
-  const maxHp=Math.round(data.hp*scale*(1+(b[4]>=2 ? 0.15 : 0)+(combo(9) ? 0.3 : 0)+(has('health') ? 0.18 : 0)));
+  const maxHp=Math.round(data.hp*scale*(1+(b[4]>=2 ? 0.15 : 0)+(combo(9) ? 0.3 : 0)+(has('health') ? 0.18 : 0)+(bonus?.hp||0)));
   const maxMp=Math.ceil(data.mana*(combo(7) ? 0.6 : 1));
   const cell=side?27-p:28+p;
   return {
-    uid,side,id,star,data,perks,cell,origin:cell,moveEnd:0,hp:maxHp,maxHp,maxMp,
-    mp:Math.min(maxMp, (b[0]>=2?40:0)+(has('start')?32:0)),
-    atk:Math.round(data.atk*scale)*(1+(combo(6) ? 0.35 : 0)+(has('power') ? 0.22 : 0)),
-    armor:data.armor+(combo(9)?15:0)+(has('armor')?22:0),
-    crit:Math.min(1,(b[1]>=2 ? 0.35 : 0)+(combo(10) ? 0.4 : 0)+(has('crit') ? 0.27 : 0)),
+    uid,side,id,star,data,perks,gear,cell,origin:cell,moveEnd:0,hp:maxHp,maxHp,maxMp,
+    mp:Math.min(maxMp, (b[0]>=2?40:0)+(has('start')?32:0)+(bonus?.start||0)),
+    atk:Math.round(data.atk*scale)*(1+(combo(6) ? 0.35 : 0)+(has('power') ? 0.22 : 0)+(bonus?.atk||0)),
+    armor:data.armor+(combo(9)?15:0)+(has('armor')?22:0)+(bonus?.armor||0),
+    crit:Math.min(1,(b[1]>=2 ? 0.35 : 0)+(combo(10) ? 0.4 : 0)+(has('crit') ? 0.27 : 0)+(bonus?.crit||0)),
     power:1+(b[3]>=3 ? 0.4 : b[3]>=2 ? 0.2 : 0)+(has('magic') ? 0.25 : 0),
-    rate:1+(b[2]>=3 ? 0.35 : b[2]>=2 ? 0.15 : 0)+(combo(8) ? 0.4 : 0)+(has('haste') ? 0.2 : 0),
+    rate:1+(b[2]>=3 ? 0.35 : b[2]>=2 ? 0.15 : 0)+(combo(8) ? 0.4 : 0)+(has('haste') ? 0.2 : 0)+(bonus?.speed||0),
     rescued:false,song:0,soup:0,stun:0,broken:0,guard:combo(11),shield:0,layers:[],
-    casts:0,target:null,active:null,attackReady:0,
+    casts:0,swings:0,target:null,active:null,attackReady:0,
   };
 }
 
@@ -214,7 +247,7 @@ export function fight(a,b,seed=1,record=true) {
     frames.push({t:tick/60,units:units.map(u=>{
       const {uid,id,star,side,cell,origin,hp,maxHp,mp,maxMp,shield}=u;
       const y=row(cell), x=cell%7, f=Math.max(0,(u.moveEnd-tick)/STEP);
-      return {uid,id,star,side,x,y,hp,maxHp,mp,maxMp,shield,
+      return {uid,id,star,side,x,y,hp,maxHp,mp,maxMp,shield,...(u.gear?{item:u.gear.id}:{}),
         px:px(cell)+(px(origin)-px(cell))*f, py:y+(row(origin)-y)*f,
         moving:f>0&&hp>0,stunned:u.stun>tick,boosted:u.soup>tick||u.song>tick||u.id===10&&u.casts>0,
         broken:u.broken>tick};
@@ -355,7 +388,8 @@ export function fight(a,b,seed=1,record=true) {
     let targets=skill ? skillTargets(u,target,armies[u.side].filter(v=>v.hp>0),foes) : [target];
     const event=emit(type,u,targets[0]||target,0,record?{
       delay:windup/60,flight:flight/60,duration:length/60,interval:interval/60,
-      targets:targets.map(v=>v.uid)
+      // 중단된 동작은 차례를 넘기지 않는다. 아군 대상 스킬도 적을 향한 방향은 따로 보관한다.
+      variant:skill?u.casts:u.swings,aim:target.uid,targets:targets.map(v=>v.uid)
     }:null);
     const action={type,event};
     u.active=action;
@@ -378,6 +412,7 @@ export function fight(a,b,seed=1,record=true) {
         }
         targets=skillTargets(u,focus,armies[u.side].filter(v=>v.hp>0),alive);
         if(record) {
+          event.aim=focus?.uid??target.uid;
           event.targets=targets.map(v=>v.uid);
           event.to=event.targets[0]??u.uid;
         }
@@ -388,9 +423,10 @@ export function fight(a,b,seed=1,record=true) {
           if(record) event.cancelAt=tick/60;
           return;
         }
+        u.swings++;
         const crit=rand()<u.crit;
         const amount=u.atk*(crit?1.8:1);
-        charge(u,u.perks.has('focus')?23:18);
+        charge(u,(u.perks.has('focus')?23:18)+(u.gear?.stats.focus||0));
         later(flight,()=>damage(u,target,amount,false,crit));
       }
     });
@@ -401,6 +437,7 @@ export function fight(a,b,seed=1,record=true) {
     u.baseAtk=u.atk;
     if(u.guard) barrier(u,u,u.maxHp*.3,8);
     if(u.perks.has('barrier')) barrier(u,u,u.maxHp*.21,10);
+    if(u.gear?.stats.barrier) barrier(u,u,u.maxHp*u.gear.stats.barrier,10);
     wake(u,0);
   }
 

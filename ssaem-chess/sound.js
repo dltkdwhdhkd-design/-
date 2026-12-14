@@ -1,5 +1,6 @@
-// 쌤토체스 · 48 kHz mono samples made in memory, then placed across the board in stereo.
-// No network requests or prerecorded voices. The cache holds one buffer per articulation.
+// 쌤토체스 · 48 kHz mono Ogg Vorbis cues, panned in stereo across the board.
+// Synthesise missing cues until each original recording has decoded.
+const banks = ['common','m01-t02','t03-t06','t07-t10','t11-t14']
 const RATE = 48000, TAU = Math.PI * 2
 // One cycle shared across all oscillators. Synthesis happens on the UI thread.
 const sine = Float32Array.from({length:32768},(_,i)=>Math.sin(TAU*i/32768))
@@ -313,6 +314,29 @@ export class Sound {
     this.muted=false
     this.stop()
   }
+  async _loadBank(name){
+    // A single JSON line of [cue key, byte length] pairs precedes complete Ogg streams.
+    const response=await fetch(new URL('./sfx/'+name+'.bin',import.meta.url))
+    if(!response.ok)return
+    const data=await response.arrayBuffer(), bytes=new Uint8Array(data)
+    const end=bytes.indexOf(10)
+    if(end<0)return
+    const index=JSON.parse(new TextDecoder().decode(bytes.subarray(0,end)))
+    let offset=end+1
+    // Allow one asynchronous decode per bank at a time. A bad clip falls back alone.
+    for(const [key,size] of index){
+      if(this.ctx.state==='closed'||!Number.isInteger(size)||size<1||offset+size>data.byteLength)return
+      const clip=data.slice(offset,offset+size)
+      offset+=size
+      try {
+        const buffer=await this.ctx.decodeAudioData(clip)
+        if(!buffer?.length)continue
+        // The T10 skill file had its 150 ms opening rest trimmed. The synth still has it.
+        if(key==='skill/9/0')this.delayedSkill=buffer
+        this.cache.set(key,buffer)
+      } catch { /* Keep this cue available through patch(). */ }
+    }
+  }
   unlock(){
     if(this.muted)return
     try {
@@ -331,6 +355,9 @@ export class Sound {
         limiter.connect(ctx.destination)
         this.master=master
         this.ctx=ctx
+        if(ctx.decodeAudioData && globalThis.document?.createElement('audio').canPlayType('audio/ogg; codecs="vorbis"')){
+          this.loading=Promise.allSettled(banks.map(name=>this._loadBank(name)))
+        }
         if(globalThis.requestIdleCallback){
           const keys=['buy','move','roll','xp','sell','battle','round','win','lose','star2','star3','champion']
           const prepare=deadline=>{
@@ -353,7 +380,8 @@ export class Sound {
   ui(key){
     if(!this.muted)this._voice({kind:'ui',id:key,volume:uiGain[key]??.59,variant:0,rate:1,pan:0})
   }
-  _sample({kind,id,variant}){
+  _sample({kind,id,variant=0}){
+    if(kind==='impact'&&(id===8||id===13))variant%=3
     const key=kind+'/'+id+'/'+variant
     if(!this.cache.has(key))this.cache.set(key,patch(this.ctx,kind,id,variant))
     return this.cache.get(key)
@@ -377,7 +405,8 @@ export class Sound {
     const voice={src,gain,ui:cue.kind==='ui'}
     this.voices.add(voice)
     src.onended=()=>this.voices.delete(voice)
-    src.start()
+    if(buffer===this.delayedSkill)src.start(ctx.currentTime+.15)
+    else src.start()
   }
   _fade(all=false){
     for(const v of this.voices)if(all||!v.ui){

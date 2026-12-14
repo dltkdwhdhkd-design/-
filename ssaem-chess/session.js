@@ -2,7 +2,7 @@
 // during preparation. Battles send formations and seeds, never frame streams.
 import {Room} from './net.js';
 import {fight} from './battle.js';
-import {create,action,startBattle,finishBattle,nextRound,fastForward} from './game.js';
+import {create,action,startBattle,finishBattle,nextRound,fastForward,advanceCarousel,CAROUSEL_TIME} from './game.js';
 
 const random=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 const clock=()=>performance.now()/1000;
@@ -71,7 +71,8 @@ export class Session {
       this.sync();return;
     }
     if(idx<1||!this.members[idx].active)return;
-    if(data.op==='act'&&this.match&&data.round===this.match.round&&data.epoch===this.epoch){
+    if(data.op==='act'&&this.match&&data.round===this.match.round&&data.epoch===this.epoch&&
+      (data.phase==null||data.phase===this.match.phase)){
       const error=this.perform(idx,data.cmd);
       if(error)this.room.send(key,{op:'error',msg:error});
     }
@@ -97,11 +98,12 @@ export class Session {
         if(!i||!m.active)return;
         let g=null;
         if(this.match){
-          const {players,round,phase,winner,pve,pairs}=this.match;
-          g={round,phase,winner,pve,pairs,players:players.map((p,j)=>{
-            const {name,hp,level,perks,board,rank,streak,ready,bot,last,wins}=p;
-            const pub={name,hp,level,perks,board,rank,streak,ready,bot,last,wins};
-            if(i===j)Object.assign(pub,{choices:p.choices,shop:p.shop,locked:p.locked,gold:p.gold,xp:p.xp,bench:p.bench,income:p.income});
+          const {players,round,phase,winner,pve,pairs,carousel}=this.match;
+          g={round,phase,winner,pve,pairs,carousel,players:players.map((p,j)=>{
+            const {name,hp,level,perks,board,rank,streak,ready,bot,last,wins,pick,incomeBuff}=p;
+            const pub={name,hp,level,perks,board,rank,streak,ready,bot,last,wins,pick,incomeBuff};
+            if(i===j)Object.assign(pub,{choices:p.choices,shop:p.shop,locked:p.locked,gold:p.gold,xp:p.xp,bench:p.bench,
+              income:p.income,locks:p.locks,items:p.items,incomeChoices:p.incomeChoices,freeRolls:p.freeRolls});
             return pub;
           })};
         }
@@ -116,8 +118,9 @@ export class Session {
     if(!this.members.length)this.members=[{key:'self',name:'나',active:true}];
     if(this.mode==='host'&&this.members.length<2){this.notify('친구가 한 명 이상 참가해야 시작할 수 있어요.');return}
     this.epoch++;
-    this.match=create(this.members.map(m=>m.name),random(),this.fill);
-    this.prep();
+    this.match=create(this.members.map(m=>m.name),random(),this.fill,true);
+    this.setClock(CAROUSEL_TIME);
+    this.sync();
   }
   setClock(total){this.total=total;this.anchor=clock();this.paused=false;}
   rateForPhase(){return this.match?.phase==='battle'?this.rate:1}
@@ -132,27 +135,31 @@ export class Session {
     const t=this.elapsed();this.rate=this.rate===1.5?3:this.rate===3?1:1.5;
     this.anchor=clock()-t/this.rateForPhase();this.change('state');
   }
-  prep(){
-    const p=this.match.players.find(p=>p.choices.length&&p.hp>0);
-    this.setClock(this.roundTime+(p?10:0));this.sync();
+  prep(fx){
+    const p=this.match.players.find(p=>(p.choices.length||p.incomeChoices.length)&&p.hp>0);
+    this.setClock(this.roundTime+(p?10:0));this.sync(fx);
   }
   command(cmd){
     if(!this.match||this.paused)return;
     if(this.mode==='guest'){
-      if(!this.room.send('host',{op:'act',round:this.match.round,epoch:this.epoch,cmd}))this.notify('방장에게 다시 연결하고 있습니다.');
+      if(!this.room.send('host',{op:'act',round:this.match.round,phase:this.match.phase,epoch:this.epoch,cmd}))this.notify('방장에게 다시 연결하고 있습니다.');
     }else {
       const e=this.perform(0,cmd);if(e)this.notify(e);
     }
   }
   perform(i,cmd){
     const g=this.match,p=g.players[i];
-    if(g.phase!=='prep'||this.elapsed()>=this.total)return '준비 시간이 끝났습니다.';
-    let id=cmd?.type==='buy'?p.shop[cmd.i]:null;
+    if(!['prep','carousel'].includes(g.phase)||this.elapsed()>=this.total)return '선택 시간이 끝났습니다.';
+    const opening=g.phase==='carousel';
+    const slot=Number.isInteger(cmd?.i)?cmd.i:null;
+    const id=cmd?.type==='buy'&&slot!=null?p.shop[slot]:null;
     const count=s=>p.board.concat(p.bench).filter(u=>u&&u.id===id&&u.star===s).length;
     let up=id!=null&&count(1)===2?(count(2)===2?3:2):0;
     const err=action(g,i,cmd);
     if(err)return err;
-    this.sync({i,key:up?'star'+up:cmd.type,id,up});
+    const fx={i,key:up?'star'+up:cmd.type,id,up,slot};
+    if(opening&&g.phase==='prep')return this.prep(fx);
+    this.sync(fx);
     if(cmd.type==='ready'&&g.players.every(q=>q.ready||q.bot||!q.hp))this.begin();
   }
   begin(){
@@ -171,7 +178,15 @@ export class Session {
   }
   advance(){
     const g=this.match;
-    if(this.closed||this.mode==='guest'||this.paused||!g||g.phase==='end'||this.elapsed()<this.total)return;
+    if(this.closed||this.mode==='guest'||this.paused||!g||g.phase==='end')return;
+    if(g.phase==='carousel'){
+      if(advanceCarousel(g,this.elapsed())){
+        if(g.phase==='prep')this.prep();
+        else this.sync();
+      }
+      return;
+    }
+    if(this.elapsed()<this.total)return;
     if(g.phase==='prep')this.begin();
     else if(g.phase==='battle'){
       finishBattle(g);
