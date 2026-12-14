@@ -530,7 +530,7 @@ document.addEventListener('click',async e=>{
   if(a==='leave')return leave();
   if(a==='begin'||a==='again'){session.start();return}
   if(a==='invite'){
-    const url=new URL(location.href);url.search='';url.hash='';url.searchParams.set('room',session.code);
+    const url=new URL(location.href);url.search='';url.hash='';url.searchParams.set('room',session.code);url.searchParams.set('v','online1');
     try{await navigator.clipboard.writeText(url.toString());notify('초대 링크를 복사했어요.',false)}
     catch{notify('방 코드 '+session.code+'를 알려 주세요.',false)}return;
   }

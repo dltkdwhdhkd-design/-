@@ -1,3 +1,4 @@
+import {Relay} from './relay.js';
 // A single host owns the game. Guest transport IDs never carry a nickname.
 // Only a room address and random signalling IDs are needed to set up WebRTC.
 // Same-browser players can also meet on a local BroadcastChannel.
@@ -36,6 +37,7 @@ export class Room {
   join(code) { this._start(code, false); }
 
   send(id, payload) {
+    if(this.relay)return this.relay.send(id,payload);
     const link = this.links.get(id);
     if (!link || this.done) return false;
     const n = link.tx + 1;
@@ -51,6 +53,7 @@ export class Room {
   destroy() {
     if (this.done) return;
     this.done = true;
+    this.relay?.close();
     removeEventListener('pagehide', this.pageLeave);
     globalThis.document?.removeEventListener('visibilitychange', this.wake);
     clearInterval(this.clock);
@@ -125,6 +128,12 @@ export class Room {
 
   _begin() {
     if (this.done) return;
+    // The published game always uses HTTPS, including classmates on the
+    // same Wi-Fi. No device-to-device route, UDP or local discovery required.
+    if (['dltkdwhdhkd-design.github.io','ssaem-chess-rooms.kittien.chatgpt.site'].includes(globalThis.location?.hostname)) {
+      this.relay=new Relay(this);
+      return;
+    }
     try {
       this.bc = new BroadcastChannel(this.addr);
       this.bc.onmessage = e => this._local(e.data);
