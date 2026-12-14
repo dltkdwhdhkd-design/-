@@ -281,12 +281,33 @@ function hire(p,id,reward){
     if (slot < 0 || slot >= B || matching[0] < B) slot = matching[0];
   }
 }
+// A student can send several clicks before receiving the next host state.
+// Bind each click only to the visible slots it uses. Actions on different
+// cards remain independent, even if the rest of the board has changed.
+export function actionTarget(p,a) {
+  const unit=i=>{
+    const u=valid(i)&&get(p,i);
+    return u?[u.id,u.star,u.item,u.item2]:null;
+  };
+  switch(a?.type){
+    case 'buy': return JSON.stringify(p.shop[a.i]??null);
+    case 'lock': return a.i===undefined?JSON.stringify([p.locked,p.shop]):
+      JSON.stringify([p.shop[a.i],p.locks[a.i]]);
+    case 'move': return JSON.stringify([unit(a.from),unit(a.to)]);
+    case 'sell': case 'unequip': return JSON.stringify(unit(a.i));
+    case 'equip': return JSON.stringify([p.items[a.i],unit(a.to)]);
+    case 'roll': return JSON.stringify([p.freeRolls,p.shop]);
+    case 'ready': return String(p.ready);
+  }
+}
 export function action(g, index, a, elapsed = g.draft?.start) {
   if (!valid(index, g.players.length) || !a || typeof a !== 'object') return '잘못된 요청입니다.';
   const p = g.players[index];
   if (p.hp <= 0 || p.rank) return '관전 중입니다.';
   if (g.phase === 'carousel') return pursue(g,index,a,elapsed);
   if (g.phase !== 'prep') return '준비 시간에만 할 수 있어요.';
+  if (a.expected !== undefined && a.expected !== actionTarget(p,a))
+    return '선택한 칸의 상태가 바뀌었어요. 다시 확인해 주세요.';
   if (a.type === 'ready') {
     p.ready = !p.ready;
     return;
@@ -356,6 +377,7 @@ export function action(g, index, a, elapsed = g.draft?.start) {
       return;
     case 'lock':
       if (a.i === undefined) {
+        if (!p.locked && p.shop.every(id=>id==null)) return '잠글 선생님이 없습니다.';
         p.locked = !p.locked;
       } else {
         if (!valid(a.i,p.shop.length) || p.shop[a.i] == null) return '상점의 선생님을 골라 주세요.';
@@ -730,7 +752,7 @@ export function nextRound(g) {
     p.gold += p.income;
     p.freeRolls = p.incomeBuff === 'coupon' ? 1 : 0;
     gainXP(p, 2);
-    if (!p.locked) roll(p);
+    if (!p.locked || p.shop.every(id=>id==null)) roll(p);
     p.locked = false;
     p.ready = p.bot;
     if (TRAINING.includes(g.round)) {

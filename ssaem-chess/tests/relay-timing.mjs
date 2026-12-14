@@ -42,3 +42,37 @@ rx.links.get(ids[2]).last-=23000;
 await rx.pump();
 assert.deepEqual(dropped,[ids[2]]);
 console.log('16번 좌석 입장 중 선택, 전송 대기 중인 연결 확인, 실제 연결 만료 검증 완료');
+
+// A phone can sleep after sending its join, before receiving the first state.
+// The host expires the link after 19 s. An old reply must not mark it online.
+for(const confirmed of [undefined,false]){ // first join / returning student
+  for(const inFlight of [false,true]){
+    const oldTab=token(101),received=[],ops=[],now=performance.now();
+    const guest=Object.assign(Object.create(Relay.prototype),{
+      host:false,rid:token(60),tab:oldTab,confirmed,after:0,failures:0,
+      good:now,started:now,pulse:now,lastReply:Date.now()-(inFlight?0:23000),
+      out:[],flight:[],links:new Map([['host',{tab:oldTab}]]),schedule(){},
+      room:{_status(){},onOpen:key=>guest.send(key,{op:'join',seat:15}),
+        onData:(_,msg)=>received.push(msg.seat)},
+      async post(op){
+        ops.push(op);
+        if(op==='join')return {ok:true,rid:this.rid,cursor:1,msgs:[]};
+        const stale=this.tab===oldTab;
+        if(inFlight&&stale){this.good-=23000;this.lastReply-=23000}
+        return {ok:true,msgs:[{seq:stale?1:2,from:'host',
+          data:[this.tab,{op:'state',seat:stale?0:15}]}]};
+      }
+    });
+    await guest.pump();
+    if(inFlight)await guest.pump();
+    assert.deepEqual(received,[]);
+    assert.ok(!guest.confirmed);
+    assert.notEqual(guest.tab,oldTab);
+    assert.equal(ops.at(-1),'join');
+    assert.deepEqual(guest.out[0].data,[guest.tab,{op:'join',seat:15}]);
+    await guest.pump();
+    assert.equal(guest.confirmed,true);
+    assert.deepEqual(received,[15]);
+  }
+}
+console.log('최초 입장과 재접속 중 절전 복귀, 지연된 응답 무시 및 16번 자리 복구 검증 완료');

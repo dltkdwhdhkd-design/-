@@ -122,20 +122,10 @@
 자동 검증은 Node.js 22.18 이상에서 실행할 수 있습니다. 게임 이용자는 브라우저만 있으면 됩니다.
 
 ```sh
-node tests/battle.mjs
-node tests/game.mjs
-node tests/roster.mjs
-node tests/opening.mjs
-node tests/turn-session.mjs
-node tests/room-final.mjs
-node tests/scorecard.mjs
-node tests/bonuses.mjs
-node tests/tactics.mjs
-node tests/board.mjs
-node tests/damage.mjs
-node tests/shooters.mjs
-node tests/dual-items.mjs
-node tests/motions.mjs
+for test_file in tests/*.mjs
+do
+  node "$test_file" || exit 1
+done
 python3 -m http.server 8080
 ```
 

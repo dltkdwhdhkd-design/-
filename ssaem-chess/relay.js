@@ -113,7 +113,7 @@ export class Relay {
     // already evicted its heartbeat. Re-register even after a clean HTTP
     // response. Old purchases/seat moves must not replay in a later round.
     let gap=Math.max(time()-this.good,Date.now()-this.lastReply);
-    if(!this.host&&this.rid&&this.confirmed&&(gap>12000||this.failures&&gap>3500)){
+    if(!this.host&&this.rid&&!this.reopen&&(gap>12000||this.confirmed&&this.failures&&gap>3500)){
       this.confirmed=false;this.started=time();
       this.out=[];this.flight=[];this.tab=token();
       this.links.clear();
@@ -159,7 +159,7 @@ export class Relay {
       if(op==='join'&&(this.rid||this.room.ticket?.rid)&&reply.rid!==(this.rid||this.room.ticket?.rid)){
         return this.fail('이전 방은 종료됐습니다. 새로 참가하려면 방 코드를 입력하세요.','expired');
       }
-      const slept=!this.host&&this.confirmed&&op==='sync'&&Math.max(time()-this.good,Date.now()-this.lastReply)>12000;
+      const slept=!this.host&&op==='sync'&&Math.max(time()-this.good,Date.now()-this.lastReply)>12000;
       this.failures=0;this.flight=[];
       if(slept){delay=0;return}
       this.good=time();this.lastReply=Date.now();this.reopen=false;

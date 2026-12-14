@@ -308,3 +308,27 @@ for(const n of [15,16]){
   assert.deepEqual(out.map(p=>p.rank),[16,15,14,13,12,11]);
 }
 console.log('교사 19명, 시너지 19종, 적중 시점, 20라운드와 방장 종료, 16인 회전판·대진 검증 완료');
+
+// A different skill target must also drive the model's turn and gaze.
+{
+  function side(list,perks=[]){
+    const board=Array(28).fill(null);
+    for(const [slot,id,star=1,item] of list)board[slot]={id,star,item};
+    return {board,perks};
+  }
+  const split=fight(side([[3,4,1,'note']],['start']),side([[5,2],[0,5,2]],['start']),1);
+  const cards=fight(side([[10,7,2],[13,4],[16,13,2,'note'],[18,1,2],[27,7]]),
+    side([[0,17,2],[7,7],[16,11,2],[18,7,2],[21,9]]),6);
+  for(const [r,id] of [[split,4],[cards,13]]){
+    const casts=r.events.filter(e=>e.id===id&&e.type==='skill'&&e.cancelAt==null);
+    assert(casts.length>0);
+    for(const cast of casts)assert.equal(cast.aim,cast.targets[0]);
+  }
+  assert.equal(stats(5,10,14)[2].hp,1024);
+  for(const [id,expected] of [[9,104],[11,242],[14,242]]){
+    const r=fight(side([[3,id,1,'charm']]),{...side([[3,5]]),practice:true},1);
+    const effect=r.events.find(e=>e.from===0&&(e.type==='shield'||e.type==='hit'&&e.skill));
+    assert.equal(effect.value,expected);
+  }
+}
+console.log('Targeted skill facing and half-up percentage bonuses OK');

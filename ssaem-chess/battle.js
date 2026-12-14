@@ -250,6 +250,9 @@ function team(player,practice=false) {
   return {board,b:traits(board),perks:new Set(player.perks||[]),tactic:player.tactic};
 }
 
+// Percentage bonuses can leave an exact half one floating-point step low
+// (890 × 1.15). Correct only that representation error before rounding.
+const roundStat=n=>Math.round(n+Math.abs(n)*Number.EPSILON*4);
 function spawn(s,side,p,card,uid) {
   const {id,star=1}=card;
   const data=id<0?MONSTERS[id]:T[id];
@@ -264,7 +267,7 @@ function spawn(s,side,p,card,uid) {
   // mirrored team. Walking during the fight never changes this bonus.
   const geometry=combo(14),front=row(p)<2;
   const scale=star===3?3.24:star===2?1.8:1;
-  const maxHp=s.practice?5000:Math.round(data.hp*scale*(1+(b[4]>=2 ? 0.15 : 0)+(combo(9) ? 0.3 : 0)+(has('health') ? 0.18 : 0)+(bonus.hp||0)));
+  const maxHp=s.practice?5000:roundStat(data.hp*scale*(1+(b[4]>=2 ? 0.15 : 0)+(combo(9) ? 0.3 : 0)+(has('health') ? 0.18 : 0)+(bonus.hp||0)));
   const maxMp=s.practice?0:Math.ceil(data.mana*(combo(7) ? 0.6 : 1));
   const cell=side?27-p:28+p;
   return {
@@ -272,7 +275,7 @@ function spawn(s,side,p,card,uid) {
     lane:laneOf(p%7),depth:row(p),
     mp:Math.min(maxMp, (data.startMp||0)+(b[0]>=2?40:0)+(has('start')?32:0)+(bonus.start||0)+(combo(13)?18:0)),
     mpGain:(data.mpGain||0)+(has('focus')?5:0)+(bonus.focus||0)+(combo(15)?4:0),
-    atk:Math.round(data.atk*scale)*(1+(combo(6) ? 0.35 : 0)+(has('power') ? 0.22 : 0)+(bonus.atk||0)+(geometry&&!front ? .12 : 0)),
+    atk:roundStat(data.atk*scale)*(1+(combo(6) ? 0.35 : 0)+(has('power') ? 0.22 : 0)+(bonus.atk||0)+(geometry&&!front ? .12 : 0)),
     armor:s.practice?30:data.armor+(combo(9)?15:0)+(has('armor')?22:0)+(bonus.armor||0)+(geometry&&front?16:0),
     crit:Math.min(1,(b[1]>=2 ? 0.35 : 0)+(combo(10) ? 0.4 : 0)+(has('crit') ? 0.27 : 0)+(bonus.crit||0)),
     critDamage:b[1]>=4&&data.subject==='수학'?2.2:1.8,
@@ -391,7 +394,7 @@ export function fight(a,b,seed=1,record=true) {
   function barrier(u,v,amount,seconds) {
     if(v.hp<=0) return;
     const before=v.shield;
-    const value=Math.round(amount);
+    const value=roundStat(amount);
     const layer={left:value,end:tick+60*seconds};
     v.layers.push(layer);
     v.layers.sort((a,b)=>a.end-b.end);
@@ -407,7 +410,7 @@ export function fight(a,b,seed=1,record=true) {
   }
   function heal(u,v,amount) {
     if(v.hp<=0) return;
-    const gain=Math.min(v.maxHp-v.hp,Math.round(amount));
+    const gain=Math.min(v.maxHp-v.hp,roundStat(amount));
     if(gain>0) {
       const before=v.hp;
       v.hp+=gain;
@@ -436,7 +439,7 @@ export function fight(a,b,seed=1,record=true) {
     }
     const hpBefore=v.hp,shieldBefore=v.shield;
     const armor=v.armor*(v.broken>tick ? 0.5 : 1)*(!skill&&u.perks.has('pierce') ? 0.35 : 1);
-    const raw=Math.max(1,Math.round(amount*(skill?1:100/(100+armor))));
+    const raw=Math.max(1,roundStat(amount*(skill?1:100/(100+armor))));
     let loss=raw;
     while(v.layers.length&&loss>0) {
       const l=v.layers[0], blocked=Math.min(l.left,loss);
@@ -596,10 +599,11 @@ export function fight(a,b,seed=1,record=true) {
     const interval=skill&&u.id===8?7:0;
     const type=skill?'skill':'attack';
     let targets=skill ? skillTargets(u,target,armies[u.side].filter(v=>v.hp>0),foes) : [target];
+    const aimAtSkill=skill&&(u.id===4||u.id===13||u.id===15);
     const event=emit(type,u,targets[0]||target,0,record?{
       delay:windup/60,flight:flight/60,duration:length/60,interval:interval/60,
       // 중단된 동작은 차례를 넘기지 않는다. 아군 대상 스킬도 적을 향한 방향은 따로 보관한다.
-      variant:skill?u.casts:u.swings,aim:skill&&u.id===15?targets[0].uid:target.uid,targets:targets.map(v=>v.uid)
+      variant:skill?u.casts:u.swings,aim:aimAtSkill?targets[0].uid:target.uid,targets:targets.map(v=>v.uid)
     }:null);
     const action={type,event};
     u.active=action;
@@ -622,7 +626,7 @@ export function fight(a,b,seed=1,record=true) {
         }
         targets=skillTargets(u,focus,armies[u.side].filter(v=>v.hp>0),alive);
         if(record) {
-          event.aim=u.id===15?targets[0].uid:focus?.uid??target.uid;
+          event.aim=aimAtSkill?targets[0].uid:focus?.uid??target.uid;
           event.targets=targets.map(v=>v.uid);
           event.to=event.targets[0]??u.uid;
         }

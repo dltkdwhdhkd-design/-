@@ -4,7 +4,7 @@ import {Room} from './net.js';
 import {saveGuest,forgetGuest} from './guest-backup.js';
 import {saveHost,restoreHost,clearHost,releaseHost,suspendHost} from './host-backup.js';
 import {fight} from './battle.js';
-import {MAX_PLAYERS,create,action,startBattle,finishBattle,endMatch,nextRound,fastForward,advanceCarousel} from './game.js';
+import {MAX_PLAYERS,create,action,actionTarget,startBattle,finishBattle,endMatch,nextRound,fastForward,advanceCarousel} from './game.js';
 import {canCollect} from './orbit.js';
 
 const random=()=>crypto.getRandomValues(new Uint32Array(1))[0];
@@ -185,8 +185,9 @@ export class Session {
       const same=pending.epoch===d.epoch&&pending.round===d.g?.round&&pending.phase===d.g?.phase;
       if(!same||!available(d.g,d.me,pending.cmd)){
         this.pendingChoice=null;
-        // The choice may have been accepted just before a lost reply.
-        if(same&&returning&&!fx&&pending.phase==='prep')fx={key:pending.cmd.type};
+        // The host may resume from an accepted choice before its reply
+        // is flushed, even if the student's own connection stayed open.
+        if(same&&!fx&&pending.phase==='prep')fx={key:pending.cmd.type};
       }
     }
     this.change(!d.g?'lobby':first?'start':'state',fx);
@@ -257,6 +258,10 @@ export class Session {
   command(cmd){
     if(this.mode==='host'||!this.match||this.paused)return;
     if(this.mode==='guest'){
+      if(this.match.phase==='prep'){
+        const expected=actionTarget(this.match.players[this.me],cmd);
+        if(expected!==undefined)cmd={...cmd,expected};
+      }
       const packet={op:'act',round:this.match.round,phase:this.match.phase,epoch:this.epoch,cmd};
       if(available(this.match,this.me,cmd))this.pendingChoice=packet;
       if(!this.room.send('host',packet)&&this.pendingChoice!==packet)this.notify('방장에게 다시 연결하고 있습니다.');

@@ -1941,8 +1941,10 @@ export class Arena {
         }
         if(e.type==='attack'||e.type==='skill'){
           const actor=m[e.from];
-          if(t>=e.cancelAt||actor.dead>=0&&e.t+e.delay>=this.falls[e.from])continue;
-          if(d<e.duration)actor.action={event:e,age:d};
+          // An already released projectile survives its caster, even when
+          // release and defeat share a tick. Only a cancelled windup fizzles.
+          if(e.cancelAt!=null&&t>=e.cancelAt)continue;
+          if(actor.dead<0&&d<e.duration)actor.action={event:e,age:d};
         }else if(e.type==='hit')m[e.to].impact=d;
         fx.push([e,d,i]);
       }

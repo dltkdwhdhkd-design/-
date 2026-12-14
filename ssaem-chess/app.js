@@ -361,10 +361,10 @@ function recap(round){
 }
 function updateShop(){
   const p=player(),active=canMove(),dis=active?'':'disabled',owned=p.board.concat(p.bench).filter(Boolean);
-  const xp=XP[p.level];
+  const xp=XP[p.level],empty=p.shop.every(id=>id==null);
   html('wallet','<div class="level"><b>Lv. '+Number(p.level)+' &nbsp;<small>'+(xp?Number(p.xp)+' / '+xp:'MAX')+'</small></b><div class="track"><i style="width:'+(xp?100*p.xp/xp:100)+'%"></i></div></div>'+
     '<div class="budget">'+btn('funds','<strong><i class="coin"></i>'+Number(p.gold)+'</strong>','funds','title="다음 라운드 수입 보기" aria-label="보유 '+Number(p.gold)+'골드 · 수입 보기"')+
-    btn('lock',icon(p.locked?'lock':'unlock'),p.locked?'held':'',dis+' aria-pressed="'+p.locked+'" aria-label="상점 전체 잠금" title="'+(p.locked?'전체 잠금 해제':'한 라운드 동안 전체 잠금')+'"')+'</div>'+
+    btn('lock',icon(p.locked?'lock':'unlock'),p.locked?'held':'',(!p.locked&&empty?'disabled':dis)+' aria-pressed="'+p.locked+'" aria-label="상점 전체 잠금" title="'+(p.locked?'전체 잠금 해제':'한 라운드 동안 전체 잠금')+'"')+'</div>'+
     btn('xp',icon('xp')+'경험치 '+price(4),'xp',dis+(xp?'':' disabled')+' title="경험치 4 구매"')+
     btn('roll',icon('roll')+'새로고침 '+(p.freeRolls?'<em>무료</em>':price(2)),'',dis));
   html('cards',p.shop.map((id,i)=>{
@@ -381,6 +381,7 @@ function updateShop(){
 function refreshBoard(hover=-1){
   const g=game(),p=player();
   if(!g||g.phase!=='prep')return;
+  if(hand&&hand.source!==JSON.stringify(unitAt(hand.i))){stopDrag();selected=-1}
   const u=unitAt(selected);
   if(!u||!canMove())selected=-1;
   const match=pairFor(viewpoint());
@@ -519,6 +520,7 @@ function render(){
   }
   if(g.phase==='carousel'){unmount?.refresh?.();return}
   if(g.phase==='end'){if(modal==='end'&&host)endScreen(true);return}
+  if(modal==='ranks')html('liveRanks',rankList());
   const fielded=p.board.filter(Boolean).length;
   $('bag').hidden=host;
   $('go').dataset.do=host?'ranks':'ready';
@@ -602,7 +604,7 @@ function choose(slot){
 $('core').addEventListener('pointerdown',e=>{
   if(e.button!==0||!e.isPrimary||!canMove()||(!e.target.closest('.seat')&&e.target!==$('arena')))return;
   const i=slotAt(e.clientX,e.clientY);
-  hand={id:e.pointerId,x:e.clientX,y:e.clientY,i,dragging:false};
+  hand={id:e.pointerId,x:e.clientX,y:e.clientY,i,source:JSON.stringify(unitAt(i)),dragging:false};
   $('core').setPointerCapture(e.pointerId);
 });
 $('core').addEventListener('pointermove',e=>{
@@ -632,7 +634,7 @@ document.addEventListener('keydown',e=>{
   sound.unlock();
   if($('control').open)return;
   if(e.key==='Escape'){if(modal)dismiss();else if(selected>=0){selected=-1;refreshBoard()}else if(game())menu();return}
-  if(modal||!canMove()||e.repeat)return;
+  if(modal||!canMove()||e.repeat||e.ctrlKey||e.altKey||e.metaKey||e.isComposing||e.defaultPrevented)return;
   if(e.key==='d'||e.key==='D')session.command({type:'roll'});
   if(e.key==='f'||e.key==='F')session.command({type:'xp'});
 });
@@ -728,7 +730,7 @@ document.addEventListener('click',async e=>{
     return session.command(shop?{type:'buy',i:i-9}:{type:'move',from:i+28,to:Number(b.dataset.target)});
   }
   if(a==='traits')return show('traits','출전 현황',formation(player()));
-  if(a==='ranks')return show('ranks','순위',rankList());
+  if(a==='ranks')return show('ranks','순위','<div id="liveRanks">'+rankList()+'</div>');
   if(a==='speed')return session.faster();
   if(a==='cancel'){selected=-1;refreshBoard();return}
   if(a==='sell'&&selected>=0)return session.command({type:'sell',i:selected});
