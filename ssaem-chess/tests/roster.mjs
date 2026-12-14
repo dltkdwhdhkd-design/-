@@ -15,7 +15,7 @@ const expected=[
   ['김혜진','영어','탱커','스피커 타워 방패','Listening Test',18,9,36,16,0],
   ['변하다','역사','돌격','쌍 청동 단검','연표 쌓기',14,6,28,12,0],
   ['안정효','과학','사격','둥근바닥 플라스크와 시험관 벨트','화학 반응',18,9,40,18,16],
-  ['이상조','과학','탱커','양손 전자석 건틀릿','작용 반작용',16,7,32,12,0],
+  ['이상조','과학','돌격','양손 전자석 건틀릿','작용 반작용',16,7,32,12,0],
   ['야기우라','일본어 원어민','사격','히라가나 카루타 카드','카루타 카드',14,6,34,14,15],
   ['남정삼','수학','탱커','정육각 방패','정육면체 결계',18,9,38,16,0],
   ['황석중','수학','사격','각도기 지팡이','포물선',20,10,44,19,18],
@@ -99,7 +99,7 @@ for(const [id,t] of T.entries()) {
     case 9: hits(90,90,90); assert.deepEqual(values('stun'),[1.5,1.5,1.5]); break;
     case 10: hits(150); assert.deepEqual(basics.slice(0,4).map(e=>e.value),[155,194,194,233]); break;
     case 11: hits(504,504,504); break;
-    case 12: hits(115,115,115); assert.deepEqual(values('shield'),[230]); break;
+    case 12: hits(70,70,70); assert.deepEqual(values('shield'),[135]); break;
     case 13: hits(165,165,165); assert.deepEqual(cast.targets,[attack.to,1,2]); break;
   }
 }

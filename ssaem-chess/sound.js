@@ -1,6 +1,6 @@
-// 쌤토체스 · 48 kHz mono Ogg Vorbis cues, panned in stereo across the board.
-// Synthesise missing cues until each original recording has decoded.
-const banks = ['common','m01-t02','t03-t06','t07-t10','t11-t14','t15-t19']
+// 쌤토체스 · shared, indexed effect banks and independent stereo scores.
+// Generated fallbacks cover the first click, a partial download or codec failure.
+const banks=['hits','swings','casts','spells']
 const RATE = 48000, TAU = Math.PI * 2
 const audible = context => !!context?.startRendering || (context?.state==='running' && !globalThis.document?.hidden)
 // One cycle shared across all oscillators. Synthesis happens on the UI thread.
@@ -307,7 +307,7 @@ function patch(context, kind, id, variant) {
 // One timeline is built for the viewed matchup. Every cue is in simulation seconds,
 // including casts cut short by stuns and each separate bounce of the English skill.
 function timeline({events,frames},side) {
-  const cues=[], counts=[], casts=[], deaths=[], current=[]
+  const cues=[], hits=[], casts=[], deaths=[], current=[]
   for(const e of events) if(e.type==='death') deaths[e.to]=e.t
   let frame=0
   for(const e of events){
@@ -330,21 +330,30 @@ function timeline({events,frames},side) {
     }
     switch(e.type){
       case 'attack': {
-        const count=counts[from]=(counts[from]||0)+1
-        add('attack',t,actor,id,.49,(count-1)%2,.96+Math.random()*.08)
+        // Keep the accelerating part of the gesture just before the real
+        // release, including very fast attacks. A cancelled swing has no hit.
+        const release=t+e.delay,begin=Math.max(t,release-.145)
+        if(e.cancelAt!=null&&e.cancelAt<=begin)break
+        const rate=clamp(.145/Math.max(.065,e.delay),.96,1.23)
+        add('attack',begin,actor,id,e.cancelAt==null?.45:.23,(e.variant||0)%2,rate*(.97+Math.random()*.06))
         break
       }
       case 'hit': {
         const blocked=e.blocked>0 && e.blocked>=e.value
         if(e.blocked>0 && e.shieldAfter===0)add('break',t,target,0,.63)
-        if(!e.skill)add('hit',t,target,id,blocked?.23:e.crit?.73:.5,0,.96+Math.random()*.08)
+        if(!e.skill){
+          const seq=hits[from]||0
+          hits[from]=seq+1
+          add('hit',t,target,id,blocked?.3:e.crit?.92:e.reaction?.84:.72,e.reaction?1:seq%2,.966+Math.random()*.068)
+          if(e.reaction&&!blocked)add('pulse',t,target,12,.52)
+        }
         // The actual hit is authoritative. Skip cracks for targets that die
         // before a projectile arrives, and separate each real ricochet.
         const cast=current[from]
         if(e.skill&&cast){
           const index=cast.targets.indexOf(to)
           if(id===8||id===13||!cast.sounded){
-            add('impact',t,target,id,id===9?.13:.71,id===8||id===13?Math.max(0,index)%3:0,id===10?pitch(Math.min(6,cast.stack)*2):1)
+            add('impact',t,target,id,id===9?.49:.76,id===8||id===13?Math.max(0,index)%3:0,id===10?pitch(Math.min(6,cast.stack)*2):1)
             cast.sounded=true
           }
         }
@@ -354,23 +363,23 @@ function timeline({events,frames},side) {
         else if(!e.hpAfter||e.skill)add('accent',t,target,'strong',e.hpAfter?.53:.7,0,e.hpAfter?1:.88)
         else{
           const material=e.blocked>0||[5,12,14,-5,-6].includes(target.id)?1:[2,7,8,9,13,16].includes(target.id)?2:0
-          add('contact',t,target,material,.39,0,.95+Math.random()*.1)
+          add('contact',t,target,material,.34,0,.95+Math.random()*.1)
         }
         break
       }
       case 'skill': {
         const release=t+e.delay, stack=casts[from]||0
-        add('cast',t,actor,id,id===1?.23:.49,0,id===3?pitch(3*Math.min(stack,5)):1)
+        add('cast',t,actor,id,.5,0,id===3?pitch(3*Math.min(stack,5)):1)
         if(e.cancelAt!=null || deaths[from]<release-1e-5 || release>frames.at(-1).t+1e-5)break
         casts[from]=stack+1
-        add('skill',release+(id===9?.15:0),actor,id,.65)
+        add('skill',release+(id===9?.15:0),actor,id,.71)
         if(star>1)add('stars',release,actor,0,.55,star)
         current[from]={targets:e.targets,stack,sounded:false,land:release+e.flight}
         break
       }
       case 'shield':
         if(!t)add('shield',t,target,0,.28)
-        if(t>0&&id===12){
+        if(t>0&&id===12&&e.duration>0){
           for(let j=0;j<e.duration;j++){
             if(j&&!frames.find(f=>f.t>=t+j)?.units[to]?.shield)break
             add('hum',t+j,target,0,.057)
@@ -387,112 +396,236 @@ function timeline({events,frames},side) {
   return cues.sort((a,b)=>a.t-b.t)
 }
 
-const burst = {attack:2,hit:2,contact:2,heal:1,shield:1,stun:1,death:2,cast:2,impact:3,skill:3,stars:1,break:1,hum:1,accent:1}
-const priority = {impact:10,skill:9,death:8,accent:7,cast:6,stars:5,break:5,hit:4,stun:3,contact:2,attack:2,heal:1,shield:1,hum:0}
-const uiGain = {tick:.16,click:.27,lock:.32,sell:.35,roll:.38,move:.42,error:.36,ready:.45,buy:.45,champion:.79}
+const burst = {pulse:1,attack:2,hit:2,contact:2,heal:1,shield:1,stun:1,death:2,cast:2,impact:3,skill:3,stars:1,break:1,hum:1,accent:1}
+const priority = {pulse:7,impact:10,skill:9,death:8,accent:7,cast:6,stars:5,break:5,hit:4,stun:3,contact:2,attack:2,heal:1,shield:1,hum:0}
+const uiGain={tick:.28,click:.32,lock:.55,sell:.54,roll:.50,move:.48,error:.54,ready:.54,buy:.62,equip:.61,unequip:.51,tactic:.55,champion:.93,battle:.77,star2:.81,star3:.88,win:.83,lose:.71}
+// Each file is one gapless MP3 stream. The short table indexes source frames
+// at 48 kHz, so timing also holds on devices running a 44.1 kHz audio context.
+const defaults={music:46,battle:86,ui:72}
+const levelsKey='chess:mixer-v1'
+const mixVersion='stage1'
+const asset=name=>new URL('./sfx/'+name+'?v='+mixVersion,import.meta.url)
+const clamp=(n,lo,hi)=>Math.min(hi,Math.max(lo,n))
+const gainAt=(param,value,time,tau=.025)=>{
+  param.cancelScheduledValues(time)
+  param.setTargetAtTime(value,time,tau)
+}
+function gain(ctx,amount,out){
+  const node=ctx.createGain()
+  node.gain.value=amount
+  if(out)node.connect(out)
+  return node
+}
+
+// A short stereo hall, shared across all characters. The direct signal carries
+// the strike. A diffuse, darker field behind it gives the board a sense of size.
+function hall(ctx,output){
+  if(!ctx.createConvolver)return null
+  const h=ctx.createConvolver(),rate=ctx.sampleRate
+  const ir=ctx.createBuffer(2,Math.round(.66*rate),rate)
+  let seed=7971
+  for(let ch=0;ch<2;ch++){
+    const channel=ir.getChannelData(ch)
+    let smooth=0,slow=0
+    for(let i=Math.floor(.016*rate);i<channel.length;i++){
+      const t=i/rate
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0
+      smooth+=.42*(seed/2147483648-1-smooth)
+      slow+=.036*(smooth-slow)
+      channel[i]=(smooth-slow)*Math.exp(-9*t)*.055
+    }
+    for(const [t,g] of [[.022,.41],[.037,-.3],[.053,.23],[.083,.15]])
+      channel[Math.round((t+ch*.005)*rate)]+=g
+  }
+  h.normalize=false;h.buffer=ir;h.connect(output)
+  return h
+}
 
 export class Sound {
   constructor(){
     this.cache=new Map()
     this.voices=new Set()
+    this.levels={...defaults}
+    try{
+      const stored=JSON.parse(localStorage.getItem(levelsKey))
+      for(const key of Object.keys(defaults)){
+        if(Number.isFinite(stored?.[key]))this.levels[key]=clamp(stored[key],0,100)
+      }
+    }catch{}
     this.muted=false
+    this.scene='home'
+    this.musicBuffers=new Map()
+    this.starts={prep:0,battle:0}
     this.stop()
   }
   async _loadBank(name){
-    // A single JSON line of [cue key, byte length] pairs precedes complete Ogg streams.
-    const response=await fetch(new URL('./sfx/'+name+'.bin',import.meta.url))
+    const response=await fetch(asset(name+'.bin'))
     if(!response.ok)return
-    const data=await response.arrayBuffer(), bytes=new Uint8Array(data)
+    const data=await response.arrayBuffer(),bytes=new Uint8Array(data)
     const end=bytes.indexOf(10)
     if(end<0)return
-    const index=JSON.parse(new TextDecoder().decode(bytes.subarray(0,end)))
-    let offset=end+1
-    // Allow one asynchronous decode per bank at a time. A bad clip falls back alone.
-    for(const [key,size] of index){
-      if(this.ctx.state==='closed'||!Number.isInteger(size)||size<1||offset+size>data.byteLength)return
-      const clip=data.slice(offset,offset+size)
-      offset+=size
-      try {
-        const buffer=await this.ctx.decodeAudioData(clip)
-        if(!buffer?.length)continue
-        // The T10 skill file had its 150 ms opening rest trimmed. The synth still has it.
-        if(key==='skill/9/0')this.delayedSkill=buffer
-        this.cache.set(key,buffer)
-      } catch { /* Keep this cue available through patch(). */ }
+    const [length,index]=JSON.parse(new TextDecoder().decode(bytes.subarray(0,end)))
+    const buffer=await this.ctx.decodeAudioData(data.slice(end+1))
+    // Some decoders preserve the LAME encoder priming samples.
+    const pad=buffer.duration-length/RATE>.019 ? 1105 : 0
+    for(const [key,offset,n] of index){
+      if(offset<0||n<=0||offset+n>length)continue
+      this.cache.set(key,{buffer,offset:(offset+pad)/RATE,length:n/RATE})
     }
+  }
+  async _loadMusic(name){
+    const response=await fetch(asset(name+'.mp3'))
+    if(!response.ok)return
+    const buffer=await this.ctx.decodeAudioData(await response.arrayBuffer())
+    if(buffer.duration<39.995)return
+    this.musicBuffers.set(name,buffer)
+    this._syncMusic()
   }
   unlock(){
     if(this.muted)return
     try {
       if(!this.ctx){
-        const Audio=globalThis.AudioContext || globalThis.webkitAudioContext
+        const Audio=globalThis.AudioContext||globalThis.webkitAudioContext
         if(!Audio)return
         const ctx=new Audio({latencyHint:'interactive'})
-        const master=ctx.createGain(), limiter=ctx.createDynamicsCompressor()
-        master.gain.value=.79
-        limiter.threshold.value=-12
-        limiter.ratio.value=6
-        limiter.knee.value=8
-        limiter.attack.value=.003
-        limiter.release.value=.14
-        master.connect(limiter)
+        const limiter=ctx.createDynamicsCompressor()
+        limiter.threshold.value=-8
+        limiter.ratio.value=10
+        limiter.knee.value=6
+        limiter.attack.value=.002
+        limiter.release.value=.12
         limiter.connect(ctx.destination)
-        this.master=master
         this.ctx=ctx
-        if(ctx.decodeAudioData && globalThis.document?.createElement('audio').canPlayType('audio/ogg; codecs="vorbis"')){
-          this.loading=Promise.allSettled(banks.map(name=>this._loadBank(name)))
-        }
-        if(globalThis.requestIdleCallback){
-          const keys=['buy','move','roll','xp','sell','battle','round','win','lose','star2','star3','champion']
-          const prepare=deadline=>{
-            if(keys.length && deadline.timeRemaining()>3)this._sample({kind:'ui',id:keys.shift(),variant:0})
-            if(keys.length)requestIdleCallback(prepare)
+        this.master=gain(ctx,globalThis.document?.hidden?0:.94,limiter)
+        this.duck=gain(ctx,1,this.master)
+        this.bus={}
+        for(const key of Object.keys(defaults))
+          this.bus[key]=gain(ctx,this.levels[key]/100,key==='music'?this.duck:this.master)
+        try{
+          const room=hall(ctx,this.master)
+          if(room){
+            this.bus.battle.connect(gain(ctx,.166,room))
+            this.bus.ui.connect(gain(ctx,.096,room))
           }
-          requestIdleCallback(prepare)
-        }
+        }catch{} // The dry channels remain available on restricted devices.
+        this.loading=Promise.allSettled([
+          this._loadBank('touch'),this._loadBank('touch2'),this._loadMusic('prep'),
+          ...banks.map(name=>this._loadBank(name)),this._loadMusic('battle')
+        ])
       }
-      if(['suspended','interrupted'].includes(this.ctx.state)) this.ctx.resume().catch(()=>{})
-    } catch { /* Gameplay remains available in browsers with audio disabled. */ }
+      if(['suspended','interrupted'].includes(this.ctx.state))this.ctx.resume().catch(()=>{})
+    }catch{ /* Audio is optional. Never hold up a match. */ }
+  }
+  setLevel(key,value){
+    if(!Object.hasOwn(defaults,key)||!Number.isFinite(value))return
+    this.levels[key]=Math.round(clamp(value,0,100))
+    if(this.ctx)gainAt(this.bus[key].gain,this.levels[key]/100,this.ctx.currentTime)
+    if(key==='music')this._syncMusic()
+    try{localStorage.setItem(levelsKey,JSON.stringify(this.levels))}catch{}
+  }
+  sceneFor(phase){
+    this.scene=phase
+    this._syncMusic()
+  }
+  _syncMusic(){
+    const ctx=this.ctx
+    if(!ctx)return
+    const t=ctx.currentTime,want=this.scene==='battle'?'battle':'prep'
+    const available=!this.muted&&this.levels.music&&!globalThis.document?.hidden
+    const buffer=available&&this.musicBuffers.get(want)
+    const prev=this.track
+    const target=({battle:.88,result:.45,end:.61,carousel:.91,prep:1,home:.78})[this.scene]??.78
+    if(prev&&buffer&&prev.name===want){
+      if(prev.target!==target)gainAt(prev.fade.gain,target,t,.18)
+      prev.target=target
+      return
+    }
+    if(prev){
+      // Enter at a different bar on the next round. Switching the observed
+      // player within one battle never restarts either loop.
+      const elapsed=t-prev.at+prev.offset
+      this.starts[prev.name]=(Math.floor(elapsed/4)+1)*4%40
+      gainAt(prev.fade.gain,0,t,.103)
+      prev.src.stop(t+.63)
+      this.track=null
+    }
+    if(!buffer)return
+    const src=ctx.createBufferSource(),fade=gain(ctx,0,this.bus.music)
+    src.buffer=buffer;src.loop=true
+    const start=buffer.duration>40.019?1105/RATE:0
+    src.loopStart=start;src.loopEnd=Math.min(buffer.duration,start+40)
+    src.connect(fade)
+    const offset=this.starts[want]
+    src.start(t,start+offset)
+    gainAt(fade.gain,target,t,want==='battle'?.068:.22)
+    this.track={name:want,src,fade,offset,at:t,target}
+  }
+  _dip(intensity=.69,hold=.105){
+    const t=this.ctx.currentTime,g=this.duck.gain
+    if(this.duckUntil>t+hold)return
+    this.duckUntil=t+hold
+    gainAt(g,intensity,t,.021)
+    g.setTargetAtTime(1,this.duckUntil,.19)
+  }
+  visibility(){
+    if(!this.ctx)return
+    const hidden=globalThis.document?.hidden
+    gainAt(this.master.gain,hidden||this.muted?0:.94,this.ctx.currentTime,.012)
+    if(hidden)this._fade(true)
+    this._syncMusic()
   }
   mute(value){
     this.muted=!!value
     if(!value)this.unlock()
     if(!this.ctx)return
-    this.master.gain.setTargetAtTime(value?0:.79,this.ctx.currentTime,.008)
     if(value)this._fade(true)
+    this.visibility()
   }
   ui(key){
-    if(!this.muted)this._voice({kind:'ui',id:key,volume:uiGain[key]??.59,variant:0,rate:1,pan:0})
+    if(this.muted||!this.ctx||!this.levels.ui||globalThis.document?.hidden)return
+    if(['star2','star3','win','champion','battle','lose','draw'].includes(key))
+      this._dip(.53,key==='champion'?1.52:.54)
+    const light=['click','buy','move','roll','equip','sell'].includes(key)
+    const rate=light?.977+Math.random()*.046:1
+    this._voice({kind:'ui',id:key,volume:uiGain[key]??.72,variant:0,rate,pan:0})
+  }
+  preview(key){
+    if(!this.ctx||this.muted)return
+    if(key==='ui')this.ui('buy')
+    if(key==='battle')this._voice({kind:'hit',id:12,variant:1,rate:1,volume:.7,pan:0})
   }
   _sample({kind,id,variant=0}){
     if(kind==='impact'&&(id===8||id===13))variant%=3
     const key=kind+'/'+id+'/'+variant
-    if(!this.cache.has(key))this.cache.set(key,patch(this.ctx,kind,id,variant))
+    if(!this.cache.has(key)){
+      const code=kind==='ui'?({equip:'lock',unequip:'move',turn:'round',pick:'buy',tactic:'ready',draw:'round'}[id]||id):id
+      const clip=patch(this.ctx,kind==='pulse'?'accent':kind,kind==='pulse'?'strong':code,variant)
+      const offset=kind==='skill'&&id===9?.15:0
+      this.cache.set(key,clip?{buffer:clip,offset,length:clip.duration-offset}:null)
+    }
     return this.cache.get(key)
   }
   _voice(cue){
-    const ctx=this.ctx
-    if(!ctx || ctx.state==='closed' || this.muted)return
-    const buffer=this._sample(cue)
-    if(!buffer)return
-    const bus=this.master
+    const ctx=this.ctx,ui=cue.kind==='ui',family=ui?'ui':'battle'
+    if(!ctx||ctx.state==='closed'||this.muted||!this.levels[family])return
+    const clip=this._sample(cue)
+    if(!clip)return
+    const bus=this.bus[family]
     const src=ctx.createBufferSource(), gain=ctx.createGain()
-    src.buffer=buffer
+    src.buffer=clip.buffer
     src.playbackRate.value=cue.rate
     gain.gain.value=cue.volume
     src.connect(gain)
-    if(cue.pan && ctx.createStereoPanner){
+    if(cue.pan&&ctx.createStereoPanner){
       const p=ctx.createStereoPanner()
-      p.pan.value=cue.pan
+      p.pan.value=clamp(cue.pan,-.79,.79)
       gain.connect(p)
       p.connect(bus)
-    } else gain.connect(bus)
-    const voice={src,gain,ui:cue.kind==='ui'}
+    }else gain.connect(bus)
+    const voice={src,gain,ui}
     this.voices.add(voice)
     src.onended=()=>this.voices.delete(voice)
-    // T10's rest is in the replay timeline, never a wall-clock delay.
-    const trim=(cue.kind==='skill'&&cue.id===9&&buffer!==this.delayedSkill) ? .15 : 0
-    src.start(0,trim)
+    src.start(ctx.currentTime,clip.offset,clip.length)
   }
   _fade(all=false){
     for(const v of this.voices)if(all||!v.ui){
@@ -525,7 +658,7 @@ export class Sound {
       this._fade();this.i=0;this.used={};this.resetAt=0
     }
     this.last=t
-    const clock=this.ctx,enabled=audible(clock)&&!this.muted
+    const clock=this.ctx,enabled=audible(clock)&&!this.muted&&this.levels.battle>0
     const pending=[]
     const speed=Number.isFinite(rate)?Math.max(.05,rate):1
     const grace=Math.min(.3,Math.max(.065,speed*.13))
@@ -547,6 +680,8 @@ export class Sound {
       const {kind,id,variant}=cue
       const count=this.used[kind]||0,key=kind+'/'+id+'/'+variant
       if(this.used[key]||count>=burst[kind]||this.voices.size>=(priority[kind]<5?14:20))continue
+      if(kind==='impact'||kind==='skill')this._dip(.68,.15)
+      else if(kind==='accent'&&id==='critical')this._dip(.79,.07)
       this.used[key]=true
       this.used[kind]=count+1
       const scale=priority[kind]>=7?Math.max(.78,crowded):Math.max(.48,crowded)

@@ -1523,11 +1523,24 @@ function silhouette(c,p,strip,m,t,art){
 }
 function strikeFX(c,a,b,e,d,s){
   const q=clamp(d/.32),critical=e.crit,block=intercepted(e);
-  const heavy=critical||e.skill||b.dead>=0;
-  const col=block?silver:critical?gold:b.foe?'#ff995f':'#ff6868';
+  const heavy=critical||e.skill||e.reaction||b.dead>=0;
+  const col=block?silver:critical?gold:e.reaction?'#56e9ff':b.foe?'#ff995f':'#ff6868';
   const theta=Math.atan2(b.cy-a.cy,b.x-a.x);
   c.save();c.translate(b.x,b.cy);c.rotate(theta);
   c.globalAlpha*=1-q;
+  if(e.reaction&&!block&&q<.79){
+    // The second gauntlet hit sends a double arc away from the impact point.
+    c.save();
+    const reach=s*(.21+.42*ease(q));
+    c.globalAlpha*=1-q;
+    for(const h of [-1,1]){
+      const v=sin(17*q+h)*.067;
+      const arc=[-reach*.52,h*reach*.08,-reach*.16,h*reach*(.21+v),-.04*reach,h*reach*.115,reach*.26,h*reach*(.39-v),reach*.19,h*reach*.22,reach*.77,h*reach*.46];
+      path(c,arc,'#209cf0',null,s*.061);
+      path(c,arc,'#ccffff',null,s*.022);
+    }
+    c.restore();
+  }
   if(block){
     const r=s*(.28+.18*ease(q));
     path(c,[-r*.8,-r*.46,-r*.33,-r,-r*.04,0,-r*.33,r,-r*.8,r*.46,-r,0],silver,'#8ecbff63',2,true);
@@ -1617,7 +1630,7 @@ function pop(c,e,d,m,s,labels){
   }
   const amount=dodge?0:Math.round(e.type==='hit'?hpLoss(e):e.value);
   const label=dodge?'회피':block?'방어':(e.type==='heal'?'+':e.type==='shield'?'◇':'−')+amount+(e.crit?'!':'');
-  const color=dodge||block?silver:support?col:e.crit?gold:b.foe?'#fff9e1':'#ff9082';
+  const color=dodge||block?silver:support?col:e.crit?gold:e.reaction?'#91f5ff':b.foe?'#fff9e1':'#ff9082';
   const size=(featured?1.32:boosted?1.01:.94)*min(20,max(11,s*.222))*(1+.16*sin(amt*Math.PI));
   const side=b.x>a.x?1:-1;
   labels.push({

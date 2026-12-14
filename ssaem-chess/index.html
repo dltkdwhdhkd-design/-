@@ -10,6 +10,7 @@
 <link rel="preload" as="image" href="art/academy.webp">
 <link rel="preload" as="font" type="font/woff2" href="art/title.woff2" crossorigin>
 <link rel="stylesheet" href="style.css?v=frontline1">
+<link rel="stylesheet" href="mixer.css?v=stage1">
 <link rel="stylesheet" href="bonus.css?v=threegear1">
 <link rel="stylesheet" href="draft.css?v=faculty16">
 <link rel="stylesheet" href="combat.css?v=faculty16">
@@ -25,7 +26,8 @@
   <div class="painting"></div>
   <div class="motes" aria-hidden="true"></div>
   <div class="tools">
-    <button class="round" data-do="audio" title="효과음"></button>
+    <button class="round" data-do="mixer" data-icon="music" title="소리 설정" aria-label="소리 설정"></button>
+    <button class="round" data-do="audio" title="전체 소리"></button>
     <button class="round" data-do="full" title="전체 화면" data-icon="full"></button>
   </div>
   <main class="welcome">
@@ -53,7 +55,7 @@
       <button data-do="bag" id="bag" title="장비 가방"></button>
       <button data-do="speed" id="speed" title="연습 전투 속도">1×</button>
       <button data-do="book" data-icon="book" title="선생님과 조합표"></button>
-      <button data-do="audio" title="효과음"></button>
+      <button data-do="audio" title="전체 소리"></button>
       <button data-do="menu" data-icon="menu" title="메뉴"></button>
     </div>
   </header>
@@ -89,18 +91,18 @@
   "imports": {
     "./attack-index.js": "./attack-index.js?v=contact21",
     "./actors.js": "./actors.js?v=contact21",
-    "./arena.js": "./arena.js?v=contact21",
+    "./arena.js": "./arena.js?v=stage1",
     "./avatars.js": "./avatars.js?v=faculty16",
-    "./battle.js": "./battle.js?v=contact21",
+    "./battle.js": "./battle.js?v=stage1",
     "./bonusUI.js": "./bonusUI.js?v=threegear1",
-    "./damage.js": "./damage.js?v=threegear1",
-    "./draft.js": "./draft.js?v=seat16fix1",
+    "./damage.js": "./damage.js?v=stage1",
+    "./draft.js": "./draft.js?v=stage1",
     "./film.js": "./film.js?v=contact21",
     "./finale.js": "./finale.js?v=survival1",
     "./finish.js": "./finish.js?v=faculty16",
     "./game.js": "./game.js?v=contact21",
     "./guest-backup.js": "./guest-backup.js?v=faculty16",
-    "./guide.js": "./guide.js?v=contact21",
+    "./guide.js": "./guide.js?v=stage1",
     "./guide3d.js": "./guide3d.js?v=faculty16",
     "./heads.js": "./heads.js?v=faculty16",
     "./host-backup.js": "./host-backup.js?v=faculty16",
@@ -119,12 +121,12 @@
     "./report.js": "./report.js?v=frontline1",
     "./session.js": "./session.js?v=survival1",
     "./skeleton.js": "./skeleton.js?v=contact21",
-    "./sound.js": "./sound.js?v=faculty16",
+    "./sound.js": "./sound.js?v=stage1",
     "./stature.js": "./stature.js?v=faculty16",
     "./studio.js": "./studio.js?v=faculty16",
     "./tactics.js": "./tactics.js?v=threegear1"
   }
 }
 </script>
-<script type="module" src="app.js?v=contact21"></script>
+<script type="module" src="app.js?v=stage1"></script>
 </body></html>

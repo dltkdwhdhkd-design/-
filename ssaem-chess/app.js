@@ -51,7 +51,7 @@ const unitAt=i=>i<28?player()?.board[i]:player()?.bench[i-28];
 let unmount=null,bagTarget=-1,planChoice=-1;
 const forced=new Set(['perk','income','carousel','end']);
 function openLab(id,star,u,pos,gear){
-  show('lab','사격 · 장비별 피해 비교','<section class="damage-lab"></section>','wide');
+  show('lab','장비별 피해 비교','<section class="damage-lab"></section>','wide');
   unmount=mountLab($('modal').querySelector('.damage-lab'),id,star,u,pos,gear);
 }
 function openBag(i){
@@ -73,9 +73,27 @@ function notify(msg,error=true){
 function paintSound(){
   if(silent!==sound.muted)sound.mute(silent);
   q('[data-do="audio"]').forEach(b=>{
-    b.innerHTML=icon(silent?'muted':'audio')+(b.classList.contains('block')?'효과음 '+(silent?'켜기':'끄기'):'');
-    b.title=silent?'효과음 켜기':'효과음 끄기';b.setAttribute('aria-label',b.title);
+    b.innerHTML=icon(silent?'muted':'audio')+(b.classList.contains('block')?'전체 소리 '+(silent?'켜기':'끄기'):'');
+    b.title=silent?'전체 소리 켜기':'전체 소리 끄기';b.setAttribute('aria-label',b.title);
   });
+}
+function mixer(){
+  const labels={music:'배경음악',battle:'전투 효과음',ui:'메뉴 · 알림음'};
+  const sliders=Object.entries(labels).map(([key,label])=>
+    '<label class="level"><span>'+label+'</span><output for="mix-'+key+'">'+sound.levels[key]+'%</output>'+
+    '<input type="range" id="mix-'+key+'" data-level="'+key+'" aria-label="'+label+'" min="0" max="100" step="1" value="'+sound.levels[key]+'"></label>').join('');
+  show('mixer','소리 설정','<section class="mix-panel">'+sliders+'</section>'+
+    '<p class="note">이 기기에 음량을 저장합니다. 스피커 버튼으로 모든 소리를 끄거나 켤 수 있습니다.</p>'+
+    block('audio','')+block('close','완료','gold'));
+  paintSound();
+  for(const el of q('[data-level]')){
+    const key=el.dataset.level;
+    el.oninput=()=>{
+      sound.setLevel(key,Number(el.value));
+      el.previousElementSibling.value=el.value+'%';
+    };
+    el.onchange=()=>sound.preview(key);
+  }
 }
 function closeModal(){
   unmount?.();unmount=null;
@@ -171,7 +189,7 @@ function leave(msg){
   if(session?.mode==='solo')storePractice(session,records);
   hiddenPause=null;
   session?.destroy();session=null;lastDamage=null;records=[];fixture=null;lastPhase='';watch=-1;selected=-1;replay=null;
-  report.clear();stopDrag();arena.clear();sound.stop();closeModal();
+  report.clear();stopDrag();arena.clear();sound.stop();sound.sceneFor('home');closeModal();
   $('home').hidden=false;$('game').hidden=true;$('toast').hidden=true;
   if(location.search)history.replaceState(null,'',location.pathname);
   homePractice();
@@ -314,7 +332,7 @@ function changed(kind,fx){
   if(!game())return lobby();
   if(fx){
     const gear=fx.key==='equip'||fx.key==='unequip';
-    sound.ui(gear?'move':fx.key==='pick'?'buy':fx.key==='income'?'perk':fx.key);
+    sound.ui(fx.key==='income'?'perk':fx.key);
     if(!gear)selected=-1;
     if(fx.up)notify('★'.repeat(fx.up)+' '+T[fx.id].name+' 승급!',false);
     if((fx.key==='income'||fx.key==='perk')&&modal===fx.key)closeModal();
@@ -343,7 +361,7 @@ function menu(){
   show('menu',room?'방 코드 '+room:'혼자 연습',
     '<p class="note">'+(room?'메뉴를 열어도 교실 대전은 계속 진행됩니다.':'잠시 멈췄어요. 돌아가면 경기가 이어집니다.')+'</p>'+
     recoveryInfo(session)+(observing()?block('manage','라운드 종료 · 경기 종료'):'')+block('close',icon('play')+'경기 계속하기','gold')+block('book',icon('book')+'선생님 · 조합표')+
-    (!observing()&&game()?.phase==='prep'&&player().hp?block('planner','조합 설계'):'')+analysisBtn()+block('lab','사격 장비 비교')+block('help',icon('help')+'게임 방법')+block('audio','')+
+    (!observing()&&game()?.phase==='prep'&&player().hp?block('planner','조합 설계'):'')+analysisBtn()+block('lab','장비별 피해 비교')+block('help',icon('help')+'게임 방법')+block('mixer',icon('music')+'소리 설정')+
     (document.fullscreenEnabled?block('full',icon('full')+'전체 화면 전환'):'')+
     block('exit',icon('exit')+(observing()?'방 닫기':room?'나가기':'저장하고 나가기'),'red'));paintSound();
 }
@@ -424,7 +442,7 @@ function updateShop(){
     const hint=!num&&shopHint(p,id);
     const locked=p.locks[i],label=t.name+' '+(locked?'잠금 해제':'개별 잠금');
     return '<div class="offer'+(locked?' pinned':'')+'">'+btn('buy','<img src="'+artUrl(id)+'" alt=""><span class="subj">'+t.subject+'</span>'+
-      '<span class="cname">'+t.name+'<small'+(t.style?' class="shooter" data-build="'+t.style+'"':'')+'>'+(t.style||t.role)+'</small></span>'+price(3)+(num?'<span class="upgrade">'+(up?'승급':'보유')+'</span>':hint?'<span class="upgrade synergy-hint">조합 +'+hint.count+'</span>':''),
+      '<span class="cname">'+t.name+'<small'+(t.style?' class="shooter" data-build="'+t.style+'"':'')+'>'+(t.id===12?'근접 평타':t.style||t.role)+'</small></span>'+price(3)+(num?'<span class="upgrade">'+(up?'승급':'보유')+'</span>':hint?'<span class="upgrade synergy-hint">조합 +'+hint.count+'</span>':''),
       'card '+(up?'match ':'')+(poor?'poor':''),'data-id="'+i+'" style="'+colors(t)+'" title="'+(t.style?t.style+' · '+t.passive+'\n':'')+t.skill+' · '+t.desc+(hint?'\n'+hint.text:'')+'" '+dis)+
       btn('lock',icon(locked?'lock':'unlock'),'pin','data-id="'+i+'" aria-label="'+label+'" aria-pressed="'+locked+'" title="'+label+' · 구매 또는 해제할 때까지 유지" '+dis)+'</div>';
   }).join(''));
@@ -534,7 +552,7 @@ function render(){
     $('vs').hidden=false;$('vs')._markup=null;
     
     if(g.phase!=='result')report.clear();
-    sound.stop();lastPhase=key;
+    sound.stop();sound.sceneFor(g.phase);lastPhase=key;
     // A reconnect or a quick settlement can miss the battle packet. Restore
     // the settled board with the same pairing and seed, without paying twice.
     const settled=g.phase==='result'||(g.phase==='end'&&g.endReason!=='host');
@@ -575,7 +593,7 @@ function render(){
       const breakdown=!g.pve&&r.win&&amount&&r.cost
         ? '<p class="loot">'+(r.win>0?'아군':'상대')+' '+Number(r.survivors)+'명 생존 · '+Number(r.cost)+'골드</p>'+
           '<p class="loot">기본 '+base+' + 생존 비용 피해 '+(amount-base)+' = '+Number(amount)+'</p>':'';
-      html('outcome','<h2>'+verdict+'</h2><p>'+info+'</p>'+breakdown+(bonus?'<p class="loot"><i class="coin"></i> '+bonus+'</p>':'')+(loot?'<p class="loot">'+icon(loot.icon)+' '+loot.name+' 획득</p>':''));sound.ui(r.win===1?'win':'lose');
+      html('outcome','<h2>'+verdict+'</h2><p>'+info+'</p>'+breakdown+(bonus?'<p class="loot"><i class="coin"></i> '+bonus+'</p>':'')+(loot?'<p class="loot">'+icon(loot.icon)+' '+loot.name+' 획득</p>':''));sound.ui(r.win===1?'win':r.win===-1?'lose':'draw');
     }else if(g.phase==='end'){
       if(replay&&g.endReason!=='host')finishRecord();
       endScreen();return;
@@ -695,7 +713,7 @@ $('core').addEventListener('pointerup',e=>{
   else choose(i);
 });
 $('core').addEventListener('pointercancel',()=>{stopDrag();selected=-1;refreshBoard()});
-function unlock(){sound.unlock()}
+function unlock(e){if(!e.target.closest?.('[data-do=audio]'))sound.unlock()}
 document.addEventListener('pointerdown',unlock,{passive:true});
 document.addEventListener('keydown',e=>{
   sound.unlock();
@@ -709,6 +727,7 @@ document.addEventListener('click',async e=>{
   const b=e.target.closest('button[data-do]');if(!b||b.disabled){if(e.target===$('overlay'))dismiss();return}
   const a=b.dataset.do,i=Number(b.dataset.id);
   if(a==='seat'){if(!e.detail)choose(+b.dataset.slot);return}
+  if(a==='mixer')return mixer();
   if(a==='audio'){silent=!silent;try{localStorage.setItem('chess:muted',Number(silent))}catch{}paintSound();sound.ui('click');return}
   if(a==='full'){try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{notify('이 브라우저에서는 전체 화면을 사용할 수 없습니다.')}return}
   if(a==='solo')return chooseSolo();
@@ -828,7 +847,7 @@ function showPractice(){
 }
 window.addEventListener('pagehide',hidePractice);
 window.addEventListener('pageshow',()=>{if(!document.hidden)showPractice()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)hidePractice();else showPractice()});
+document.addEventListener('visibilitychange',()=>{sound.visibility();if(document.hidden)hidePractice();else showPractice()});
 document.querySelector('.motes').innerHTML=Array.from({length:24},(_,i)=>'<i style="left:'+((i*43)%97)+'%;top:'+((i*59)%103)+'%;animation-delay:-'+i*.78+'s;animation-duration:'+(7+i%7)+'s"></i>').join('');
 const entry=takeChair(),params=new URLSearchParams(location.search);
 if(params.has('v')||params.has('room')||params.has('seat'))history.replaceState(null,'',fixedURL.href);

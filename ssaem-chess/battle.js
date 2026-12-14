@@ -39,8 +39,8 @@ export const T = [
    '발굴자','쌍 청동 단검','청동빛 궤적이 엇갈려 X자를 그립니다. 피해는 한 번만 줍니다.','앞으로 돌진한 뒤 두 단검을 교차해 들어 올리면 빛의 띠가 쌓입니다.'],
   ['안정효','과학','사격','반응의 연금술사','화학 반응','대상과 그 옆 칸의 모든 적에게 각각 210의 피해를 줍니다.',535,61,17,93,3,.72,18,9,40,18,
    '연금술사','둥근바닥 플라스크와 시험관 벨트','왼손으로 벨트에서 시험관 한 개를 뽑아 던집니다.','플라스크에 노란 액체를 붓고 흔든 뒤 던지면 떨어진 자리에서 폭발합니다.'],
-  ['이상조','과학','탱커','반작용의 방벽','작용 반작용','4초간 피해를 230 막는 보호막을 얻고 옆 칸의 모든 적에게 그 절반만큼 피해를 줍니다.',895,53,43,82,1,.65,16,7,32,12,
-   '방벽','양손 전자석 건틀릿','오른손과 왼손을 번갈아 뻗으며 하늘색 전기 잔상을 남깁니다.','가슴 앞에서 두 건틀릿을 맞부딪친 뒤 팔을 X자로 교차해 버팁니다.'],
+  ['이상조','과학','돌격','전자석의 격투가','작용 반작용','다음 기본 공격 4회의 피해가 30% 증가합니다. 옆 칸의 적에게 각각 70의 피해를 주고 4초간 피해를 135 막는 보호막을 얻습니다.',745,69,29,84,1,.82,16,7,32,12,
+   '격투가','양손 전자석 건틀릿','양손을 번갈아 뻗으며 두 번째 공격마다 전기를 방출합니다.','두 건틀릿을 맞부딪쳐 전기 충격파를 일으킨 뒤 팔을 교차해 힘을 모읍니다.'],
   ['야기우라','일본어','사격','카드의 명수','카루타 카드','남은 체력 비율이 가장 낮은 적 3명에게 각각 165의 피해를 줍니다.',475,59,17,87,4,.79,14,6,34,14,
    '카드명수','히라가나 카루타 카드','카드 한 장을 던지면 공중에 떠 있던 카드가 빈자리를 채웁니다.','머리 위로 떠오른 카드 세 장이 서로 다른 적을 향해 날아갑니다.'],
   ['남정삼','수학','탱커','입체도형의 건축가','정육면체 결계','자신과 체력 비율이 가장 낮은 다른 아군 한 명에게 4초간 피해를 210 막는 보호막을 씌웁니다.',890,52,42,88,1,.63,18,9,38,16,
@@ -163,7 +163,7 @@ const builds=[
   ['cover', 'note', 'kit'],
   ['quill', 'ribbon', 'flask'],
   ['ink', 'flash', 'memo'],
-  ['ink', 'cover', 'lunch'],
+  ['quill', 'marker', 'flask'],
   ['marker', 'quill', 'ruler'],
   ['ink', 'cover', 'badge'],
   ['ink', 'quill', 'prism'],
@@ -171,7 +171,7 @@ const builds=[
   ['ink', 'quill', 'ribbon'],
   ['note', 'ribbon', 'watch']
 ];
-const shooters={
+const damageProfiles={
   3:{style:'평타형',atk:77,speed:.83,mana:90,mpGain:10,
     passive:'기본 공격 3회마다 해당 공격의 피해가 70% 증가합니다. 기본 공격당 마나 +10.'},
   4:{style:'스킬형',atk:46,speed:.74,mana:84,mpGain:23,startMp:26,skillBase:[160,232,336],
@@ -180,6 +180,8 @@ const shooters={
     passive:'기본 공격마다 다음 스킬 피해가 5%씩 최대 20% 증가합니다. 스킬 후 기본 공격 2회는 피해 +35%. 음파 피해는 180·225·279입니다.'},
   11:{style:'스킬형',atk:50,speed:.74,mana:98,mpGain:23,startMp:29,skillBase:[210,326,504],
     passive:'시작 마나 +29, 기본 공격당 +23. 화학 반응에 맞은 적마다 마나 6을 회복합니다(최대 18). 스킬 피해는 210·326·504입니다.'},
+  12:{style:'평타형',mpGain:12,
+    passive:'기본 공격 2회마다 해당 공격의 피해가 40% 증가합니다. 기본 공격당 마나 +12.'},
   13:{style:'평타형',atk:67,speed:.82,mana:96,mpGain:9,
     passive:'체력이 45% 이하인 적에게 기본 공격 피해가 45% 증가합니다. 기본 공격당 마나 +9.'},
   15:{style:'스킬형',mpGain:24,startMp:28,skillBase:[205,307,460],
@@ -189,7 +191,7 @@ const shooters={
 };
 T.forEach((teacher,id)=>Object.assign(teacher,{
   style:'',passive:'',mpGain:18,startMp:0,recommend:builds[id]
-},shooters[id]));
+},damageProfiles[id]));
 // One explanation for each slot of the recommended three-item set.
 const reasons=[
   ['든든한 한 끼의 회복량이 늘어요.', '첫 회복과 공격 속도 지원이 빨라져요.', '옆 칸 사격 선생님이 더 자주 공격하도록 도와요.'],
@@ -204,7 +206,7 @@ const reasons=[
   ['앞줄에서 여러 적의 기본 공격을 견뎌요.', '주변 적이 모였을 때 첫 기절을 빨리 걸어요.', '앞줄에서 체력이 떨어지면 보호막으로 다음 기절까지 버텨요.'],
   ['연표 쌓기로 오른 공격력을 빠른 기본 공격에 활용해요.', '스킬로 공격력이 오른 직후 두 번을 더 세게 쳐요.', '연표 쌓기로 기본 공격이 강해지면 회복량도 늘어요.'],
   ['화학 반응의 폭발에 맞는 모든 적에게 피해가 늘어요.', '적중 시 돌려받는 마나에 기본 공격 마나도 보태요.', '적중한 적이 한 명뿐이어도 추가 마나를 돌려받아요.'],
-  ['반작용의 방벽의 보호막과 주변 피해를 함께 키워요.', '기본 공격 피해를 줄여 방벽이 오래 버텨요.', '보호막이 꺼진 동안에도 앞줄을 지켜요.'],
+  ['운동 역학과 함께 쓰면 강화 공격이 더 자주 나가요.', '짝수 번째 공격과 스킬 직후 네 번의 공격이 모두 강해져요.', '앞줄에서 강화 공격으로 적의 체력을 깎을수록 더 많이 회복해요.'],
   ['체력이 45% 이하인 적을 마무리하는 공격이 강해져요.', '전투 후반에 빨라진 카드로 약해진 적을 노려요.', '방어력이 높은 적에게도 기본 공격으로 마무리 피해를 줘요.'],
   ['자신과 아군을 감싸는 결계가 더 튼튼해져요.', '기본 공격을 견디며 결계를 여러 번 펼쳐요.', '결계를 펼치기 전까지 동료 앞에서 먼저 피해를 받아 내요.'],
   ['포물선이 떨어지는 곳의 모든 적에게 피해가 늘어요.', '공격 속도가 오르면 다음 구슬을 날릴 마나를 더 빨리 모아요.', '체력이 높은 적들이 모인 곳에 포물선이 떨어지면 큰 피해를 줘요.'],
@@ -307,7 +309,7 @@ function spawn(s,side,p,card,uid) {
     power:1+(b[3]>=3 ? 0.4 : b[3]>=2 ? 0.2 : 0)+(has('magic') ? 0.25 : 0)+(bonus.magic||0)+(combo(18) ? .2 : 0),
     rate:1+(b[2]>=5 ? .50 : b[2]>=3 ? 0.35 : b[2]>=2 ? 0.15 : 0)+(combo(8) ? 0.4 : 0)+(has('haste') ? 0.2 : 0)+(bonus.speed||0),
     lifesteal:(has('lifesteal') ? .38 : 0)+(combo(16) ? .15 : 0)+(bonus.drain||0),
-    debate:combo(17),concert:combo(18),paint:0,echo:0,empowered:0,
+    debate:combo(17),concert:combo(18),paint:0,echo:0,empowered:0,chargedHits:0,
     rescued:false,song:0,soup:0,stun:0,broken:0,guard:combo(11),shield:0,layers:[],
     casts:0,swings:0,target:null,active:null,attackReady:0,
   };
@@ -428,6 +430,11 @@ export function fight(a,b,seed=1,record=true) {
   // Only the explicit right-side training fixture can stand in for a team.
   const practice=b.practice===true,limit=practice?12*60:LIMIT;
   const sides=[team(a),team(b,practice)], units=[], armies=[[],[]], taken=new Uint8Array(56);
+  // The lab measures the subject bonus alone. Do not spawn a second
+  // attacker who would also deplete the dummy and distort the comparison.
+  if(practice&&b.exercise&&sides[0].board.some(c=>c?.id===12)){
+    sides[0].b[8]=traits([...sides[0].board,{id:1}])[8];
+  }
   sides.forEach((s,side)=>s.board.forEach((card,p)=>{
     if(!card||p>=28) return;
     const u=spawn(s,side,p,card,units.length);
@@ -452,7 +459,7 @@ export function fight(a,b,seed=1,record=true) {
       return {uid,id,star,side,x,y,hp,maxHp,mp,maxMp,shield,...(u.gear?{item:u.gear.id}:{}),
         ...(u.gear2?{item2:u.gear2.id}:{}),...(u.gear3?{item3:u.gear3.id}:{}),
         px:px(cell)+(px(origin)-px(cell))*f, py:y+(row(origin)-y)*f,
-        moving:f>0&&hp>0,stunned:u.stun>tick,boosted:!!(u.bonus.rush&&tick<360)||u.soup>tick||u.song>tick||u.id===10&&u.casts>0||u.empowered>0,
+        moving:f>0&&hp>0,stunned:u.stun>tick,boosted:!!(u.bonus.rush&&tick<360)||u.soup>tick||u.song>tick||u.id===10&&u.casts>0||u.empowered>0||u.chargedHits>0,
         broken:u.broken>tick,painted:u.paint>tick};
     })});
   }
@@ -496,7 +503,7 @@ export function fight(a,b,seed=1,record=true) {
   function charge(u,amount) {
     if(u.hp>0&&u.maxMp) u.mp=Math.min(u.maxMp,u.mp+amount);
   }
-  function damage(u,v,amount,skill=false,crit=false) {
+  function damage(u,v,amount,skill=false,crit=false,reaction=false) {
     if(v.hp<=0) return;
     // Only a living, adjacent, unstunned melee guard may intercept a basic
     // attack. The guard pays the damage once. Skills ignore the interception.
@@ -527,7 +534,7 @@ export function fight(a,b,seed=1,record=true) {
     const dealt=Math.min(v.hp,loss);
     v.hp-=dealt;
     emit('hit',u,v,raw,{skill,crit,blocked:raw-loss,...health(v,hpBefore,shieldBefore),
-      ...(covered==null?{}:{covered})});
+      ...(covered==null?{}:{covered}),...(reaction?{reaction:true}:{})});
     if(!skill&&u.lifesteal) heal(u,u,u.lifesteal*dealt);
     if(v.hp===0) {
       cancelWindup(v);
@@ -571,6 +578,9 @@ export function fight(a,b,seed=1,record=true) {
     u.echo=0;
     if(u.id===8||u.bonus.empower)u.empowered=2;
     if(u.id===10) u.atk+=.25*u.baseAtk;
+    // Recharging refreshes the four attacks. The ribbon's two charges
+    // remain independent even when both bonuses apply to the same hit.
+    if(u.id===12)u.chargedHits=4;
     for(let i=0;i<targets.length;i++) {
       const v=targets[i];
       later(flight+i*interval,()=>{
@@ -599,7 +609,7 @@ export function fight(a,b,seed=1,record=true) {
             hit(base);
             if(refunds++<3)charge(u,6);
             break;
-          case 12: if(v===u) barrier(u,v,230*power,4); else hit(115); break;
+          case 12: if(v===u) barrier(u,v,135*power,4); else hit(70); break;
           case 13: hit(165); break;
           case 14: barrier(u,v,210*power,4); break;
           case 15: hit(base*(targets.length===1?1.4:1)); break;
@@ -735,6 +745,12 @@ export function fight(a,b,seed=1,record=true) {
         const crit=rand()<u.crit;
         let multiplier=1;
         if(u.id===3&&u.swings%3===0)multiplier+=.7;
+        const reaction=u.id===12&&u.swings%2===0;
+        if(reaction)multiplier*=1.4;
+        if(u.chargedHits>0){
+          multiplier*=1.3;
+          u.chargedHits--;
+        }
         if(u.empowered){
           if(u.id===8)multiplier*=1.35;
           multiplier*=1+(u.bonus.empower||0);
@@ -749,7 +765,7 @@ export function fight(a,b,seed=1,record=true) {
         }
         const amount=u.atk*multiplier*(crit?u.critDamage:1);
         charge(u,u.mpGain);
-        later(flight,()=>damage(u,target,amount,false,crit));
+        later(flight,()=>damage(u,target,amount,false,crit,reaction));
       }
     });
     wake(u,tick+length);

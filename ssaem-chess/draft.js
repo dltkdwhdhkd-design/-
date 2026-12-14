@@ -96,7 +96,7 @@ export function mountWheel(session,sound){
     $('turncount').textContent=(d.turn+1)+' / '+order.length+'번째'+(mine>d.turn?' · 나는 '+(mine+1)+'번째':'');
     const changed=i!==prevOwner;
     if(changed){
-      if(us)sound.ui('round');
+      if(us)sound.ui('turn');
       clearKeys();prevOwner=i;prevPick=-1;
     }
     for(const j of order){
@@ -114,7 +114,7 @@ export function mountWheel(session,sound){
       el.classList.toggle('goal',k===d.goal&&!done);
       el.disabled=picked;
     });
-    if(done&&prevPick!==d.taken){prevPick=d.taken;if(us)sound.ui('buy')}
+    if(done&&prevPick!==d.taken){prevPick=d.taken;if(us)sound.ui('pick')}
     const own=g.carousel[g.players[me]?.pick];
     const tip=me<0?'방장 관전 · 참가자들이 순서대로 영입합니다.':mine<0?'생존한 팀의 영입을 관전 중입니다.':own?
       (own.converted||us&&d.converted?'대기석이 가득 차 장비와 3골드를 받았습니다.':T[own.id].name+' · '+itemById(own.item).name+' 영입 완료'):

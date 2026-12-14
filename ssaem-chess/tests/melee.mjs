@@ -1,0 +1,105 @@
+import assert from 'node:assert/strict';
+import {T,traits,previewBoard,fight} from '../battle.js';
+
+const card=(id,star=1,items=[])=>({id,star,item:items[0],item2:items[1],item3:items[2]});
+function side(star=1,items=[],ally){
+  const board=Array(28).fill(null);
+  board[3]=card(12,star,items);
+  if(ally!=null)board[26]=card(ally);
+  return {board};
+}
+const dummy={practice:true,board:Array(28).fill(null)};
+dummy.board[3]=card(5);
+const hits=r=>r.events.filter(e=>e.type==='hit'&&e.from===0&&!e.skill);
+const stats=p=>{
+  const r=fight(p,dummy,701),a=hits(r);
+  assert.deepEqual(fight(p,dummy,701,false),{...r,frames:[],events:[]});
+  const loss=a.reduce((sum,e)=>sum+e.hpBefore-e.hpAfter,0);
+  return [a.length,loss];
+};
+
+const t=T[12];
+assert.deepEqual([t.name,t.role,t.range,t.style],['이상조','돌격',1,'평타형']);
+assert.deepEqual(t.recommend,['quill','marker','flask']);
+
+// The PE unit joins from the back. Count only the science unit's hits,
+// including their boosted basic attacks. Another scientist cannot unlock it.
+const single=side(),pair=side(1,[],1),sameSubject=side(1,[],11);
+assert.equal(traits(pair.board)[8],2);
+assert.equal(traits(sameSubject.board)[8],1);
+assert.equal(previewBoard(single)[3].rate,1);
+assert.equal(previewBoard(sameSubject)[3].rate,1);
+assert.equal(previewBoard(pair)[3].rate,1.4);
+assert.equal(previewBoard(pair)[26].rate,1.4);
+assert.deepEqual(stats(single),[10,697]);
+assert.deepEqual(stats(pair),[13,893]);
+assert.deepEqual(stats(side(1,t.recommend,1)),[15,1226]);
+
+// Start with enough mana to inspect five strikes after the first release.
+// The skill charges four basics. Ribbon applies only to the first two.
+for(const ribbon of [false,true]){
+  const r=fight(side(1,ribbon?['note','ribbon']:['note']),dummy,701);
+  const shield=r.events.find(e=>e.type==='shield');
+  assert.equal(shield.value,135);
+  assert.equal(shield.duration,4);
+  const shock=r.events.find(e=>e.type==='hit'&&e.skill);
+  assert.equal(shock.t,shield.t);
+  assert.equal(shock.value,70);
+  assert(!shock.reaction);
+  const a=hits(r);
+  assert.deepEqual(a.filter(e=>e.t<shield.t).map(e=>e.value),[53,74,53,74,53]);
+  assert.deepEqual(a.filter(e=>e.t>shield.t).map(e=>e.value),ribbon?[159,114,97,69,74]:[97,69,97,69,74]);
+  for(const [n,e] of a.entries())assert.equal(!!e.reaction,n%2===1);
+}
+
+// The extra damage is physical and can crit. It never counts as a
+// separate hit, so mana, equipment and the two-hit cycle advance once.
+{
+  const r=fight(side(2,['note','lens']),dummy,701);
+  const a=hits(r),shield=r.events.find(e=>e.type==='shield');
+  assert(a.some(e=>e.crit&&e.reaction));
+  for(const [i,e] of a.entries()){
+    const boosted=e.t>shield.t&&i<9;
+    const factor=(i%2?1.4:1)*(e.crit?1.8:1)*(boosted?1.3:1);
+    assert.equal(e.value,Math.round(Math.round(t.atk*1.8)*factor/1.3));
+  }
+  assert.equal(a.length,r.events.filter(e=>e.type==='attack'&&e.cancelAt==null).length);
+}
+
+// A charged hit heals once from actual HP lost. A full shield catch
+// consumes the swing but cannot feed the flask.
+{
+  const b={board:Array(28).fill(null)};
+  b.board[3]=card(5,2);
+  const r=fight(side(2,['flask']),b,77);
+  const reactions=hits(r).filter(e=>e.reaction);
+  const healing=e=>r.events.find(h=>h.from===0&&h.type==='heal'&&h.t===e.t);
+  assert.equal(healing(reactions[0]).value,Math.round(reactions[0].value*.22));
+  const absorbed=reactions.find(e=>e.blocked===e.value);
+  assert(absorbed);
+  assert.equal(healing(absorbed),undefined);
+}
+
+// A stun cancels the sixth swing, then the next valid attack must still
+// have the left-hand animation and carry the reaction bonus.
+{
+  const b={board:Array(28).fill(null)};
+  b.board[3]=card(1);
+  const r=fight(side(2),b,77);
+  const a=r.events.filter(e=>e.type==='attack'&&e.from===0);
+  const canceled=a.findIndex(e=>e.cancelAt!=null);
+  assert(canceled>=0);
+  assert.equal(a[canceled].variant,5);
+  assert.equal(a[canceled+1].variant,5);
+  const e=hits(r)[5];
+  assert(e.reaction);
+  assert(Math.abs(e.t-a[canceled+1].t-a[canceled+1].delay)<1e-6);
+}
+console.log('이상조의 운동 역학, 교대 공격, 작용 반작용, 연계 리본, 치명타, 기절 후 강화 공격 검증 완료');
+{
+  const {practice}=await import('../damage.js');
+  const solo=practice(12,1,[],1),pe=practice(12,1,[],1,true);
+  assert.deepEqual([solo.attacks,solo.basic,pe.attacks,pe.basic],[10,697,13,893]);
+  assert.equal(practice(12,1,[],1).attacks,10);
+  assert.equal(practice(12,1,t.recommend,1,true).basic,1226);
+}

@@ -23,7 +23,8 @@ function damage(r,uid=0){
 assert.equal(TRAITS.length,19);
 assert.equal(ITEMS.length,20);
 assert.equal(new Set(ITEMS.map(o=>o.id)).size,20);
-assert.deepEqual(T.filter(t=>t.style).map(t=>t.id),ids);
+assert.deepEqual(T.filter(t=>t.style&&t.role==='사격').map(t=>t.id),ids);
+assert.deepEqual(T.filter(t=>t.style&&t.role!=='사격').map(t=>t.id),[12]);
 assert.deepEqual(ids.map(id=>T[id].style),['평타형','스킬형','하이브리드','스킬형','평타형','스킬형','하이브리드']);
 for(const t of T){
   assert.equal(t.recommend.length,3);
