@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {
   create, startBattle, finishBattle, nextRound, incomeDetails, streakGold,
-  startingHp, extraDamage, drawDamage, PVE
+  startingHp, extraDamage, drawDamage, lossDamage, PVE
 } from '../game.js';
 import {accounting, fundsChip} from '../bonusUI.js';
 
@@ -106,7 +106,22 @@ for (const sign of [-1,1]) {
   assert.equal(p.gold,75);
 }
 
-for(const [round,damage] of [[5,1],[7,1],[8,1],[9,2],[10,3],[12,5],[14,7],[15,10],[17,16],[20,25],[21,28],[25,40]]) {
+// Winning side, board order, items and reserves must not change the price.
+for(const side of [0,1])for(const [stars,cost,damage] of [[[1],3,6],[[2],9,8],[[3],27,14],[[2,2,2,2],36,17],[[1,2,3],39,18]]){
+  const g=duel(20),p=g.players[side],q=g.players[1-side];
+  p.level=stars.length;
+  stars.forEach((star,i)=>p.board[i]={id:i,star,item:'ink'});
+  p.bench[0]={id:15,star:3};
+  startBattle(g);finishBattle(g);
+  assert.equal(p.last.dealt,damage);
+  assert.equal(q.last.damage,damage);
+  assert.equal(q.last.cost,cost);assert.equal(q.last.survivors,stars.length);
+  assert.equal(p.last.cost,q.last.cost);
+  assert.equal(p.hp,g.startHp);
+}
+assert.equal(lossDamage({pve:true,round:16},3,99),3);
+assert.equal(lossDamage({round:5},3,9),lossDamage({round:5},1,9));
+for(const [round,damage] of [[5,2],[7,2],[8,3],[9,3],[10,3],[12,4],[14,4],[15,4],[17,5],[20,6],[21,7],[25,8]]) {
   const g=duel(round);
   result(g);
   assert.equal(g.players[1].last.damage,damage);
@@ -115,7 +130,7 @@ for(const [round,damage] of [[5,1],[7,1],[8,1],[9,2],[10,3],[12,5],[14,7],[15,10
   assert.equal(g.players[1].hp,g.startHp-damage);
   assert.deepEqual(g.players.map(p=>p.last.bonusGold),[1,1]);
 }
-for(const [round,cost] of [[14,0],[15,0],[17,8],[18,9],[20,12],[21,14]]){
+for(const [round,cost] of [[14,0],[15,0],[17,2],[18,2],[20,3],[21,3]]){
   const g=duel(round);
   result(g,-1);
   assert.equal(g.phase,'result');
@@ -130,7 +145,7 @@ for(const [round,cost] of [[14,0],[15,0],[17,8],[18,9],[20,12],[21,14]]){
   g.round=21;g.pve=false;
   result(g,-1);
   assert.equal(g.pairs.filter(m=>m.ghost).length,1);
-  assert(g.players.every(p=>p.hp===g.startHp-14));
+  assert(g.players.every(p=>p.hp===g.startHp-3));
   assert.equal(g.players.find(p=>p.last.ghost).last.dealt,0);
 }
 {

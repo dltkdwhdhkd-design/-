@@ -1,5 +1,5 @@
 // The game state stays in board coordinates. Presentation never changes a replay.
-import {reel, expose} from './film.js';
+import {reel, expose, warmAttack} from './film.js';
 import {Live3D} from './live3d.js';
 import { T, MONSTERS, monsterBoard, itemById, equipment } from './battle.js';
 import {icon} from './icons.js';
@@ -776,7 +776,7 @@ function sweep(c,a,b,e,d,s) {
   if(id===10){
     const sign=a.foe?-1:1;
     for(let j=0;j<2;j++){
-      const written=j?clamp(frame/4):p;
+      const written=j?clamp((frame+1.5)/1.5):p;
       if(j)c.globalAlpha=clamp(1-(frame-3)/5)*.9;
       stroke(c,x,y,sign*(j?-.79:.79),s*.72,s*.069,written,'#deb473','#8de5c6');
     }
@@ -1291,6 +1291,15 @@ function down(c,x,y,s,p,confetti=false){
 const evaded=e=>e.type==='dodge'||e.type==='miss'||e.type==='evade';
 const intercepted=e=>e.type==='hit'&&e.blocked>=e.value;
 const hpLoss=e=>e.hpBefore!=null?e.hpBefore-e.hpAfter:e.value-(e.blocked||0);
+// Frontmost point of each contact pose in model-height units. Project it
+// with the atlas camera so a long reach and a short reach land on the same
+// target. Only visual offsets are changed, never pathing or a replay event.
+const contact={
+  1:[[-.059,.649,.963],[.036,.674,.912]],5:[[-.049,.568,.587]],
+  6:[[0,.627,1.085],[.083,.593,1.088],[.083,.679,1.076]],
+  9:[[.018,.575,.621]],10:[[-.035,.66,.573]],
+  12:[[.031,.595,.657],[-.031,.596,.657]],14:[[0,.621,.601]],18:[[-.037,.631,.80]]
+};
 function stageFight(points,m,fx,g,still){
   for(const [e,d] of fx){
     const b=m[e.to];
@@ -1310,23 +1319,37 @@ function stageFight(points,m,fx,g,still){
       if(b&&b!==p&&b.foe!==p.foe){
         const x=b.x-p.x,y=b.cy-p.cy,d=Math.hypot(x,y)||1;
         const strike=meta(p.id).range===1&&!e.flight;
-        const hold=min(e.duration-e.delay,skill?.081:.047);
-        const z=age-e.delay;
+        const span=e.duration-e.delay,z=age-e.delay;
+        const hold=min(span*.36,skill?.083:.072);
         const fraction=age/max(.001,e.delay);
-        const prep=sin(Math.PI*clamp(fraction/.85));
-        const extend=ease((fraction-.64)/.36);
-        const recovery=1-ease((z-hold)/max(.04,e.duration-e.delay-hold));
-        const stride=extend*recovery;
-        const thrust=(strike?min(h*(skill?.41:.34),d*.35):min(h*.115,d*.15))*stride;
-        const pull=(strike?.172:.079)*h*prep;
-        dx=(thrust-pull)*x/d;
-        dy=(thrust-pull)*y/d+h*(prep*.046-stride*(strike?.073:.017));
-        p.dash=strike?stride:0;
-        // Hold just the contact pose, then recover to the exact scheduled end.
-        if(strike&&z>=0){
-          const span=e.duration-e.delay;
-          a.age=e.delay+span*clamp((z-hold)/max(.001,span-hold));
+        const prep=sin(Math.PI*clamp(fraction/.78));
+        const extend=clamp((fraction-.45)/.55);
+        const recovery=clamp((z-hold)/max(.001,span-hold));
+        const stride=extend*extend*(3-2*extend)*(1-recovery*recovery*(3-2*recovery));
+        const pull=(strike?.123:.066)*h*prep;
+        dx=-pull*x/d;dy=-pull*y/d+h*prep*.037;
+        const tips=strike&&!skill&&contact[p.id];
+        if(tips){
+          const [tx,ty,tz]=tips[(e.variant||0)%tips.length];
+          // A small offset on vertical approaches keeps the two silhouettes
+          // distinct even when the camera looks down the line of attack.
+          const side=(p.foe?-1:1)*.28*max(0,1-abs(x)/(.57*h||1));
+          const yaw=p.yaw+(side-Math.atan2(tx,tz))*stride;
+          p.yaw=yaw;
+          const vx=x-h*(tx*cos(yaw)+tz*sin(yaw));
+          const vy=y-h*(.47-.9874*ty+.158*(tz*cos(yaw)-tx*sin(yaw)));
+          const gap=Math.hypot(vx,vy)||1;
+          const reach=max(0,gap-.055*b.high);
+          const run=min(d*.75,h*1.10,reach)*stride;
+          // If both actors step in, share the closing distance. Compute
+          // both offsets before applying either to keep the view symmetric.
+          p.contact={target:b.key,x:run*vx/gap,y:run*vy/gap,weight:stride};
+        }else{
+          const thrust=(strike?min(h*.46,d*.39):min(h*.115,d*.15))*stride;
+          dx+=thrust*x/d;dy+=thrust*y/d-h*stride*(strike?.053:.017);
         }
+        p.dash=strike?sin(extend*Math.PI)*stride:0;
+        if(strike&&z>=0)a.age=e.delay+span*recovery;
       }
     }
     const hit=p.struck;
@@ -1336,7 +1359,11 @@ function stageFight(points,m,fx,g,still){
       const dodge=evaded(e),block=intercepted(e);
       const x=p.x-from.x,y=p.cy-from.cy,dist=Math.hypot(x,y)||1;
       const impulse=ease(d/.068)*(1-ease((d-.075)/.284));
-      const kick=h*(strong?.242:.144)*impulse*(block?.36:1);
+      const kick=h*(strong?.205:.128)*impulse*(block?.36:1);
+      if(!still&&!dodge&&p.action){
+        p.flinch=impulse*(strong?1:.77)*(block?.4:1);
+        p.bank=-p.flinch*x/dist;
+      }
       if(!still){
         if(dodge){
           dx-=y/dist*kick*1.35;dy+=x/dist*kick*.74-h*.087*impulse;
@@ -1353,6 +1380,17 @@ function stageFight(points,m,fx,g,still){
       p.flash=.52*clamp(1-p.healing/.225);p.tint=mint;
     }
     p.dx=dx;p.dy=dy;
+  }
+  for(const p of points){
+    if(p.contact){
+      const a=p.contact,b=m[a.target],other=b.contact;
+      const factor=other?.target===p.key?1/(1+other.weight):1;
+      const x=b.x-p.x,y=b.cy-p.cy,d=Math.hypot(x,y)||1;
+      // Keep a visible torso width between the actors as their feet cross.
+      const closing=(a.x*x+a.y*y)/d;
+      const k=closing>0?min(factor,max(0,d-.37*min(p.high,b.high))/closing):factor;
+      p.dx+=k*a.x;p.dy+=k*a.y;
+    }
   }
   for(const p of points){
     p.base={...p};
@@ -1481,8 +1519,7 @@ function silhouette(c,p,strip,m,t,art){
     c.drawImage(stamp.canvas,p.x-r+dx,p.foot-r-h*.54+dy,r*2,r*2);c.restore();
   };
   if(p.flash>0)return ()=>draw(p.flash,0,0);
-  draw(.23*p.dash,-p.dx*1.2,-p.dy*1.2);
-  draw(.31*p.dash,-p.dx*.62,-p.dy*.62);
+  draw(.23*p.dash,-p.dx*.43,-p.dy*.43);
 }
 function strikeFX(c,a,b,e,d,s){
   const q=clamp(d/.32),critical=e.crit,block=intercepted(e);
@@ -1676,7 +1713,21 @@ function scoutingTitle(p){
 function present(c,p,m,t,g,art,still,legacy){
   const {u,id,x,foot,high,dead,action,impact,lift}=p;
   if(dead>=1)return;
-  const strip=legacy&&reel(p,t,still);
+  // Prepared frames cover the first render, slow CPUs, and a worker
+  // returning an old pose after a new attack or a replay seek.
+  const tile=p.live,expected=action?(action.event.type==='skill'?'Skill':'Attack'):'';
+  const old=tile&&(tile.t>t+.001||t-tile.t>.094);
+  const wrong=tile&&(expected?tile.action!==expected:tile.action==='Attack'||tile.action==='Skill');
+  // A healthy worker is normally one display frame behind. Let that frame
+  // arrive before switching viewpoints. On a longer stall, finish this
+  // action with one consistent fallback camera.
+  const stale=g.battle&&(!tile||old||wrong&&(!action||action.age>.044)||p.useSheet);
+  const backup=(legacy||stale||!tile)&&reel(p,t,still);
+  if(backup){
+    if(action&&g.battle&&action.age>.044)p.sheet=true;
+    p.live=null;
+  }
+  const strip=!p.live&&backup;
   let ly=0,lean=0;
   if(!still){
     if(id<0){
@@ -1853,8 +1904,15 @@ export class Arena {
     this.scouts=null;this.canvas.title='';
     this.replay=replay;this.side=side;this.clock=0;
     this.falls={};
+    this.sheetActions=new WeakSet();
+    this.cheerAt=replay.frames.at(-1).t;
+    for(const u of replay.frames[0].units)warmAttack(u.id);
     this.aims=replay.frames[0].units.map(()=>[]);
-    for(const e of replay.events)if(e.type==='attack'||e.type==='skill')this.aims[e.from].push(e);
+    for(const e of replay.events)if(e.type==='attack'||e.type==='skill'){
+      this.aims[e.from].push(e);
+      if(e.cancelAt==null&&replay.frames[0].units[e.from].side===replay.winner)
+        this.cheerAt=max(this.cheerAt,e.t+e.duration);
+    }
     this.statuses=replay.events.filter(e=>e.type==='skill'&&e.cancelAt==null&&statusTime[e.id]);
     for(const e of replay.events)if(e.type==='death')this.falls[e.to]=e.t;
     this.start();
@@ -1939,8 +1997,8 @@ export class Arena {
         const x=g.ox+lerp(u.px,next.px,f)*g.dx,y=g.oy+lerp(u.py,next.py,f)*g.dy;
         const p=add(u,this.side?w-x:x,this.side?2*g.oy+7*g.dy-y:y,u.uid,this.side!==u.side);
         p.dead=t-(this.falls[u.uid]??Infinity);
-        p.victory=u.side===winner?t-frames.at(-1).t:-1;
-        p.lift=u.side===winner?sin(clamp((t-frames.at(-1).t)/.72)*Math.PI):0;
+        p.victory=u.side===winner?t-this.cheerAt:-1;
+        p.lift=u.side===winner?sin(clamp(p.victory/.72)*Math.PI):0;
       });
       // Faces follow the last chosen target, including between successive swings.
       // Calculate in the current viewer's board coordinates, before any recoil.
@@ -1956,7 +2014,7 @@ export class Arena {
           const current=toward(enemy),prior=m[aim[at-1]?.aim];
           const from=prior&&prior!==enemy?toward(prior):current;
           const turn=current-from;
-          p.yaw=from+Math.atan2(sin(turn),cos(turn))*ease((t-e.t)/.17);
+          p.yaw=from+Math.atan2(sin(turn),cos(turn))*ease((t-e.t)/min(.17,max(.016,e.delay*.72)));
         }else p.yaw=toward();
       }
       attachStatuses(this.statuses,t,m);
@@ -1986,7 +2044,12 @@ export class Arena {
     this.live.render(points,m,t,this.still,battle,dpr);
     points.sort((a,b)=>a.foot-b.foot);
     if(!battle)this.scouts=points;
-    for(let p of points)present(c,p,m,t,g,this.art,this.still,this.live.mode==='fallback');
+    for(const p of points){
+      if(!battle&&p.id>=0)warmAttack(p.id);
+      if(p.action)p.useSheet=this.sheetActions.has(p.action.event);
+      present(c,p,m,t,g,this.art,this.still,this.live.mode==='fallback');
+      if(p.sheet)this.sheetActions.add(p.action.event);
+    }
     for(const p of points)if(p.status)for(const id in p.status)indicator(c,p,+id,g.unit,t,p.status[id]);
     const labels=[];
     for(let [e,d] of fx)if(e.type==='attack'||e.type==='skill'){

@@ -9,6 +9,10 @@ const palette = {
   미술: ['#069E9E','#62F2D7','#116060'],
 };
 
+// Three matching copies merge. Count that investment exactly once, even
+// when a unit holds items or when this fight runs without a replay.
+export const unitValue=unit=>unit?3**unit.star:0;
+
 export const T = [
   // 이름, 과목, 역할, 칭호, 스킬, 효과, 능력치, 기본 공격·스킬 프레임, 별칭, 장비, 기본 공격 동작, 스킬 동작
   ['신주희','기술가정','지원','온기의 요리장','든든한 한 끼','체력 비율이 가장 낮은 아군의 체력을 300 회복하고 4초간 공격 속도를 30% 높입니다.',590,54,22,65,3,.68,18,9,40,16,
@@ -780,5 +784,6 @@ export function fight(a,b,seed=1,record=true) {
   for(const u of units) cancelWindup(u);
   const score=armies.map(group=>group.reduce((sum,u)=>sum+Math.round(u.hp/u.maxHp*10000),0));
   const winner=score[0]===score[1]?-1:score[0]>score[1]?0:1;
-  return {winner,remaining,duration:tick/60+(practice?0:1),frames,events};
+  const remainingCost=armies.map(group=>group.reduce((sum,u)=>u.hp>0&&u.id>=0?sum+unitValue(u):sum,0));
+  return {winner,remaining,remainingCost,duration:tick/60+(practice?0:1),frames,events};
 }

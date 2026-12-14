@@ -571,7 +571,11 @@ function render(){
       $('outcome').className=r.win===-1?'loss':'';$('outcome').hidden=false;
       const loot=watch===s.me&&r.item?itemById(r.item):null;
       const bonus=watch===s.me&&r.bonusGold?[r.winBonus?'승리 +1':r.lossBonus?'패배 위로금 +1':'',r.streakBonus?Math.abs(p.streak)+(p.streak>0?'연승':'연패')+' +'+r.streakBonus:''].filter(Boolean).join(' · '):'';
-      html('outcome','<h2>'+verdict+'</h2><p>'+info+'</p>'+(bonus?'<p class="loot"><i class="coin"></i> '+bonus+'</p>':'')+(loot?'<p class="loot">'+icon(loot.icon)+' '+loot.name+' 획득</p>':''));sound.ui(r.win===1?'win':'lose');
+      const base=extraDamage(g),amount=r.damage||r.dealt;
+      const breakdown=!g.pve&&r.win&&amount&&r.cost
+        ? '<p class="loot">'+(r.win>0?'아군':'상대')+' '+Number(r.survivors)+'명 생존 · '+Number(r.cost)+'골드</p>'+
+          '<p class="loot">기본 '+base+' + 생존 비용 피해 '+(amount-base)+' = '+Number(amount)+'</p>':'';
+      html('outcome','<h2>'+verdict+'</h2><p>'+info+'</p>'+breakdown+(bonus?'<p class="loot"><i class="coin"></i> '+bonus+'</p>':'')+(loot?'<p class="loot">'+icon(loot.icon)+' '+loot.name+' 획득</p>':''));sound.ui(r.win===1?'win':'lose');
     }else if(g.phase==='end'){
       if(replay&&g.endReason!=='host')finishRecord();
       endScreen();return;
@@ -596,8 +600,8 @@ function render(){
   }
   const extra=extraDamage(g),draw=drawDamage(g);
   const mode=host?'방장 관전':g.pve?'몬스터':'대전';
-  html('round',Number(g.round)+'R<em>'+mode+(extra?' · 패배 피해 +'+extra:'')+'</em>');
-  $('round').title='시작 체력 '+teamHp(g)+' · 패배 시 남은 적 수만큼 피해'+(extra?' + '+extra:'')+(draw?' · 무승부 시 양쪽 체력 −'+draw:'');
+  html('round',Number(g.round)+'R<em>'+mode+(extra?' · 기본 피해 '+extra:'')+'</em>');
+  $('round').title='시작 체력 '+teamHp(g)+(g.pve?' · 남은 몬스터 한 마리당 피해 1':' · 패배 시 기본 피해 '+extra+' + 생존한 적의 총비용 × '+Number(g.round)+' ÷ 60 (올림) · 1성 3골드, 2성 9골드, 3성 27골드')+(draw?' · 무승부 시 양쪽 체력 −'+draw:'');
   $('phase').textContent=pre?'준비':battle?'전투':'결과';
   $('speed').hidden=!solo;$('speed').textContent=s.rate+'×';
   html('mstat',lastDamage&&pre?btn('damage','피해 분석','analyze'):'출전 '+fielded+' / '+Number(p.level)+(p.streak?' · '+Math.abs(p.streak)+(p.streak>0?'연승':'연패'):''));

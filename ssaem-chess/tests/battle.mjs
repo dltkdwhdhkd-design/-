@@ -61,7 +61,11 @@ for(let i=0;i<1200;i++) {
   if(r.duration===25) ties++;
   const last=r.frames.at(-1);
   assert.equal(last.t+1,r.duration);
-  for(const side of [0,1]) assert.equal(r.remaining[side],last.units.filter(u=>u.hp>0&&u.side===side).length);
+  for(const side of [0,1]){
+    const alive=last.units.filter(u=>u.hp>0&&u.side===side);
+    assert.equal(r.remaining[side],alive.length);
+    assert.equal(r.remainingCost[side],alive.reduce((s,u)=>s+(u.id<0?0:3**u.star),0));
+  }
   for(let f=0;f<r.frames.length;f++) {
     const frame=r.frames[f];
     if(f>0) assert(frame.t>r.frames[f-1].t);

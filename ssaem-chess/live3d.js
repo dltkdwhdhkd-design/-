@@ -1,4 +1,4 @@
-import {T} from './battle.js?v=faculty16';
+import {T} from './battle.js?v=contact21';
 
 // Keep replay time authoritative, including faster attacks and interrupted casts.
 // A switch of direction is a camera orbit, never a mirrored face or costume.
@@ -6,7 +6,7 @@ function actor(p,m,t,still){
   const {id,star,key,foe,u,action,dead,impact,victory}=p;
   let act='Idle',frame=still?0:(t*30+key*13)%60,variant=0,yaw=foe?-.37:.37;
   if(p.yaw!=null&&victory<0)yaw=p.yaw;
-  if(!still){
+  if(!still||action){
     if(dead>=0){act='Down';frame=dead*30}
     else if(victory>=0){act='Victory';frame=victory*30;yaw*=.63}
     else if(u.stunned){act='Hit';frame=3}
@@ -15,11 +15,11 @@ function actor(p,m,t,still){
       act=skill?'Skill':'Attack';
       variant=(e.variant||0)%(id===6?3:id===1||id===12?2:1);
       const land=skill?spec.castFrame:spec.hitFrame,duration=skill?spec.skillFrames:spec.attackFrames;
-      frame=age<e.delay?age*land/e.delay:land+(age-e.delay)*(duration-land)/Math.max(.001,e.duration-e.delay);
+      frame=still?land:age<e.delay?age*land/e.delay:land+(age-e.delay)*(duration-land)/Math.max(.001,e.duration-e.delay);
     }else if(impact>=0&&impact<8/30){act='Hit';frame=impact*30}
     else if(u.moving){act='Move';frame=t*30%20}
   }
-  return {id,star,key,foe,action:act,frame,variant,yaw};
+  return {id,star,key,foe,action:act,frame,variant,yaw,flinch:p.flinch||0,bank:p.bank||0};
 }
 
 export class Live3D {
@@ -32,7 +32,7 @@ export class Live3D {
   start(){
     if(this.allowWorker){
       try{
-        const worker=new Worker(new URL('./live-worker.js?v=faculty16',import.meta.url),{type:'module'});
+        const worker=new Worker(new URL('./live-worker.js?v=contact21',import.meta.url),{type:'module'});
         this.worker=worker;
         this.mode='worker';
         worker.onmessage=({data})=>{
@@ -49,7 +49,7 @@ export class Live3D {
   main(){
     this.worker?.terminate();this.worker=null;
     this.busy=null;this.last=null;this.cost=0;this.mode='loading';
-    import('./live-render.js?v=faculty16').then(({atlas})=>{
+    import('./live-render.js?v=contact21').then(({atlas})=>{
       const canvas=this.canvas=document.createElement('canvas');
       this.view=atlas(canvas);
       this.stage=document.createElement('canvas').getContext('2d');
@@ -120,8 +120,8 @@ export class Live3D {
     const last=this.last;
     const stable=last&&last.roster===roster&&last.samples===samples&&last.battle===battle;
     const slow=this.cost*n>60;
-    const interval=battle?1/30:slow?1/6:1/10;
-    if(!this.busy&&(!stable||!still&&Math.abs(t-last.t)>=interval-.001)){
+    const interval=still?1/8:battle?1/30:slow?1/6:1/10;
+    if(!this.busy&&(!stable||(!still||battle)&&Math.abs(t-last.t)>=interval-.001)){
       const actors=visible.map(p=>actor(p,m,t,still));
       // If a GPU can't refresh a crowd between poses, spend the next frame on
       // new actions and the oldest tiles. Every pose uses current replay time.
@@ -132,7 +132,7 @@ export class Live3D {
         for(const a of actors){
           const tile=this.tiles.get(a.key);
           const age=tile?t-tile.t:Infinity;
-          a.priority=age+(a.action===tile?.action?0:.105)+(a.action==='Idle'?0:.072);
+          a.priority=age+(a.action===tile?.action?0:.105)+(a.action==='Idle'?0:.072)+(a.flinch>.2?.048:0);
         }
         actors.sort((a,b)=>b.priority-a.priority);
         actors.length=Math.min(n,Math.max(1,Math.ceil(46/this.cost)));

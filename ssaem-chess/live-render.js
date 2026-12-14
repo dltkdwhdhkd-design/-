@@ -1,8 +1,8 @@
 // WebGL belongs to the atlas alone. The 2D board can sort individual tiles
 // against ground effects, other actors, status rings and floating numbers.
 import * as TH from './three.js';
-import {make,pose} from './actors.js?v=faculty16';
-import {heights} from './skeleton.js?v=faculty16';
+import {make,pose} from './actors.js?v=contact21';
+import {heights} from './skeleton.js?v=contact21';
 import {lights} from './studio.js';
 
 const maxBones=48;
@@ -129,8 +129,15 @@ function compile(id,star){
   const envelope=new TH.Box3(),part=new TH.Box3(),view=new TH.Matrix4();
   return {
     group,
-    animate({action,frame,variant}){
+    animate({action,frame,variant,flinch,bank}){
       pose(rig,action,frame,variant);
+      // A hit during an attack must read without cancelling its hand path.
+      if(flinch&&(action==='Attack'||action==='Skill')){
+        rig.chest.rotateX(-.141*flinch);
+        rig.spine.rotateZ(.162*bank);
+        rig.head.rotateX(-.184*flinch);
+        rig.head.rotateZ(.101*bank);
+      }
       rig.root.updateMatrixWorld(true);
       joints.forEach((joint,i)=>joint.matrixWorld.toArray(matrices,16*i));
     },

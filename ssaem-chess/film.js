@@ -1,11 +1,16 @@
 // The board uses packed transparent frames rendered with the same skeleton as the guide.
+import attacks from './attack-index.js';
 import clips from './motion-index.js';
 import {heights} from './stature.js';
 import {T} from './battle.js';
 // Up to nine pieces on each side. Bound decoded motion sheets when the
 // host watches different teams or a phone needs the non-WebGL renderer.
-const sheets=new Map(),MAX_SHEETS=20;
-function source(key){
+const general=new Map(),strikes=new Map(),MAX_SHEETS=20;
+const number=id=>'t'+String(id+1).padStart(2,'0');
+export function warmAttack(id){
+  return id>=0?source(number(id)+'_attack',strikes):null;
+}
+function source(key,sheets=general){
   let img=sheets.get(key);
   if(img)sheets.delete(key);
   else{
@@ -18,12 +23,11 @@ function source(key){
 }
 export function reel(p,t,still=false){
   if(p.id<0)return null;
-  const key='t'+String(p.id+1).padStart(2,'0')+'_s'+p.star;
+  const key=number(p.id)+'_s'+p.star;
   if(!clips[key])return null;
-  const image=source(key);if(!image)return null;
   const {id,u,action,dead,impact,victory}=p;
   let clip='idle',frame=still?0:(t*30+p.key*13)%60;
-  if(!still){
+  if(!still||action){
     if(dead>=0){clip='down';frame=dead*30}
     else if(victory>=0){clip='victory';frame=victory*30}
     else if(u.stunned){clip='hit';frame=3}
@@ -32,11 +36,15 @@ export function reel(p,t,still=false){
       const variant=(e.variant||0)%(id===6?3:(id===1||id===12)?2:1);
       clip=e.type==='skill'?'skill':'attack'+(variant||'');
       const land=e.type==='skill'?T[id].castFrame:T[id].hitFrame;
-      frame=age<e.delay?age*land/e.delay:land+(age-e.delay)*(clips[key][clip].n-land)/Math.max(.001,e.duration-e.delay);
+      frame=still?land:age<e.delay?age*land/e.delay:land+(age-e.delay)*(clips[key][clip].n-land)/Math.max(.001,e.duration-e.delay);
     }else if(impact>=0&&impact<8/30){clip='hit';frame=impact*30}
     else if(u.moving){clip='move';frame=t*30%20}
   }
-  const seq=clips[key][clip],i=Math.min(seq.frames.length-1,Math.max(0,Math.floor(frame/seq.step)));
+  // Prefer newly rendered attack poses. Use the existing general sheet if
+  // the attack art is still in transit or unavailable on this device.
+  const strike=attacks[key]?.[clip]&&warmAttack(id);
+  const image=strike||source(key);if(!image)return null;
+  const seq=(strike?attacks:clips)[key][clip],i=Math.min(seq.frames.length-1,Math.max(0,Math.floor(frame/seq.step)));
   return {image,rect:seq.frames[i],ratio:p.high/(heights[id]*seq.scale),clip};
 }
 export function expose(c,p,m,tape){

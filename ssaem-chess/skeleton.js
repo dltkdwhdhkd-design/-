@@ -1,6 +1,6 @@
 // A common 22-joint hierarchy. Y up and +Z forward in glTF coordinates.
 import * as THREE from './three.js';
-import {T} from './battle.js?v=faculty16';
+import {T} from './battle.js?v=contact21';
 import {heights} from './stature.js?v=faculty16';
 export {heights};
 export const motions=['Idle','Move','Attack','Skill','Hit','Down','Victory'];

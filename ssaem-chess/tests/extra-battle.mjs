@@ -192,23 +192,23 @@ for(const phase of ['carousel','prep','battle','result']){
   for(const p of g.players)p.hp=g.startHp-5;
   g.players[2].hp=g.startHp;
   while(g.phase!=='end'){
-    assert(g.round<=22);
+    assert(g.round<=34);
     assert.equal(g.pve,PVE.includes(g.round));
     startBattle(g);finishBattle(g);
     if(g.round===20){
       assert.equal(g.phase,'result');
-      assert.deepEqual(g.players.map(p=>p.hp),[11,11,16,11]);
+      assert.deepEqual(g.players.map(p=>p.hp),[42,42,47,42]);
     }
     nextRound(g);
   }
-  assert.equal(g.round,21);
+  assert.equal(g.round,33);
   assert.deepEqual(g.players.map(p=>p.hp),[0,0,2,0]);
   assert.equal(g.endReason,'elimination');
   assert.equal(g.winner,2);
   assert.equal(g.players[2].rank,1);
   assert(g.players.every(p=>!p.last.bonusGold));
 }
-for(const [round,loss] of [[5,1],[9,2],[15,10],[20,25],[21,28]]){
+for(const [round,loss] of [[5,2],[9,3],[15,4],[20,6],[21,7]]){
   const g=create(['가','나'],132,false);
   g.round=round;g.pve=false;
   g.players[0].board[0]=unit(18);

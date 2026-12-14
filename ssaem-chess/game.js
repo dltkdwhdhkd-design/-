@@ -1,5 +1,5 @@
 // Classroom league. The host is the only writer. All state is JSON serializable.
-import { T, TRAITS, PERKS, ITEMS, GEAR_KEYS, itemById, equipment, traits, fight, monsterBoard, previewBoard, planFlank } from './battle.js';
+import { T, unitValue, TRAITS, PERKS, ITEMS, GEAR_KEYS, itemById, equipment, traits, fight, monsterBoard, previewBoard, planFlank } from './battle.js';
 
 export { ITEMS, itemById };
 import {owner,openTurn,pursue,CAROUSEL_TIME,isCarouselRound} from './orbit.js';
@@ -38,7 +38,10 @@ export const PVE = Object.freeze([1, 2, 6, 11, 16]);
 export const startingHp=count=>5*Math.round(7+33/count);
 // Old checkpoints predate the per-room budget. Keep their original scale.
 export const teamHp=g=>g.startHp??60;
-export const extraDamage=g=>g.pve?0:Math.max(0,g.round-8)+2*Math.max(0,g.round-14);
+export const extraDamage=g=>g.pve?0:Math.floor(g.round/4);
+// Round the total once. Three surviving 1-stars carry the same value as
+// one 2-star. There is no shop price for monsters.
+export const lossDamage=(g,count,cost)=>g.pve?count:extraDamage(g)+Math.ceil(g.round*cost/60);
 export const drawDamage=g=>g.round>=17?Math.ceil(extraDamage(g)/2):0;
 const TRAINING = [3, 7, 12];
 const LEVEL_CAP = XP.length - 1;
@@ -124,9 +127,7 @@ export function create(names, seed, fill = true, opening = false) {
   return g;
 }
 
-export function sellPrice(unit) {
-  return unit ? 3 ** unit.star : 0;
-}
+export const sellPrice=unitValue;
 function get(p, i) { return i < B ? p.board[i] : p.bench[i - B]; }
 function put(p, i, unit) {
   if (i < B) p.board[i] = unit;
@@ -676,8 +677,8 @@ export function startBattle(g) {
   return g.pairs;
 }
 
-function settle(p, opponent, win, damage, dealt, ghost, pve) {
-  p.last = { opponent, win, damage, dealt, ghost, pve };
+function settle(p, opponent, win, damage, dealt, ghost, pve, survivors, cost) {
+  p.last = { opponent, win, damage, dealt, ghost, pve, survivors, cost };
   p.hp -= damage;
   if (!pve) {
     if (win === 1) p.wins++;
@@ -717,16 +718,18 @@ export function endMatch(g, reason = 'host') {
 export function finishBattle(g) {
   if (g.phase !== 'battle') return;
   const live = g.players.filter(p => p.hp > 0 && !p.rank);
-  const extra=extraDamage(g),draw=drawDamage(g);
+  const draw=drawDamage(g);
   for (const { a, b, seed, ghost } of g.pairs) {
     const pa = g.players[a], pb = b < 0 ? { monster: g.round } : g.players[b];
-    const { winner, remaining } = fight(pa, pb, seed, false);
+    const { winner, remaining, remainingCost } = fight(pa, pb, seed, false);
+    const survivors=remaining[winner]??0, cost=remainingCost[winner]??0;
+    const loss=winner<0?draw:lossDamage(g,survivors,cost);
     const win = winner < 0 ? 0 : winner === 0 ? 1 : -1;
     // Late draws chip away at both teams, even on two empty boards.
     // A ghost can never cost its owner HP in someone else's fight.
-    const aDamage = win < 0 ? remaining[1] + extra : win === 0 ? draw : 0;
-    const bDamage = ghost || b < 0 ? 0 : win > 0 ? remaining[0] + extra : win === 0 ? draw : 0;
-    settle(pa, b, win, aDamage, bDamage, ghost, g.pve);
+    const aDamage = win <= 0 ? loss : 0;
+    const bDamage = !ghost && b >= 0 && win >= 0 ? loss : 0;
+    settle(pa, b, win, aDamage, bDamage, ghost, g.pve, survivors, cost);
     if (g.carousel && g.pve && win === 1) {
       // Draw from equipment not yet owned, so the five monster rewards offer
       // different ways to equip the team without an extra shop currency.
@@ -737,7 +740,7 @@ export function finishBattle(g) {
       pa.items.push(item);
       pa.last.item = item;
     }
-    if (b >= 0 && !ghost) settle(pb, a, win ? -win : 0, bDamage, aDamage, false, false);
+    if (b >= 0 && !ghost) settle(pb, a, win ? -win : 0, bDamage, aDamage, false, false, survivors, cost);
   }
   if (live.filter(p => p.hp > 0).length < 2) endMatch(g, 'elimination');
   else {
