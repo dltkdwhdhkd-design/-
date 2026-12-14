@@ -1,24 +1,31 @@
 // The prep screen and combat share the same starting stats and board coordinates.
-import {previewBoard,TACTIC_SECONDS} from './battle.js';
+import {previewBoard,TACTIC_SECONDS,planFlank} from './battle.js';
 import {icon} from './icons.js';
 
 const lanes=['왼쪽','중앙','오른쪽'];
 const plans={
   focus:{name:'집중 공격',icon:'aim',short:'전원 · 낮은 체력',
-    effect:'전원이 이 구역에서 현재 체력이 가장 낮은 적을 노립니다.',
-    risk:'상대가 체력 낮은 미끼를 두면 주력과 멀어질 수 있어요.'},
-  flank:{name:'후방 침투',icon:'sword',short:'근접 · 적 후방',
-    effect:'근접 선생님이 지정 구역의 가장 뒷줄로 파고듭니다.',
-    risk:'근접 선생님이 자리를 비우면 우리 후방이 노출돼요.'},
+    effect:'체력이 가장 낮은 적을 노립니다. 목표가 멀면 사거리 안의 적부터 공격해요.',
+    risk:'사격 선생님을 목표가 사거리에 들어오는 칸에 배치하세요.'},
+  flank:{name:'후방 침투',icon:'sword',short:'돌격 1명 · 빈틈',
+    effect:'돌격 역할 한 명만 빈길을 따라 적 뒷줄을 노려요. 나머지는 가까운 적과 싸워요.',
+    risk:'적과 맞닿거나 길이 막히면 침투를 멈춰요.'},
   cover:{name:'호위',icon:'shield',short:'근접 · 아군 보호',
     effect:'근접 선생님이 이 구역에서 체력이 가장 낮은 아군 곁으로 가서 기본 공격을 대신 맞습니다.',
     risk:'전진이 늦어지고, 가까이 모여 광역 기술에 취약해요.'},
   charge:{name:'돌격',icon:'lightning',short:'전원 · 이동 1.5배',
-    effect:'전원이 지정 구역의 가장 앞선 적을 향해 1.5배 속도로 이동합니다.',
+    effect:'맨 앞의 적을 향해 1.5배 속도로 이동해요. 사거리 안에 적이 있으면 멈춰 싸워요.',
     risk:'한쪽으로 몰리면 반대편을 파고드는 적에게 취약해요.'}
 };
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const label=t=>t&&plans[t.plan]?lanes[t.lane]+' '+plans[t.plan].name:'기본 전투';
+export const enemyOrder=t=>t?label({...t,lane:2-t.lane}):label(null);
+export function flankNotice(self,enemy){
+  const order=enemy?.tactic;
+  if(order?.plan!=='flank')return '';
+  const run=planFlank(previewBoard(enemy).filter(Boolean),previewBoard(self).filter(Boolean),order.lane);
+  return enemyOrder(order)+' · '+(run?run.runner.data.name+' → '+run.mark.data.name:'진입로 막힘');
+}
 const glyph=k=>'<i class="tc-glyph">'+icon(k)+'</i>';
 const melee=u=>u.data.range===1;
 const weakest=(a,b)=>a.hp-b.hp||a.uid-b.uid;
@@ -69,7 +76,7 @@ function recommend(own,foes){
     if(escort&&front.length)return {plan:'cover',lane:escort.lane,reason:'상대 배치가 비어 있어요. 우리 후방부터 지켜 보세요.'};
     return {...fallback,reason:'아직 비어 있는 상대 진형은 배치하는 즉시 갱신됩니다.'};
   }
-  const exposed=foes.filter(u=>!melee(u)&&u.depth>=1&&mark(foes,u.lane,'flank')===u)
+  const exposed=foes.filter(u=>!melee(u)&&u.depth>=1&&planFlank(own,foes,u.lane)?.mark===u)
     .sort((a,b)=>b.depth-a.depth||weakest(a,b))[0];
   const risk=escort&&foes.filter(u=>u.lane===escort.lane&&melee(u)).length;
   if(front.length&&risk&&escort.depth>0&&foes.length>1&&!front.some(u=>u.lane===escort.lane)){
@@ -132,13 +139,17 @@ function field(){
   }).join('');
   return '<div class="tc-board" aria-label="전투 시작 진형">'+tiles+'<svg class="tc-path" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg><div class="tc-pieces"></div></div>';
 }
-function route(plan,who,target){
+function route(plan,who,target,run){
   if(!target||!who.length)return '';
   const x=target.x,y=target.y;
+  if(plan==='flank'){
+    if(!run)return '';
+    const steps=run.path.map(c=>' L'+((c%7+.5+.5*(Math.floor(c/7)%2))/7.5*100)+' '+((Math.floor(c/7)+.5)/8*100)).join('');
+    return '<path d="M'+run.runner.x+' '+run.runner.y+steps+' L'+x+' '+y+'"/>';
+  }
   return who.map(u=>{
     const midY=(u.y+y)/2;
-    const bend=plan==='flank'?(x<50?1:99):u.x;
-    return '<path d="M'+u.x+' '+u.y+' Q'+bend+' '+midY+' '+x+' '+y+'"/>';
+    return '<path d="M'+u.x+' '+u.y+' Q'+u.x+' '+midY+' '+x+' '+y+'"/>';
   }).join('');
 }
 
@@ -184,7 +195,7 @@ export function strategy(session){
       const now=session.match;
       if(!now||now.phase!=='prep')return;
       const {self,enemy,name}=matchup(session);
-      const key=JSON.stringify([name,self.board,self.perks,self.hp,self.tactic,self.ready,enemy?.board,enemy?.perks,enemy?.hp]);
+      const key=JSON.stringify([name,self.board,self.perks,self.hp,self.tactic,self.ready,enemy?.board,enemy?.perks,enemy?.hp,enemy?.tactic]);
       if(waiting&&Date.now()-stamp>2500)waiting=false;
       if(key===signature&&status===waiting)return;
       signature=key;status=waiting;
@@ -194,7 +205,7 @@ export function strategy(session){
       if(!plan){({plan,lane}=chosen||advice)}
       if(waiting&&(chosen?.plan===waiting.plan&&chosen?.lane===waiting.lane||waiting.clear&&!chosen))waiting=status=false;
       locked=self.ready||!self.hp;
-      q('.tc-away').innerHTML=squad(name,enemy,foes.length,true);
+      q('.tc-away').innerHTML=squad(enemy?.bot&&enemy.tactic?name+' · '+enemyOrder(enemy.tactic):name,enemy,foes.length,true);
       q('.tc-home').innerHTML=squad('우리 팀',self,own.length,false);
       const tokens=foes.concat(own).map(piece).join('');
       if(q('.tc-pieces')._markup!==tokens){
@@ -207,9 +218,11 @@ export function strategy(session){
     function paint(){
       const cover=plan==='cover',team=cover?own:foes,allies=own.filter(melee);
       aim=mark(team,lane,plan);
-      const squad=plan==='flank'||cover?allies.filter(u=>u!==aim):own;
+      const run=plan==='flank'?planFlank(own,foes,lane):null;
+      const squad=plan==='flank'?(run?[run.runner]:[]):cover?allies.filter(u=>u!==aim):own;
       const problem=!own.length?'출전할 선생님이 없어요.':!aim?(cover?'호위할 아군이':'노릴 적이')+' 없는 구역입니다.':
-        !squad.length?(cover?'호위할 다른 근접 선생님이 필요해요.':'근접 선생님이 필요해요.'):'';
+        !squad.length?(cover?'호위할 다른 근접 선생님이 필요해요.':!allies.some(u=>u.data.role==='돌격')?
+          '돌격 역할이 필요해요.':!aim.depth?'이 구역에는 앞줄만 있어요.':'침투할 길이 막혀 있어요.'):'';
       editable=!locked&&!waiting;
       const same=chosen?.plan===plan&&chosen?.lane===lane;
       root.classList.toggle('tc-cover',cover);
@@ -221,8 +234,8 @@ export function strategy(session){
         b.setAttribute('aria-pressed',String(lane===i));
         b.querySelector('small').textContent=team.filter(u=>u.lane===i).length+'명';
       });
-      q('.tc-path').innerHTML=route(plan,squad,aim);
-      q('.tc-notes b').textContent=problem||(cover?'호위 대상':'첫 목표')+' · '+aim.data.name;
+      q('.tc-path').innerHTML=route(plan,squad,aim,run);
+      q('.tc-notes b').textContent=problem||(run?run.runner.data.name+' → '+aim.data.name:(cover?'호위 대상':'우선 목표')+' · '+aim.data.name);
       q('.tc-notes b').classList.toggle('tc-alert',!!problem);
       q('.tc-notes p').textContent=plans[plan].effect;
       q('.tc-notes div').textContent=problem?'대상이 없거나 길이 막히면 기본 전투로 전환합니다.':

@@ -315,6 +315,43 @@ function stepToward(u,foes,taken,rand) {
 
 const byRatio=(a,b)=>a.hp*b.maxHp-b.hp*a.maxHp;
 const byDist=origin=>(a,b)=>D[origin.cell][a.cell]-D[origin.cell][b.cell]||a.hp-b.hp;
+// Use each team's starting coordinates so scouting and either side of a
+// replay pick the same runner and path. Only an open flank is a valid order.
+const homeCell=u=>u.side?55-u.cell:u.cell;
+export function planFlank(own,foes,lane){
+  const awayCell=u=>55-homeCell(u);
+  const mark=foes.filter(v=>laneOf(awayCell(v)%7)===lane)
+    .sort((a,b)=>b.depth-a.depth||a.hp-b.hp||a.uid-b.uid)[0];
+  if(!mark||!mark.depth)return null;
+  const goal=awayCell(mark),blocked=new Uint8Array(56);
+  for(const u of own)blocked[homeCell(u)]=1;
+  for(const v of foes){
+    const c=awayCell(v);
+    blocked[c]=1;
+    if(v!==mark)for(const n of adjacent[c])blocked[n]=1;
+  }
+  let best=null;
+  for(const runner of own){
+    if(runner.data.role!=='돌격'||runner.data.range!==1)continue;
+    const start=homeCell(runner);
+    if(foes.some(v=>D[start][awayCell(v)]===1))continue;
+    const queue=[start],prev=new Int8Array(56).fill(-1);
+    for(let i=0;i<queue.length;i++){
+      const c=queue[i];
+      if(D[c][goal]===1){
+        const path=[];
+        for(let n=c;n!==start;n=prev[n])path.push(n);
+        if(!best||path.length<best.path.length)best={runner,mark,path:path.reverse()};
+        break;
+      }
+      for(const n of adjacent[c]){
+        if(blocked[n]||prev[n]!==-1)continue;
+        prev[n]=c;queue.push(n);
+      }
+    }
+  }
+  return best;
+}
 function skillTargets(u,target,friends,foes) {
   const nearby=v=>D[u.cell][v.cell]===1;
   switch(u.id) {
@@ -361,6 +398,8 @@ export function fight(a,b,seed=1,record=true) {
     units.push(u); armies[side].push(u); taken[u.cell]=1;
   }));
   const remaining=armies.map(group=>group.length);
+  const flanks=sides.map(({tactic},side)=>tactic?.plan==='flank'?
+    planFlank(armies[side],armies[1-side],tactic.lane):null);
   const frames=[],events=[],schedule=[],ready=[];
   let tick=0;
   function emit(type,from,to,value=0,extra) {
@@ -563,17 +602,28 @@ export function fight(a,b,seed=1,record=true) {
           if(dest>=0)return move(u,dest);
         }
       }
-    }else if(order&&(order.plan==='focus'||order.plan==='charge'||
-      order.plan==='flank'&&d.range===1)){
+    }else if(order?.plan==='flank'){
+      const run=flanks[u.side];
+      if(run?.runner===u){
+        // A moving defender can cut the route. Never reassign the order
+        // after contact, a blocked step or the original target's death.
+        const next=run.path.shift(),dest=u.side?55-next:next;
+        if(next!=null&&run.mark.hp>0&&!taken[dest]&&!foes.some(valid)&&
+          !foes.some(v=>v!==run.mark&&D[dest][v.cell]===1))return move(u,dest);
+        flanks[u.side]=null;
+        if(valid(run.mark)&&!foes.some(v=>v!==run.mark&&valid(v)))u.target=run.mark;
+      }
+    }else if(order&&(order.plan==='focus'||order.plan==='charge')){
       // Enemy columns are reversed, as in the scout view. The starting
       // formation fixes lane and depth so a moving target can't switch lanes.
       const targets=foes.filter(v=>2-v.lane===order.lane);
-      const priority=order.plan==='focus'?weakest:order.plan==='flank'?
-        (a,b)=>b.depth-a.depth||weakest(a,b):(a,b)=>a.depth-b.depth||b.hp-a.hp;
+      const priority=order.plan==='focus'?weakest:(a,b)=>a.depth-b.depth||b.hp-a.hp;
       const mark=targets.sort(priority)[0];
       if(mark){
         if(valid(mark))u.target=mark;
-        else{
+        else if(!foes.some(valid)){
+          // A distant order may guide the approach, never pull a unit
+          // through a fight or make a shooter leave firing range.
           const dest=stepToward(u,[mark],taken,rand);
           if(dest>=0)return move(u,dest,order.plan==='charge');
           // A screened target cannot freeze attackers. Fight the screen.

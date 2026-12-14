@@ -1,10 +1,10 @@
 import {preview as planPreview,nextTier,shopHint} from './planner.js';
-import {planBar,strategy} from './tactics.js';
+import {planBar,strategy,flankNotice,enemyOrder} from './tactics.js';
 import {readPractice,storePractice,resumePractice} from './practice.js';
 import {finale} from './finale.js';
 import {mountLab,damageSummary,analysisView} from './damage.js';
 import {Report} from './report.js';
-import {T,PERKS,TRAITS,traits,fight} from './battle.js';
+import {T,PERKS,TRAITS,traits,fight,TACTIC_SECONDS} from './battle.js';
 import {MAX_PLAYERS,MAX_ROUND,START_HP,XP,sellPrice,itemById} from './game.js';
 import {listGuests,forgetGuest} from './guest-backup.js';
 import {listHosts,claimHost,attachHost} from './host-backup.js';
@@ -452,6 +452,11 @@ function refreshBoard(hover=-1){
   }
   const full=p.board.filter(Boolean).length>=p.level;
   $('hint').textContent=!p.hp?'탈락 · 다른 팀의 경기를 관전합니다.':p.ready?'준비 완료 · 다른 참가자를 기다립니다.':selected>=0?'':!p.board.some(Boolean)?(p.bench.some(Boolean)?'대기석에서 선생님을 골라 주세요.':'아래 상점에서 선생님을 영입하세요.'):!full&&p.bench.some(Boolean)?'출전할 수 있는 자리가 남았어요.':'';
+  const rival=g.players[foe];
+  if(p.hp&&!p.ready&&selected<0&&rival?.bot&&rival.tactic&&foe>=session.members.length){
+    if(rival.tactic.plan==='flank'&&p.board.some(Boolean))$('hint').textContent='AI '+flankNotice(p,rival);
+    else if(!$('hint').textContent)$('hint').textContent='AI 전술 · '+enemyOrder(rival.tactic);
+  }
 }
 function pairFor(i){
   return game().pairs.find(m=>m.a===i||!m.ghost&&m.b===i);
@@ -469,6 +474,9 @@ function playBattle(switched=false){
   replay=fight(g.players[a],b<0?{monster:g.round}:g.players[b],seed);
   replayRound=g.round;
   fixture={side,round:g.round,foe:enemy<0?'몬스터':g.players[enemy].name+(ghost?' 분신':''),pve:g.pve,tactic:g.players[watch].tactic};
+  if(g.phase==='battle'&&session.elapsed()<TACTIC_SECONDS&&g.players[enemy]?.tactic?.plan==='flank'){
+    $('hint').textContent='상대 '+flankNotice(g.players[watch],g.players[enemy]);
+  }
   report.start(replay,side,g.players[watch],g.players[enemy]);
   arena.play(replay,side);
   if(!switched)sound.ui('battle');
@@ -611,6 +619,7 @@ function frame(){
     report.update(t);
     sound.update(t,session.rateForPhase());
     if(t>replay.duration+.1)$('hint').textContent='다른 전투가 끝나기를 기다리고 있어요.';
+    else if(t>=Math.min(TACTIC_SECONDS,replay.duration)&&$('hint').textContent)$('hint').textContent='';
   }
   if(g.phase==='result'&&replay)arena.seek(arena.resultStart+t);
   const urgent=sec<=5&&(g.phase==='prep'||(g.phase==='carousel'&&g.draft.order[g.draft.turn]===session.me&&g.draft.goal<0));

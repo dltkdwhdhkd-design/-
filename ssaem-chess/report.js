@@ -1,6 +1,7 @@
 import {T,MONSTERS,TACTIC_SECONDS} from './battle.js';
 import {monster} from './arena.js';
 import {icon} from './icons.js';
+import {enemyOrder} from './tactics.js';
 
 const names=['왼쪽','중앙','오른쪽'],plans={focus:'집중 공격',flank:'후방 침투',charge:'돌격',cover:'호위'};
 const tactic=t=>t?names[t.lane]+' '+plans[t.plan]:'기본 전투';
@@ -68,7 +69,7 @@ export class Report{
     this.el.innerHTML=stat(0,'아군')+'<div class="rr-live"><div><b></b><button data-do="damage" hidden>피해 분석</button></div><ol></ol></div>'+stat(1,'상대');
     this.groups=[...this.el.querySelectorAll('.rr-side')];
     this.groups[0].querySelector('strong').textContent=tactic(ours.tactic);
-    this.groups[1].querySelector('strong').textContent=foe?tactic(foe.tactic):'몬스터';
+    this.groups[1].querySelector('strong').textContent=foe?enemyOrder(foe.tactic):'몬스터';
     this.rows=[];
     this.panels=['left','right'].map(id=>document.getElementById(id));
     this.teams=[side,1-side].map(i=>this.units.filter(u=>u.side===i));

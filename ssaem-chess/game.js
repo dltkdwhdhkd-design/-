@@ -1,5 +1,5 @@
 // Classroom league. The host is the only writer. All state is JSON serializable.
-import { T, TRAITS, PERKS, ITEMS, itemById, equipment, traits, fight, monsterBoard, previewBoard } from './battle.js';
+import { T, TRAITS, PERKS, ITEMS, itemById, equipment, traits, fight, monsterBoard, previewBoard, planFlank } from './battle.js';
 
 export { ITEMS, itemById };
 import {owner,openTurn,pursue,CAROUSEL_TIME,CAROUSEL_ROUNDS} from './orbit.js';
@@ -619,8 +619,8 @@ function botTactic(g,i){
     return {plan:'cover',lane:frail.lane};
   }
   if(turn===1&&melee&&rear.length){
-    const threat=rear.sort((a,b)=>b.atk-a.atk)[0];
-    return {plan:'flank',lane:2-threat.lane};
+    const threat=rear.sort((a,b)=>b.atk-a.atk).find(v=>planFlank(own,foes,2-v.lane)?.mark===v);
+    if(threat)return {plan:'flank',lane:2-threat.lane};
   }
   if(turn===2||foes.length===1){
     const front=foes.sort((a,b)=>a.depth-b.depth||a.hp-b.hp)[0];

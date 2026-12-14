@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import {fight,previewBoard,TACTIC_SECONDS,monsterBoard} from '../battle.js';
+import {fight,previewBoard,TACTIC_SECONDS,monsterBoard,planFlank} from '../battle.js';
+import {enemyOrder,flankNotice} from '../tactics.js';
 import {create,action,advanceCarousel,startBattle,finishBattle,nextRound} from '../game.js';
 import {classroom} from './classroom.js';
 
@@ -44,7 +45,7 @@ assert.equal(TACTIC_SECONDS,8);
   const wall=team([[3,5],[24,3,3]]);
   const attack=plan=>fight(team([[3,1]],plan),wall,11);
   assert.equal(first(attack('focus')).to,1);
-  assert.equal(first(attack('flank')).to,2);
+  assert.equal(first(attack('flank')).to,1);
   assert.equal(first(fight(team([[3,3]],'flank'),wall,11)).to,1);
   const advance=plan=>first(fight(team([[24,1]],plan),wall,11));
   assert.equal(advance('charge').to,1);
@@ -64,11 +65,78 @@ assert.equal(TACTIC_SECONDS,8);
   assert(escort.events.some(e=>e.type==='hit'&&e.to===1&&e.skill));
   assert(escort.frames.at(-1).units.some(u=>u.hp<u.maxHp));
 
-  const left=plan=>team([[3,1],[24,3]],plan);
-  const right=plan=>team([[3,5],[24,8]],plan);
+  // The old deep formation left both shooters out of range. No one
+  // should run past the tank to reach the other back row.
+  const deep=plan=>team([[3,1],[24,3]],plan);
+  const distant=team([[3,5],[24,8]]);
+  assert.equal(first(fight(deep('focus'),distant,17)).to,2);
+  assert.equal(first(fight(deep('focus'),distant,17),1).to,2);
+  // Place the opposing shooter in range to show focus and its counter.
+  const left=plan=>team([[3,1],[17,8]],plan);
+  const right=plan=>team([[3,5],[11,8]],plan);
   assert.equal(fight(left(),right(),17).winner,1);
   assert.equal(fight(left('focus'),right(),17).winner,0);
   assert.equal(fight(left('focus'),right('cover'),17).winner,1);
+}
+
+// Even a distant order in another lane must respect contact. The board
+// played from either seat follows the same open route as the preview.
+{
+  const pick=(a,b,lane)=>planFlank(previewBoard(a).filter(Boolean),previewBoard(b).filter(Boolean),lane);
+  const guarded=team([[3,5],[24,3]]);
+  for(const plan of ['focus','charge','flank']){
+    for(const [back,lane] of [[24,1],[21,2]]){
+      const foe=team([[3,5],[back,3]]);
+      const unit=team([[3,1]],plan,lane);
+      for(const [a,b,uid,tank] of [[unit,foe,0,1],[foe,unit,2,0]]){
+        const e=first(fight(a,b,11),uid);
+        assert.equal(e.t,0);assert.equal(e.to,tank);
+      }
+    }
+  }
+  const line=team([[2,14],[3,5],[4,12],[24,3]]);
+  for(const plan of ['focus','flank']){
+    const r=fight(team([[2,5],[3,1],[4,9]],plan),line,11);
+    for(const i of [0,1,2])assert.notEqual(first(r,i).to,6);
+  }
+  assert.equal(first(fight(team([[3,11]],'focus'),guarded,11)).to,1);
+  assert.equal(first(fight(team([[3,3]],'focus'),guarded,11)).to,2);
+  const attack=team([[0,1],[1,6],[3,5]],'flank',0);
+  const defend=team([[3,14],[27,3]]);
+  const run=pick(attack,defend,0);
+  assert.equal(run.runner.id,1);assert.equal(run.mark.id,3);
+  assert.deepEqual(run.path,[21,14,7]);
+  assert.equal(pick(team([[0,5]]),defend,0),null);
+  assert.equal(pick(team([[3,1]]),guarded,1),null);
+  assert.equal(enemyOrder(attack.tactic),'오른쪽 후방 침투');
+  assert.equal(flankNotice(defend,attack),'오른쪽 후방 침투 · 장유진 → 황민지');
+  for(const [a,b,firstUid,back] of [[attack,defend,0,4],[defend,attack,2,1]]){
+    const r=fight(a,b,11);
+    assert.equal(first(r,firstUid).to,back);
+    assert.notEqual(first(r,firstUid+1).to,back);
+    assert.notEqual(first(r,firstUid+2).to,back);
+    assert.deepEqual(fight(a,b,11,false),{...r,frames:[],events:[]});
+  }
+  const closed=team([[3,14],[6,5],[27,3]]);
+  assert.equal(pick(attack,closed,0),null);
+  assert.equal(flankNotice(closed,attack),'오른쪽 후방 침투 · 진입로 막힘');
+}
+
+// The preview is public only for fill bots. A disconnected player's
+// previously chosen order stays private even during AI takeover.
+{
+  const {host,peers,teardown}=classroom(['나','친구'],true);
+  try{
+    host.start();host.anchor-=200;host.advance();
+    const g=host.match;
+    assert.equal(g.phase,'prep');
+    g.players[1].bot=true;
+    g.players[1].tactic={plan:'focus',lane:1};
+    g.players[2].tactic={plan:'flank',lane:0};
+    host.sync();
+    assert(!('tactic' in peers[0].match.players[1]));
+    assert.deepEqual(peers[0].match.players[2].tactic,g.players[2].tactic);
+  }finally{teardown()}
 }
 
 // A ready toggle or shop refresh must not reroll the match, buy the same

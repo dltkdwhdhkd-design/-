@@ -216,7 +216,9 @@ export class Session {
           g={round,phase,winner,pve,endReason:this.match.endReason,quickRound:this.match.quickRound,pairs:combat?pairs:pairs.map(({a,b,ghost})=>({a,b,ghost})),carousel,draft,players:players.map((p,j)=>{
             const {name,hp,level,perks,board,rank,streak,ready,bot,last,wins,pick,incomeBuff}=p;
             const pub={name,hp,level,perks,board,rank,streak,ready,bot,last,wins,pick,incomeBuff};
-            if(i===j||combat)pub.tactic=p.tactic;
+            // Only permanent bots show their plan early. A disconnected
+            // student keeps their private order while AI covers the seat.
+            if(i===j||combat||(phase==='prep'&&bot&&j>=members.length))pub.tactic=p.tactic;
             if(i===j)Object.assign(pub,{choices:p.choices,shop:p.shop,locked:p.locked,gold:p.gold,xp:p.xp,bench:p.bench,
               income:p.income,locks:p.locks,items:p.items,incomeChoices:p.incomeChoices,freeRolls:p.freeRolls});
             return pub;
