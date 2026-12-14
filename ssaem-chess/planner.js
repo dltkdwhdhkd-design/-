@@ -65,7 +65,7 @@ export function preview(p,choice,slot){
     '<h3>출전할 자리 <small>현재 '+p.board.filter(Boolean).length+' / '+p.level+'명</small></h3><div class="candidates">'+
     field.map(({slot:j})=>p.board[j]?face(p.board[j],(j<14?'앞 ':'뒤 ')+stars(p.board[j]),j===o.slot,'data-do="replace" data-id="'+j+'"'):
      '<button data-do="replace" data-id="'+j+'" aria-pressed="'+(j===o.slot)+'">'+icon('team')+'빈칸</button>').join('')+'</div></div>'+
-    '<div class="projection"><div class="target"><img src="'+art(u.id)+'" alt=""><div><b>'+t.name+' · '+(t.style||t.role)+'</b><p>'+pos+'</p><p>추천 장비 · '+t.recommend.slice(0,2).map(id=>itemById(id).name).join(' / ')+'</p></div></div>'+
+    '<div class="projection"><div class="target"><img src="'+art(u.id)+'" alt=""><div><b>'+t.name+' · '+(t.style||t.role)+'</b><p>'+pos+'</p><p>추천 장비 · '+t.recommend.map(id=>itemById(id).name).join(' / ')+'</p></div></div>'+
     (promotes?'<p class="note">사면 자동 승급합니다. 승급 후 실제 출전 명단을 다시 확인하세요.</p>':
     (gain.length?'<h4>발동 · 강화</h4><ul>'+info(gain,old,counts)+'</ul>':'')+
     (loss.length?'<h4 class="weaken">해제 · 약화</h4><ul>'+info(loss,old,counts)+'</ul>':'')+

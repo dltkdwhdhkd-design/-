@@ -24,13 +24,13 @@ function solo() {
   assert.equal(g.phase,'prep');
   return g;
 }
-const allItems=p=>p.items.concat(p.board.concat(p.bench).flatMap(u=>[u?.item,u?.item2].filter(Boolean))).sort();
+const allItems=p=>p.items.concat(p.board.concat(p.bench).flatMap(u=>[u?.item,u?.item2,u?.item3].filter(Boolean))).sort();
 const boardIndex=p=>p.board.findIndex(Boolean);
 const round=g=>{ startBattle(g); finishBattle(g); nextRound(g); };
 
 assert.equal(TRAITS.length,19);
 assert.deepEqual(traits(T.map(t=>({id:t.id,item:'lunch'}))),TRAITS.map(t=>t.max));
-assert.equal(ITEMS.length,12);
+assert.equal(ITEMS.length,20);
 assert.equal(INCOME_BUFFS.length,3);
 for(const t of ITEMS) assert.equal(itemById(t.id),t);
 for(const b of INCOME_BUFFS) assert.equal(buffById(b.id),b);
@@ -158,8 +158,8 @@ assert(!itemById('__proto__')&&!buffById('constructor'));
   assert.equal(auto.players[0].incomeChoices.length,0);
 }
 
-// Hot-swaps are atomic. Both kinds of merge keep two distinct items in
-// priority order, and selling returns both of them.
+// Hot-swaps are atomic. Both kinds of merge keep up to three distinct items
+// in priority order, and selling returns all of them.
 {
   const g=solo(),p=g.players[0],pos=boardIndex(p);
   const first=p.board[pos].item;
@@ -171,21 +171,25 @@ assert(!itemById('__proto__')&&!buffById('constructor'));
   ok(g,{type:'equip',i:0,to:pos});
   p.shop[0]=p.board[pos].id;
   ok(g,{type:'buy',i:0});
-  const second=ITEMS.find(t=>t.id!==first).id;
+  const [second,third]=ITEMS.filter(t=>t.id!==first).map(t=>t.id);
   p.items.push(second);
-  ok(g,{type:'equip',i:0,to:pos});
+  ok(g,{type:'equip',i:0,to:pos,slot:0});
   assert.deepEqual(p.items,[first]);
   ok(g,{type:'equip',i:0,to:28});
   ok(g,{type:'move',from:28,to:30});
   assert.equal(p.bench[2].item,first);
+  p.items.push(third);
+  ok(g,{type:'equip',i:0,to:30});
+  assert.equal(p.bench[2].item2,third);
   p.shop[1]=p.board[pos].id;
   ok(g,{type:'buy',i:1});
   assert.equal(p.board[pos].star,2);
   assert.equal(p.board[pos].item,second);
   assert.equal(p.board[pos].item2,first);
+  assert.equal(p.board[pos].item3,third);
   assert.deepEqual(p.items,[]);
   ok(g,{type:'sell',i:pos});
-  assert.deepEqual(p.items,[second,first]);
+  assert.deepEqual(p.items,[second,first,third]);
   assert.equal(p.gold,9);
 
   const chain=solo(),q=chain.players[0],j=boardIndex(q);
@@ -197,9 +201,9 @@ assert(!itemById('__proto__')&&!buffById('constructor'));
   q.shop[2]=id;
   const items=allItems(q);
   ok(chain,{type:'buy',i:2});
-  assert.deepEqual(q.board[j],{id,star:3,item:'cover',item2:'flash'});
+  assert.deepEqual(q.board[j],{id,star:3,item:'cover',item2:'flash',item3:'note'});
   assert.deepEqual(allItems(q),items);
-  assert.equal(q.items.length,2);
+  assert.deepEqual(q.items,['watch']);
 }
 
 // A later carousel can upgrade a teacher, even on a full bench. A reward
@@ -234,7 +238,7 @@ for(const merge of [false,true]){
   assert.equal(!!g.carousel[p.pick].converted,!merge);
   assert.deepEqual(allItems(p),items.concat(item).sort());
   assert.equal(p.gold,gold+(merge?0:3));
-  assert.deepEqual(p.board[7],merge?{id,star:3,item:'cover',item2:'flash'}:{id,star:2,item:'cover'});
+  assert.deepEqual(p.board[7],merge?{id,star:3,item:'cover',item2:'flash',item3:'lunch'}:{id,star:2,item:'cover'});
   if(!merge)assert.deepEqual(p.bench,bench);
   advanceCarousel(g,g.draft.until+.01);
   assert.equal(owner(g),1);
@@ -378,7 +382,10 @@ for(let season=0;season<30;season++){
     startBattle(g);
     for(const p of g.players) if(p.hp>0){
       assert(p.board.some(u=>u?.item));
-      for(const u of p.board.concat(p.bench))if(u?.item2)assert(u.item&&u.item!==u.item2);
+      for(const u of p.board.concat(p.bench)){
+        if(u?.item2)assert(u.item&&u.item!==u.item2);
+        if(u?.item3)assert(u.item2&&u.item3!==u.item&&u.item3!==u.item2);
+      }
       assert(p.board.filter(Boolean).length<=p.level);
     }
     const previous=g.players.map(allItems);
@@ -398,4 +405,4 @@ for(let season=0;season<30;season++){
   assert.equal(g.players[g.winner].rank,1);
   rounds+=g.round;
 }
-console.log('회전판, 상점 잠금, 수입 3종, 장비 12종, 8인 세션, 봇 30시즌 검증 완료. 평균 라운드',rounds/30);
+console.log('회전판, 상점 잠금, 수입 3종, 장비 20종, 8인 세션, 봇 30시즌 검증 완료. 평균 라운드',rounds/30);

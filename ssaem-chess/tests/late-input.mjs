@@ -37,6 +37,18 @@ import {create,action,startBattle,finishBattle,nextRound} from '../game.js';
     assert.equal(p.board[1].item,'note');assert.deepEqual(p.items,['marker']);
     assert.equal(errors.length,1);
     const swap={type:'move',from:1,to:2};
+    // Only slot 3 changes. Every pending command targeting that teacher
+    // must still detect the change, including moves to and from the slot.
+    p.board[1].item2='memo';p.items.push('bell');host.sync();
+    const third={...equip,slot:2};
+    run(third,{type:'sell',i:1},swap,{type:'move',from:2,to:1},remove);
+    assert.deepEqual(p.board[1],{id:5,star:1,item:'note',item2:'memo',item3:'marker'});
+    assert.deepEqual(p.items,['bell']);
+    assert.equal(errors.length,4);
+    run(third,{type:'unequip',i:1,slot:2});
+    assert.equal(p.board[1].item3,'bell');
+    assert.deepEqual(p.items,['marker']);
+    assert.equal(errors.length,1);
     run(swap,{type:'sell',i:1},swap);
     assert.equal(p.board[1].id,7);assert.equal(p.board[2].id,5);
     assert.equal(p.gold,38);assert.equal(errors.length,2);

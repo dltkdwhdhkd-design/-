@@ -1,5 +1,5 @@
 // Classroom league. The host is the only writer. All state is JSON serializable.
-import { T, TRAITS, PERKS, ITEMS, itemById, equipment, traits, fight, monsterBoard, previewBoard, planFlank } from './battle.js';
+import { T, TRAITS, PERKS, ITEMS, GEAR_KEYS, itemById, equipment, traits, fight, monsterBoard, previewBoard, planFlank } from './battle.js';
 
 export { ITEMS, itemById };
 import {owner,openTurn,pursue,CAROUSEL_TIME,isCarouselRound} from './orbit.js';
@@ -162,11 +162,19 @@ function collect(g,t){
 }
 
 function gearFit(item,unit) {
-  const rank=T[unit.id].recommend.indexOf(item);
+  const {recommend,role,style}=T[unit.id];
+  const rank=recommend.indexOf(item);
   if (rank>=0) return 6-rank;
+  // Fallbacks stay below all three personal recommendations.
+  if (['flask','ruler','bell'].includes(item))
+    return role==='돌격'||style==='평타형' ? 3 : style==='하이브리드' ? 2 : 1;
+  if (item==='prism') return style==='스킬형' ? 3 : role==='사격'||role==='돌격' ? 2 : 0;
+  if (item==='memo') return role==='지원'||style==='스킬형' ? 3 : style==='하이브리드' ? 2 : 1;
+  if (item==='flag') return role==='지원' ? 3 : role==='탱커' ? 2 : 1;
+  if (item==='mat'||item==='kit') return role==='탱커' ? 3 : role==='돌격' ? 2 : 1;
   if (['lunch','badge','cover'].includes(item)) return isFront(unit) ? 2 : 0;
-  if (['note','flash','ink'].includes(item)) return T[unit.id].role === '지원' ? 2 : 1;
-  return T[unit.id].role === '사격' ? 2 : 1;
+  if (['note','flash','ink'].includes(item)) return role === '지원' ? 2 : 1;
+  return role === '사격' ? 2 : 1;
 }
 
 function autoPick(g,index) {
@@ -228,16 +236,15 @@ export function advanceCarousel(g,elapsed) {
 
 function returnAll(p,u) {
   p.items.push(...equipment(u));
-  delete u.item;
-  delete u.item2;
+  for (const key of GEAR_KEYS) delete u[key];
 }
 
 // Preserve slot order when upgrading. Extras, including a second copy of
 // the same item, must stay in the backpack for a different teacher.
 function keepItem(p,unit,id) {
-  if (!unit.item) unit.item=id;
-  else if (!unit.item2 && unit.item!==id) unit.item2=id;
-  else p.items.push(id);
+  const key = GEAR_KEYS.find(key => !unit[key]);
+  if (!key || GEAR_KEYS.some(k => unit[k] === id)) p.items.push(id);
+  else unit[key] = id;
 }
 
 // If the bench is full, a purchase is legal only if it immediately combines.
@@ -290,7 +297,11 @@ function hire(p,id,reward){
 export function actionTarget(p,a) {
   const unit=i=>{
     const u=valid(i)&&get(p,i);
-    return u?[u.id,u.star,u.item,u.item2]:null;
+    if (!u) return null;
+    // Keep the previous wire value for a teacher with no third item.
+    const target=[u.id,u.star,u.item,u.item2];
+    if (u.item3) target.push(u.item3);
+    return target;
   };
   switch(a?.type){
     case 'buy': return JSON.stringify(p.shop[a.i]??null);
@@ -334,12 +345,14 @@ export function action(g, index, a, elapsed = g.draft?.start) {
     case 'equip': {
       if (!valid(a.i,p.items.length) || !itemById(p.items[a.i])) return '가방에서 장비를 골라 주세요.';
       if (!valid(a.to) || !get(p,a.to)) return '장비를 줄 선생님을 골라 주세요.';
-      const u = get(p,a.to), item = p.items[a.i], slot=a.slot===undefined?0:a.slot;
-      if (!valid(slot,2)) return '장비 칸을 확인해 주세요.';
-      if (equipment(u).includes(item)) return '한 선생님에게 같은 장비를 두 번 줄 수 없어요.';
-      // A single item always occupies the primary slot, even if an older
-      // client selected slot 2 before a previous removal was synchronized.
-      const key=slot===1&&u.item?'item2':'item';
+      const u = get(p,a.to), item = p.items[a.i];
+      const open = GEAR_KEYS.findIndex(key => !u[key]);
+      // With no selected slot, fill the first vacancy before replacing slot 1.
+      const slot = a.slot===undefined ? Math.max(0,open) : a.slot;
+      if (!valid(slot,GEAR_KEYS.length)) return '장비 칸을 확인해 주세요.';
+      if (GEAR_KEYS.some(key => u[key]===item)) return '한 선생님에게 같은 장비를 두 번 줄 수 없어요.';
+      // Selecting an empty slot farther to the right must not leave gaps.
+      const key = GEAR_KEYS[open>=0 ? Math.min(open,slot) : slot];
       if (u[key]) p.items[a.i] = u[key];
       else p.items.splice(a.i,1);
       u[key] = item;
@@ -347,15 +360,15 @@ export function action(g, index, a, elapsed = g.draft?.start) {
     }
     case 'unequip': {
       const slot=a.slot===undefined?0:a.slot;
-      if (!valid(slot,2)) return '장비 칸을 확인해 주세요.';
-      const u=valid(a.i)&&get(p,a.i),key=slot===1?'item2':'item';
+      if (!valid(slot,GEAR_KEYS.length)) return '장비 칸을 확인해 주세요.';
+      const u=valid(a.i)&&get(p,a.i),key=GEAR_KEYS[slot];
       if (!u?.[key]) return '장착한 장비가 없어요.';
       p.items.push(u[key]);
-      if (slot===0) {
-        if (u.item2) u.item=u.item2;
-        else delete u.item;
+      for (let j=slot; j<GEAR_KEYS.length; j++) {
+        const next = GEAR_KEYS[j+1];
+        if (next && u[next]) u[GEAR_KEYS[j]] = u[next];
+        else delete u[GEAR_KEYS[j]];
       }
-      delete u.item2;
       return;
     }
     case 'income': return selectIncome(p,a.id);
@@ -521,9 +534,11 @@ function shopBot(g, index) {
   while (p.items.length) {
     let high = -1, best;
     p.items.forEach((id,i)=>p.board.forEach((u,to)=>{
-      if (!u || u.item2 || u.item===id) return;
-      const score = gearFit(id,u) + u.star*.3 - (u.item ? .1 : 0);
-      if (score > high) { high=score;best={type:'equip',i,to,slot:u.item?1:0}; }
+      if (!u || GEAR_KEYS.some(key => u[key]===id)) return;
+      const slot = GEAR_KEYS.findIndex(key => !u[key]);
+      if (slot < 0) return;
+      const score = gearFit(id,u) + u.star*.3 - slot*.1;
+      if (score > high) { high=score;best={type:'equip',i,to,slot}; }
     }));
     if (!best || action(g,index,best)) break;
   }

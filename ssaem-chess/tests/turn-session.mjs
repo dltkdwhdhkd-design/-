@@ -6,7 +6,7 @@ import {Room} from '../net.js';
 import {CAROUSEL_TIME, create} from '../game.js';
 import {ring} from '../orbit.js';
 
-const bits=p=>[...p.items,...p.board.concat(p.bench).flatMap(u=>[u?.item,u?.item2].filter(Boolean))].sort();
+const bits=p=>[...p.items,...p.board.concat(p.bench).flatMap(u=>[u?.item,u?.item2,u?.item3].filter(Boolean))].sort();
 const owner=g=>g.draft.order[g.draft.turn];
 const pick=i=>({type:'pick',i});
 const people=Array.from({length:8},(_,i)=>'학생'+i);
@@ -238,6 +238,25 @@ for(const n of [3,8]){
     host.incoming(members[guest].key,{op:'join',name:members[guest].name});check();
     assert.equal(peers[guest].match.players[guest].bot,false);
     assert.deepEqual(bits(peers[guest].match.players[guest]),equipped);
+    // The full loadout is public. Reconnecting must also restore the private
+    // backpack and preserve the order of the remaining items after removal.
+    const p=g.players[guest],at=p.board.findIndex(x=>x?.item),u=p.board[at];
+    const [second,third,spare]=['kit','ruler','flask','memo'].filter(id=>id!==u.item);
+    p.items.push(second,third,spare);
+    host.sync();check();
+    const cmd=a=>{peers[guest].command(a);check()};
+    cmd({type:'equip',to:at,i:0,slot:1});
+    cmd({type:'equip',to:at,i:0,slot:2});
+    assert.deepEqual([u.item,u.item2,u.item3],[equipped[0],second,third]);
+    host.room.onClose(members[guest].key);
+    host.incoming(members[guest].key,{op:'join',name:members[guest].name});
+    check();
+    assert.deepEqual(peers[guest].match.players[guest].items,[spare]);
+    cmd({type:'unequip',i:at,slot:1});
+    assert.deepEqual([u.item,u.item2,u.item3],[equipped[0],third,undefined]);
+    assert.deepEqual(p.items,[spare,second]);
+    cmd({type:'equip',to:at,i:0,slot:2});
+    assert.equal(u.item3,spare);
     host.start();check();
     assert.equal(host.match.phase,'carousel');
     assert(host.match.players.every(p=>p.pick===-1&&bits(p).length===0));

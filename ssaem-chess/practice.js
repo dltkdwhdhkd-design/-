@@ -1,9 +1,17 @@
 // Store only single-player matches, never lobby codes, user nicknames or network state.
 import {nextRound} from './game.js';
-import {T,itemById} from './battle.js';
+import {T,GEAR_KEYS,itemById} from './battle.js';
 const slot='ssaem-chess:practice:v1';
 const valid=n=>Number.isSafeInteger(n)&&n>=1;
-const card=u=>u===null||Number.isInteger(u?.id)&&T[u.id]&&[1,2,3].includes(u.star)&&(!u.item||itemById(u.item))&&(!u.item2||itemById(u.item2));
+const validGear=ids=>Array.isArray(ids)&&ids.length<=GEAR_KEYS.length&&
+  ids.every(id=>itemById(id))&&new Set(ids).size===ids.length;
+function card(u){
+  if(u===null)return true;
+  if(!Number.isInteger(u?.id)||!T[u.id]||![1,2,3].includes(u.star))return false;
+  // Older saves omit the third key. A gap would change which item a click removes.
+  const ids=GEAR_KEYS.map(key=>u[key]).filter(id=>id!=null);
+  return validGear(ids)&&ids.every((id,i)=>u[GEAR_KEYS[i]]===id);
+}
 function validSave(data){
   const {g,total,elapsed,rate,rounds}=data;
   if(!g||!valid(g.round)||!['prep','battle','result','carousel'].includes(g.phase)||
@@ -15,7 +23,7 @@ function validSave(data){
   if(g.phase==='carousel'&&(!g.draft||!g.draft.order.includes(0)||g.carousel.length!==9))return false;
   if(!Array.isArray(g.pairs)||g.phase==='battle'&&!g.pairs.some(m=>m.a===0||!m.ghost&&m.b===0))return false;
   return Array.isArray(rounds)&&rounds.length<=g.round&&rounds.every(r=>valid(r.round)&&
-    r.summary?.teams?.length===2&&r.summary.teams.every(team=>team.every(u=>Number.isInteger(u.id)&&[1,2,3].includes(u.star)&&u.gear.every(id=>itemById(id)))));
+    r.summary?.teams?.length===2&&r.summary.teams.every(team=>team.every(u=>Number.isInteger(u.id)&&[1,2,3].includes(u.star)&&validGear(u.gear))));
 }
 export function readPractice(){
   try{

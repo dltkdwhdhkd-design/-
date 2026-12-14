@@ -2,6 +2,13 @@
 const traits = ['book','math','language','science','history','music','engineering','beat','sport','scroll','translate','social','savings','spectrum','cube','interpret','gallery','debate','concert']
 const ring = (x,y,r) => 'M'+(x-r)+' '+y+'a'+r+' '+r+' 0 1 0 '+(r*2)+' 0a'+r+' '+r+' 0 1 0 '+(-r*2)+' 0Z'
 const paths = {
+  flask:'M8 2h8v4H8ZM9 6v2l-3 3v9q0 2 2 2h8q2 0 2-2v-9l-3-3V6M6 12h12M9 17h6m-3-3v6',
+  ruler:'M2 16 16 2l6 6L8 22ZM6 12l3 3m0-6 2 2m1-5 3 3',
+  mat:'M6 3h13q2 0 2 2v14q0 2-2 2H6a3 3 0 0 1 0-6h15M3 18V6a3 3 0 0 1 3-3M7 18h11M9 6v6m6-6v6',
+  kit:'M4 6h16q2 0 2 2v11q0 2-2 2H4q-2 0-2-2V8q0-2 2-2ZM8 6V3h8v3m-4 4v7m-3.5-3.5h7',
+  bell:'M5 11a7 7 0 0 1 14 0v3l2 3H3l2-3ZM10 20q2 3 4 0M12 2v2M2 8l2-4m18 4-2-4',
+  memo:'M5 3h15v18H5ZM3 7h4m-4 5h4m-4 5h4M10 8h7m-7 4h7m-7 4h4',
+  flag:'M5 22V2m0 2q4-3 8 0t8 0v10q-4 3-8 0t-8 0',
   spectrum:'M3 17 12 3l9 14H3Zm-1-7 8 3 4-3 8-3m-8 6 8-1m-8 3 8 5',
   cube:'M12 2 3 7v10l9 5 9-5V7L12 2Zm0 20V12l9-5M3 7l9 5',
   interpret:'M2 5h16m-4-3 4 3-4 3M22 19H6l4 3m-4-3 4-3M2 15l3-7 3 7m-5-2h4m5-3h9m-5-2v2m-2 0q1 4 6 6m-1-6q-1 4-6 6',

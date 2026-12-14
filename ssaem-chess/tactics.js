@@ -60,7 +60,7 @@ function units(player,enemy){
   return player?previewBoard(player).flatMap((u,i)=>{
     if(!u)return [];
     const at=enemy?27-i:i+28,row=Math.floor(at/7);
-    return [{...u,at,enemy,items:[u.gear,u.gear2].filter(Boolean),lane:enemy?2-u.lane:u.lane,
+    return [{...u,at,enemy,items:[u.gear,u.gear2,u.gear3].filter(Boolean),lane:enemy?2-u.lane:u.lane,
       x:(at%7+.5+.5*(row%2))/7.5*100,y:(row+.5)/8*100}];
   }):[];
 }

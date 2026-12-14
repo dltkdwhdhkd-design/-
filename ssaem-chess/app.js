@@ -56,7 +56,7 @@ function openLab(id,star,u,pos,gear){
 }
 function openBag(i){
   const p=player(),units=allUnits(p);
-  bagTarget=units.find(x=>x.i===i)?.i??units.find(x=>p.items.length?!x.u.item2:x.u.item)?.i??units[0]?.i??-1;
+  bagTarget=units.find(x=>x.i===i)?.i??units.find(x=>p.items.length?!x.u.item3:x.u.item)?.i??units[0]?.i??-1;
   if(modal!=='bag'){
     show('bag','장비 가방','<section id="bagcontents"></section>','medium');
     $('modal').querySelector('h2').insertAdjacentHTML('afterend','<small id="bagtime"></small>');
@@ -609,7 +609,7 @@ function render(){
     html('wallet','');html('cards','');
     return refreshBoard();
   }
-  html('bench',p.bench.map((u,i)=>btn('seat',u?'<img src="'+artUrl(u.id,u.star)+'" alt="'+T[u.id].name+'"><span class="stars">'+'★'.repeat(u.star)+'</span><span class="sname">'+T[u.id].name+'</span>'+badge(u.item,u.item2):i+1,
+  html('bench',p.bench.map((u,i)=>btn('seat',u?'<img src="'+artUrl(u.id,u.star)+'" alt="'+T[u.id].name+'"><span class="stars">'+'★'.repeat(u.star)+'</span><span class="sname">'+T[u.id].name+'</span>'+badge(u.item,u.item2,u.item3):i+1,
     'seat '+(u?'used':''),'data-slot="'+(i+28)+'" aria-label="대기석 '+(i+1)+(u?' '+T[u.id].name:'')+'" style="'+(u?colors(T[u.id]):'')+'"')).join(''));
   html('vs',planBar(s));
   refreshBoard();updateShop();

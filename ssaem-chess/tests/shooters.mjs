@@ -5,7 +5,7 @@ const ids=[3,4,8,11,13,15,17];
 const dummy={practice:true,board:Array.from({length:28},(_,i)=>i>=2&&i<=4?{id:5,star:1}:null),perks:[]};
 function solo(id,star=1,items=[]){
   const board=Array(28).fill(null);
-  board[3]={id,star,item:items[0],item2:items[1]};
+  board[3]={id,star,item:items[0],item2:items[1],item3:items[2]};
   return {board,perks:[]};
 }
 const sample=(id,star=1,items=[])=>fight(solo(id,star,items),dummy,17);
@@ -21,8 +21,8 @@ function damage(r,uid=0){
 }
 
 assert.equal(TRAITS.length,19);
-assert.equal(ITEMS.length,12);
-assert.equal(new Set(ITEMS.map(o=>o.id)).size,12);
+assert.equal(ITEMS.length,20);
+assert.equal(new Set(ITEMS.map(o=>o.id)).size,20);
 assert.deepEqual(T.filter(t=>t.style).map(t=>t.id),ids);
 assert.deepEqual(ids.map(id=>T[id].style),['평타형','스킬형','하이브리드','스킬형','평타형','스킬형','하이브리드']);
 for(const t of T){
@@ -107,7 +107,7 @@ for(const id of ids){
       assert.equal(u.px,initial[u.uid-1].px);
       assert.equal(u.py,initial[u.uid-1].py);
     }
-    const bare=damage(unarmed),recommended=T[id].recommend.slice(0,2);
+    const bare=damage(unarmed),recommended=T[id].recommend;
     const equipped=sample(id,star,recommended);
     assert.deepEqual(fight(solo(id,star,recommended),dummy,17,false),{...equipped,events:[],frames:[]});
     const better=damage(equipped);
@@ -135,7 +135,7 @@ function lineup(id,n,star,items,remote=0){
   if(n%3)add(14+n%7,support[(n+remote)%3]);
   if(n%2)add(3,front[(n+remote+4)%6]);
   if(n%4===1)add(22,ids[(n+remote+2)%ids.length]);
-  board[24]={id,star,item:items[0],item2:items[1]};
+  board[24]={id,star,item:items[0],item2:items[1],item3:items[2]};
   return {board,perks:n%5===0?['armor']:n%5===1?['barrier']:[]};
 }
 function survey(id,items){
@@ -151,7 +151,7 @@ function survey(id,items){
   return {average:Math.round(total/90),share:Math.round(skill/total*100),wins};
 }
 for(const id of ids){
-  const bare=survey(id,[]),geared=survey(id,T[id].recommend.slice(0,2));
+  const bare=survey(id,[]),geared=survey(id,T[id].recommend);
   assert(geared.average>bare.average*1.05);
   assert(geared.wins>bare.wins);
   for(const s of [bare,geared]){
@@ -159,5 +159,5 @@ for(const id of ids){
     if(id===4||id===11)assert(s.share>=60);
     if(id===8)assert(s.share>=40&&s.share<=60);
   }
-  console.log(T[id].name,'90개 조합 · 장비 없음',bare,'추천 2종',geared);
+  console.log(T[id].name,'90개 조합 · 장비 없음',bare,'추천 3종',geared);
 }

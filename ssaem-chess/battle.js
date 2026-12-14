@@ -125,24 +125,47 @@ export const ITEMS = [
   ['charm','융합 부적','공격력과 스킬 피해·회복량·보호막 +15%','wand','#eab268',{atk:.15,magic:.15}],
   ['ribbon','연계 리본','스킬을 쓴 뒤 기본 공격 2회 피해 +65%','link','#f881aa',{empower:.65}],
   ['quill','속기 깃펜','기본 공격마다 공격 속도 +6%, 최대 6회 중첩','beat','#66d8ee',{stack:.06}],
+  ['flask','보온 물병','기본 공격으로 깎은 적 체력의 22%만큼 자신을 회복','flask','#47dcb1',{drain:.22}],
+  ['ruler','제도용 자','기본 공격이 적 방어력의 45%를 무시','ruler','#f2b56b',{pierce:.45}],
+  ['prism','분광 프리즘','체력이 60% 이상인 적에게 스킬 피해 +32%','spectrum','#bd94ff',{opener:.32}],
+  ['mat','체육 매트','받는 스킬 피해 24% 감소','mat','#8bc4f6',{resist:.24}],
+  ['kit','구급 상자','체력이 35% 이하로 떨어지면 5초간 최대 체력의 25%만큼 보호막 획득 (전투당 1회)','kit','#ff817b',{emergency:.25}],
+  ['bell','시작 종','전투 시작 후 6초간 공격 속도 +40%','bell','#ffce52',{rush:.4}],
+  ['memo','복습 수첩','스킬을 사용할 때마다 마나 12 회복','memo','#80abff',{refund:12}],
+  ['flag','응원 깃발','전투 시작 시 옆 칸의 아군에게 이번 전투 동안 공격 속도 +14% (중첩 불가)','flag','#a3e47f',{cheer:.14}],
 ].map(([id,name,desc,icon,color,stats])=>({id,name,desc,icon,color,stats}));
 
 export const itemById=id=>ITEMS.find(item=>item.id===id);
+export const GEAR_KEYS=Object.freeze(['item','item2','item3']);
 export function equipment(u){
   const ids=[];
-  if(itemById(u?.item))ids.push(u.item);
-  if(u?.item2!==u?.item&&itemById(u?.item2))ids.push(u.item2);
+  if(u)for(const key of GEAR_KEYS){
+    const id=u[key];
+    if(id&&!ids.includes(id)&&itemById(id))ids.push(id);
+  }
   return ids;
 }
 
 const builds=[
-  ['ink','note','flash'],['note','badge','ribbon'],['flash','watch','note'],
-  ['quill','marker','lens'],['ink','note','flash'],['lunch','ink','cover'],
-  ['ribbon','marker','watch'],['ink','flash','note'],['charm','ribbon','watch'],
-  ['cover','note','lunch'],['quill','ribbon','marker'],['ink','flash','note'],
-  ['ink','cover','lunch'],['marker','quill','lens'],
-  ['ink','cover','note'],['ink','quill','note'],['ink','flash','watch'],
-  ['ink','quill','ribbon'],['note','ribbon','badge']
+  ['ink', 'note', 'flag'],
+  ['note', 'kit', 'ribbon'],
+  ['flash', 'memo', 'flag'],
+  ['quill', 'marker', 'lens'],
+  ['ink', 'note', 'prism'],
+  ['lunch', 'ink', 'mat'],
+  ['ribbon', 'marker', 'flask'],
+  ['ink', 'flash', 'memo'],
+  ['charm', 'ribbon', 'bell'],
+  ['cover', 'note', 'kit'],
+  ['quill', 'ribbon', 'flask'],
+  ['ink', 'flash', 'memo'],
+  ['ink', 'cover', 'lunch'],
+  ['marker', 'quill', 'ruler'],
+  ['ink', 'cover', 'badge'],
+  ['ink', 'quill', 'prism'],
+  ['ink', 'flash', 'flag'],
+  ['ink', 'quill', 'ribbon'],
+  ['note', 'ribbon', 'watch']
 ];
 const shooters={
   3:{style:'평타형',atk:77,speed:.83,mana:90,mpGain:10,
@@ -163,28 +186,27 @@ const shooters={
 T.forEach((teacher,id)=>Object.assign(teacher,{
   style:'',passive:'',mpGain:18,startMp:0,recommend:builds[id]
 },shooters[id]));
-// Explanations follow each teacher's ordered build, including the two
-// alternatives when the preferred item is already taken.
+// One explanation for each slot of the recommended three-item set.
 const reasons=[
-  ['든든한 한 끼의 회복량이 늘어요.','첫 회복과 공격 속도 지원이 빨라져요.','다음 회복까지 필요한 기본 공격을 줄여요.'],
-  ['첫 스매시로 상대의 행동을 일찍 끊어요.','앞줄에서 첫 기절을 넣을 때까지 버텨요.','기절시킨 적을 강화된 기본 공격으로 이어서 압박해요.'],
-  ['합창 지휘를 더 자주 써서 아군 전체의 공격 속도를 높여요.','공격 횟수가 늘어 다음 합창에 필요한 마나를 빨리 모아요.','첫 합창으로 초반부터 아군의 공격을 앞당겨요.'],
-  ['공격 속도가 쌓이면 세 번째 강화 공격이 더 자주 나와요.','세 번째 공격의 추가 피해도 공격력에 비례해 커져요.','세 번째 강화 공격에도 치명타가 적용돼요.'],
-  ['이등분의 현재 체력 비례 피해와 기본 피해를 함께 높여요.','적 체력이 높을 때 첫 이등분을 써서 마나를 돌려받기 쉬워요.','마나 환급과 함께 다음 이등분을 앞당겨요.'],
-  ['앞줄에서 버티며 옆 칸의 아군을 지켜요.','모둠 활동으로 자신과 이웃에게 주는 보호막이 두꺼워져요.','기본 공격 피해가 줄어 보호막이 오래 버텨요.'],
-  ['논설문으로 방어력을 깎은 뒤 강화 공격을 이어 가요.','방어력이 낮아진 적에게 기본 공격 피해를 더 줘요.','방어력 감소가 유지되는 4초 동안 더 자주 공격해요.'],
-  ['시 낭송으로 아군 한 명당 회복하는 체력이 늘어요.','전투가 길어질수록 전체 회복을 더 자주 쓸 수 있어요.','첫 시 낭송을 앞당겨 초반 피해를 회복해요.'],
-  ['음파와 스킬 직후의 강화 공격을 모두 키워요.','스킬 직후 두 번의 기본 공격에 연계 피해가 더해져요.','공격으로 음파의 피해 보너스를 빠르게 쌓아요.'],
-  ['앞줄에서 여러 적의 기본 공격을 견뎌요.','주변 적이 모였을 때 첫 기절을 빨리 걸어요.','체력을 늘려 다음 광역 기절까지 버텨요.'],
-  ['연표 쌓기로 오른 공격력을 빠른 기본 공격에 활용해요.','스킬로 공격력이 오른 직후 두 번을 더 세게 쳐요.','공격력이 오르면 연표 쌓기로 받는 증가량도 커져요.'],
-  ['화학 반응의 폭발에 맞는 모든 적에게 피해가 늘어요.','적중 시 돌려받는 마나에 기본 공격 마나도 보태요.','적들이 흩어지기 전에 첫 폭발을 일으켜요.'],
-  ['반작용의 방벽의 보호막과 주변 피해를 함께 키워요.','기본 공격 피해를 줄여 방벽이 오래 버텨요.','보호막이 꺼진 동안에도 앞줄을 지켜요.'],
-  ['체력이 45% 이하인 적을 마무리하는 공격이 강해져요.','전투 후반에 빨라진 카드로 약해진 적을 노려요.','체력이 낮은 적에게 주는 추가 피해에도 치명타가 적용돼요.'],
-  ['자신과 아군을 감싸는 결계가 더 튼튼해져요.','기본 공격을 견디며 결계를 여러 번 펼쳐요.','첫 결계를 일찍 펼쳐 뒤쪽 아군까지 보호해요.'],
-  ['포물선이 떨어지는 곳의 모든 적에게 피해가 늘어요.','공격 속도가 오르면 다음 구슬을 날릴 마나를 더 빨리 모아요.','적이 모여 있을 때 첫 포물선을 날려요.'],
-  ['종이학 두 마리가 실어 나르는 회복량이 늘어요.','마나를 자주 모아 아군에게도 돌려줘요.','공격 횟수가 늘어 다친 아군을 더 자주 돌봐요.'],
-  ['덧칠로 여러 적에게 주는 스킬 피해가 커져요.','물감이 마르기 전에 더 많이 공격해 마나를 모아요.','덧칠 직후 두 번의 공격에 물감과 리본의 효과가 겹쳐요.'],
-  ['첫 도장을 일찍 찍어 적의 행동을 끊어요.','적이 기절한 틈에 강화 공격을 이어 가요.','앞줄에서 버티며 도장을 찍을 기회를 늘려요.']
+  ['든든한 한 끼의 회복량이 늘어요.', '첫 회복과 공격 속도 지원이 빨라져요.', '옆 칸 사격 선생님이 더 자주 공격하도록 도와요.'],
+  ['첫 스매시로 상대의 행동을 일찍 끊어요.', '체력이 낮아질 때 생기는 보호막으로 다음 스매시까지 버텨요.', '기절시킨 적을 강화된 기본 공격으로 이어서 압박해요.'],
+  ['합창 지휘를 더 자주 써서 아군 전체의 공격 속도를 높여요.', '합창이 끝나자마자 다음 합창에 쓸 마나를 돌려받아요.', '양옆에 딜러를 배치하면 합창 전에도 공격 속도를 높여 줘요.'],
+  ['공격 속도가 쌓이면 세 번째 강화 공격이 더 자주 나와요.', '세 번째 공격의 추가 피해도 공격력에 비례해 커져요.', '세 번째 강화 공격에도 치명타가 적용돼요.'],
+  ['이등분의 현재 체력 비례 피해와 기본 피해를 함께 높여요.', '적 체력이 높을 때 첫 이등분을 써서 마나를 돌려받기 쉬워요.', '체력이 높은 적에게 이등분의 피해와 마나 환급이 함께 적용돼요.'],
+  ['앞줄에서 버티며 옆 칸의 아군을 지켜요.', '모둠 활동으로 자신과 이웃에게 주는 보호막이 두꺼워져요.', '스킬 피해를 줄여 보호막을 오래 유지해요.'],
+  ['논설문으로 방어력을 깎은 뒤 강화 공격을 이어 가요.', '방어력이 낮아진 적에게 기본 공격 피해를 더 줘요.', '논설문으로 적 방어력을 깎으면 기본 공격으로 회복하는 양도 늘어요.'],
+  ['시 낭송으로 아군 한 명당 회복하는 체력이 늘어요.', '전투가 길어질수록 전체 회복을 더 자주 쓸 수 있어요.', '시 낭송을 마칠 때 마나를 돌려받아 다음 회복을 앞당겨요.'],
+  ['음파와 스킬 직후의 강화 공격을 모두 키워요.', '스킬 직후 두 번의 기본 공격에 연계 피해가 더해져요.', '초반에 음파를 강화할 기본 공격을 빠르게 쌓아요.'],
+  ['앞줄에서 여러 적의 기본 공격을 견뎌요.', '주변 적이 모였을 때 첫 기절을 빨리 걸어요.', '앞줄에서 체력이 떨어지면 보호막으로 다음 기절까지 버텨요.'],
+  ['연표 쌓기로 오른 공격력을 빠른 기본 공격에 활용해요.', '스킬로 공격력이 오른 직후 두 번을 더 세게 쳐요.', '연표 쌓기로 기본 공격이 강해지면 회복량도 늘어요.'],
+  ['화학 반응의 폭발에 맞는 모든 적에게 피해가 늘어요.', '적중 시 돌려받는 마나에 기본 공격 마나도 보태요.', '적중한 적이 한 명뿐이어도 추가 마나를 돌려받아요.'],
+  ['반작용의 방벽의 보호막과 주변 피해를 함께 키워요.', '기본 공격 피해를 줄여 방벽이 오래 버텨요.', '보호막이 꺼진 동안에도 앞줄을 지켜요.'],
+  ['체력이 45% 이하인 적을 마무리하는 공격이 강해져요.', '전투 후반에 빨라진 카드로 약해진 적을 노려요.', '방어력이 높은 적에게도 기본 공격으로 마무리 피해를 줘요.'],
+  ['자신과 아군을 감싸는 결계가 더 튼튼해져요.', '기본 공격을 견디며 결계를 여러 번 펼쳐요.', '결계를 펼치기 전까지 동료 앞에서 먼저 피해를 받아 내요.'],
+  ['포물선이 떨어지는 곳의 모든 적에게 피해가 늘어요.', '공격 속도가 오르면 다음 구슬을 날릴 마나를 더 빨리 모아요.', '체력이 높은 적들이 모인 곳에 포물선이 떨어지면 큰 피해를 줘요.'],
+  ['종이학 두 마리가 실어 나르는 회복량이 늘어요.', '마나를 자주 모아 아군에게도 돌려줘요.', '회복이 필요한 앞줄 옆에서 아군이 더 자주 공격하도록 도와요.'],
+  ['덧칠로 여러 적에게 주는 스킬 피해가 커져요.', '물감이 마르기 전에 더 많이 공격해 마나를 모아요.', '덧칠 직후 두 번의 공격에 물감과 리본의 효과가 겹쳐요.'],
+  ['첫 도장을 일찍 찍어 적의 행동을 끊어요.', '적이 기절한 틈에 강화 공격을 이어 가요.', '기본 공격을 빠르게 이어 가며 다음 도장을 준비해요.']
 ];
 export function gearReason(id,itemId){
   const slot=T[id]?.recommend?.indexOf(itemId)??-1;
@@ -256,10 +278,9 @@ const roundStat=n=>Math.round(n+Math.abs(n)*Number.EPSILON*4);
 function spawn(s,side,p,card,uid) {
   const {id,star=1}=card;
   const data=id<0?MONSTERS[id]:T[id];
-  const [item,item2]=id>=0&&!s.practice?equipment(card):[];
-  const gear=item&&itemById(item),gear2=item2&&itemById(item2);
-  const bonus={...gear?.stats};
-  if(gear2)for(const [key,val] of Object.entries(gear2.stats))bonus[key]=(bonus[key]||0)+val;
+  const worn=id>=0&&!s.practice?equipment(card).map(itemById):[];
+  const [gear,gear2,gear3]=worn,bonus={};
+  for(const item of worn)for(const [key,val] of Object.entries(item.stats))bonus[key]=(bonus[key]||0)+val;
   const {b,perks}=s;
   const has=id=>perks.has(id);
   const combo=i=>b[i]>=2&&TRAITS[i].ids.includes(id);
@@ -271,7 +292,7 @@ function spawn(s,side,p,card,uid) {
   const maxMp=s.practice?0:Math.ceil(data.mana*(combo(7) ? 0.6 : 1));
   const cell=side?27-p:28+p;
   return {
-    uid,side,id,star,data,perks,gear,gear2,bonus,cell,origin:cell,moveEnd:0,step:STEP,hp:maxHp,maxHp,maxMp,
+    uid,side,id,star,data,perks,gear,gear2,gear3,bonus,cell,origin:cell,moveEnd:0,step:STEP,hp:maxHp,maxHp,maxMp,
     lane:laneOf(p%7),depth:row(p),
     mp:Math.min(maxMp, (data.startMp||0)+(b[0]>=2?40:0)+(has('start')?32:0)+(bonus.start||0)+(combo(13)?18:0)),
     mpGain:(data.mpGain||0)+(has('focus')?5:0)+(bonus.focus||0)+(combo(15)?4:0),
@@ -281,17 +302,28 @@ function spawn(s,side,p,card,uid) {
     critDamage:b[1]>=4&&data.subject==='수학'?2.2:1.8,
     power:1+(b[3]>=3 ? 0.4 : b[3]>=2 ? 0.2 : 0)+(has('magic') ? 0.25 : 0)+(bonus.magic||0)+(combo(18) ? .2 : 0),
     rate:1+(b[2]>=5 ? .50 : b[2]>=3 ? 0.35 : b[2]>=2 ? 0.15 : 0)+(combo(8) ? 0.4 : 0)+(has('haste') ? 0.2 : 0)+(bonus.speed||0),
-    lifesteal:(has('lifesteal') ? .38 : 0)+(combo(16) ? .15 : 0),
+    lifesteal:(has('lifesteal') ? .38 : 0)+(combo(16) ? .15 : 0)+(bonus.drain||0),
     debate:combo(17),concert:combo(18),paint:0,echo:0,empowered:0,
     rescued:false,song:0,soup:0,stun:0,broken:0,guard:combo(11),shield:0,layers:[],
     casts:0,swings:0,target:null,active:null,attackReady:0,
   };
 }
 
-// Preview uses the same traits, perks and equipment calculations as combat.
+// Sample flag adjacency once, before anyone moves. One ally can benefit
+// from at most one flag. A carrier cannot buff itself.
+function applyFlags(group){
+  const flags=group.filter(u=>u.bonus.cheer);
+  if(!flags.length)return;
+  for(const u of group){
+    const fan=flags.find(v=>D[u.cell][v.cell]===1);
+    if(fan)u.rate+=fan.bonus.cheer;
+  }
+}
 export function previewBoard(player) {
   const s=team(player);
-  return s.board.map((u,i)=>u?spawn(s,0,i,u,i):null);
+  const board=s.board.map((u,i)=>u?spawn(s,0,i,u,i):null);
+  applyFlags(board.filter(Boolean));
+  return board;
 }
 
 // 너비 우선 탐색으로 우회로까지 확인한다. 아군 뒤에 막히더라도 돌아서 공격할 칸을 찾는다.
@@ -397,6 +429,7 @@ export function fight(a,b,seed=1,record=true) {
     const u=spawn(s,side,p,card,units.length);
     units.push(u); armies[side].push(u); taken[u.cell]=1;
   }));
+  armies.forEach(applyFlags);
   const remaining=armies.map(group=>group.length);
   const flanks=sides.map(({tactic},side)=>tactic?.plan==='flank'?
     planFlank(armies[side],armies[1-side],tactic.lane):null);
@@ -413,9 +446,9 @@ export function fight(a,b,seed=1,record=true) {
       const {uid,id,star,side,cell,origin,hp,maxHp,mp,maxMp,shield}=u;
       const y=row(cell), x=cell%7, f=Math.max(0,(u.moveEnd-tick)/u.step);
       return {uid,id,star,side,x,y,hp,maxHp,mp,maxMp,shield,...(u.gear?{item:u.gear.id}:{}),
-        ...(u.gear2?{item2:u.gear2.id}:{}),
+        ...(u.gear2?{item2:u.gear2.id}:{}),...(u.gear3?{item3:u.gear3.id}:{}),
         px:px(cell)+(px(origin)-px(cell))*f, py:y+(row(origin)-y)*f,
-        moving:f>0&&hp>0,stunned:u.stun>tick,boosted:u.soup>tick||u.song>tick||u.id===10&&u.casts>0||u.empowered>0,
+        moving:f>0&&hp>0,stunned:u.stun>tick,boosted:!!(u.bonus.rush&&tick<360)||u.soup>tick||u.song>tick||u.id===10&&u.casts>0||u.empowered>0,
         broken:u.broken>tick,painted:u.paint>tick};
     })});
   }
@@ -477,7 +510,9 @@ export function fight(a,b,seed=1,record=true) {
       if(u.id===17)charge(u,5);
     }
     const hpBefore=v.hp,shieldBefore=v.shield;
-    const armor=v.armor*(v.broken>tick ? 0.5 : 1)*(!skill&&u.perks.has('pierce') ? 0.35 : 1);
+    if(skill&&u.bonus.opener&&v.hp>=v.maxHp*.6)amount*=1+u.bonus.opener;
+    if(skill&&v.bonus.resist)amount*=1-v.bonus.resist;
+    const armor=v.armor*(v.broken>tick ? 0.5 : 1)*(u.perks.has('pierce') ? 0.35 : 1)*(1-(u.bonus.pierce||0));
     const raw=Math.max(1,roundStat(amount*(skill?1:100/(100+armor))));
     let loss=raw;
     while(v.layers.length&&loss>0) {
@@ -499,6 +534,10 @@ export function fight(a,b,seed=1,record=true) {
       if(arts>=2) for(const mate of armies[u.side]) heal(u,mate,(arts>=3 ? .16 : .12)*mate.maxHp);
     } else {
       charge(v,Math.min(18,Math.ceil(90*raw/v.maxHp)));
+      if(v.bonus.emergency&&!v.usedKit&&v.hp<=.35*v.maxHp){
+        v.usedKit=true;
+        barrier(v,v,v.maxHp*v.bonus.emergency,5);
+      }
       if(!v.rescued&&v.hp<.4*v.maxHp&&v.perks.has('rescue')) {
         v.rescued=true;
         heal(v,v,.24*v.maxHp);
@@ -521,6 +560,7 @@ export function fight(a,b,seed=1,record=true) {
   }
   function resolveSkill(u,targets,flight,interval) {
     const n=u.casts++;
+    if(u.bonus.refund)charge(u,u.bonus.refund);
     const power=u.power*(1+.05*u.echo);
     const base=u.data.skillBase?.[u.star-1];
     let refunds=0;
@@ -641,7 +681,7 @@ export function fight(a,b,seed=1,record=true) {
     const healer=u.id===0||u.id===7||u.id===16;
     const skill=canCast && (!healer || armies[u.side].some(v=>v.hp>0&&v.hp<v.maxHp));
     if(!skill&&tick<u.attackReady) return wake(u,Math.min(tick+6,u.attackReady));
-    const haste=u.rate+(u.song>tick ? u.songRate : 0)+(u.soup>tick ? 0.3 : 0)+(tick>=900 ? 0.65 : 0);
+    const haste=u.rate+(u.song>tick ? u.songRate : 0)+(u.soup>tick ? 0.3 : 0)+(tick>=900 ? 0.65 : 0)+(tick<360?u.bonus.rush||0:0);
     const speed=skill?1:Math.min(2,haste);
     const windup=Math.round((skill?d.castFrame:d.hitFrame)*2/speed);
     const length=Math.round((skill?d.skillFrames:d.attackFrames)*2/speed);

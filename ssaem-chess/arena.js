@@ -443,6 +443,12 @@ function protection(c,p,t){
 // Prefer labels below the base, but keep names clear of the next row's faces.
 function namePosition(p,g,points,placed,width,ht) {
   const below=p.foot+g.dy*.25, above=p.foot-p.high-ht*.61;
+  // Keep an equipped teacher's label and gear together on staggered rows.
+  if(p.kit.length){
+    const label={x:p.x,y:below,width};
+    placed.push(label);
+    return label;
+  }
   let best=Infinity, answer;
   for(const y of [below,above]){
     for(const f of [0,-.14,.14,-.24,.24]){
@@ -450,6 +456,7 @@ function namePosition(p,g,points,placed,width,ht) {
       if(x<width*.5 || g.w-x<width*.5 || y<ht*.63 || g.h-y<ht*.53)continue;
       let cost=abs(f)*70+(y===above?(p.foe?3:19):0);
       for(const q of points)if(p!==q){
+        if(q.kit.length&&abs(q.x-x)<(width+g.dx)*.5&&abs(q.foot+g.dy*.25-y)<g.dy-.1)cost+=1e4;
         const v=q.foot-q.high*.78;
         const a=width*.5+q.high*(q.foe?.38:.21)-abs(q.x-x);
         const b=q.high*.19+ht*.5-abs(v-y);
@@ -473,16 +480,26 @@ function unitTag(c,p,g,prep,t,points,placed){
   const lvl=n===3?gold:n===2?silver:'#ffe2a0';
   const size=min(13,max(9,g.dy*.214)), w=min(g.dx*.9, max(34,g.dx*.68));
   if(prep){
-    const width=min(g.dx*.97,max(w*.82,size*(d.name.length+(id<0?.82:.85+n*.77))));
-    const ht=size+4;
+    const width=min(g.dx*.94,max(w*.82,size*(d.name.length+(id<0?.82:.85+n*.77))));
+    const ht=min(size+4,max(8,g.dy*.5));
     const {x:u,y:v}=namePosition(p,g,points,placed,width,ht);
+    equipmentMarks(c,p,g,v-ht*.5-1,min(8.8,max(2.8,(g.dy-ht-2.5)*.5)));
     box(c,u-width*.5,v-ht*.5,width,ht,ht/2,n>=2?lvl:foe?'#d08f97':'#87bca9',foe?'#361e2df2':'#081f25f5',n>=2?1.5:.8);
     let span=id<0?0:min(width*.36,size*.79*n);
     if(id>=0)for(let j=0;j<n;j++)star(c,u-width*.5+3+span*(j+.5)/n,v,min(size*.47,span*.55/n),5,lvl);
-    text(c,d.name,u+span*.5,v+.35,size,cream,null,width-span-6);
+    text(c,d.name,u+span*.5,v+.35,min(size,ht-1),cream,null,width-span-6);
   }else{
     const H=min(10,max(6,g.dy*.16));
     const top=Math.round(y+g.dy*.117);
+    const compact=g.dy<28&&n>1&&p.kit.length;
+    if(compact){
+      // Fit stars and items on one line on short landscape boards.
+      const r=min(4.5,g.dx*.09,g.dy*.19),B=top-r-2;
+      const edge=x+g.dx*.45;
+      p.kit.forEach((id,i)=>equipmentMark(c,id,edge-r-(p.kit.length-i-1)*(2*r+1),B,r));
+      const a=min(3.8,g.dx*.05);
+      for(let j=0;j<n;j++)star(c,x-g.dx*.45+a*(1+j*2),B,a,5,lvl,'#231f23',.7);
+    }else equipmentMarks(c,p,g,top-(n>1?8.5:3),min(8.8,g.dy*.22));
     box(c,x-w*.5-1,top-1,w+2,H+2,2.4,'#03131a','#0c1926',1.3);
     const hp=clamp(u.hp/u.maxHp), shield=clamp(u.shield/u.maxHp);
     if(p.loss){c.fillStyle='#fff1ce';c.fillRect(x-w*.5,top,w*clamp(hp+p.loss/u.maxHp),u.maxMp?H*.58:H)}
@@ -492,7 +509,7 @@ function unitTag(c,p,g,prep,t,points,placed){
     if(u.maxMp){
       c.fillStyle='#59bfff';c.fillRect(x-w*.5,top+H*.7,clamp(u.mp/u.maxMp)*w,H*.3);
     }
-    if(n>1)for(let j=0;j<n;j++)star(c,x+(j-(n-1)/2)*7,top-2.8,4.15,5,lvl,'#231f23',.7);
+    if(n>1&&!compact)for(let j=0;j<n;j++)star(c,x+(j-(n-1)/2)*7,top-2.8,4.15,5,lvl,'#231f23',.7);
     if(u.boosted)text(c,'↑',x+w*.49,top,12,'#abeefa');
     if(u.broken)text(c,'↓',x-w*.49,top,12,'#ff7862');
   }
@@ -1616,10 +1633,22 @@ function floatLabels(c,labels,g,points){
   }
   c.restore();
 }
-// Reuse the bag's vector symbols so two equipped items remain distinguishable
-// even when they are similar colours. Cache each path across units and frames.
+// Anchor gear to the same base as the name and health bar, even during a dash.
+// Leave a gap between adjacent icons and reserve room for the row of stars.
+function equipmentMarks(c,p,g,bottom,limit){
+  const ids=p.kit;
+  if(!ids.length)return;
+  const r=min(limit,g.dx*.131,max(4.5,p.rad*.38));
+  const y=min(p.foot+p.rad*.1,bottom-1)-r;
+  const edge=min(g.dx*.46-r,max(r*1.35,p.rad*.91));
+  for(let i=0;i<ids.length;i++){
+    const dx=ids.length===3?(i-1)*(2*r+1.6):ids.length===2?(2*i-1)*edge:edge;
+    equipmentMark(c,ids[i],p.x+dx,y,r);
+  }
+}
+// Reuse the bag's vector symbols and cache each path across units and frames.
 const badgePaths=new Map();
-function equipmentMark(c,p,id,side){
+function equipmentMark(c,id,x,y,r){
   const item=itemById(id);
   if(!item)return;
   const key=item.icon;
@@ -1628,9 +1657,7 @@ function equipmentMark(c,p,id,side){
     badgePaths.set(key,{path:d&&typeof Path2D!=='undefined'?new Path2D(d):null,filled:svg.includes('fill="currentColor"')});
   }
   const {path:shape,filled}=badgePaths.get(key);
-  const r=max(5,min(8.8,p.rad*.38));
-  const x=p.x+side*max(r*1.35,p.rad*.91),y=p.foot-p.rad*.25;
-  box(c,x-r,y-r,2*r,2*r,r*.46,'#10202c',item.color,1.4);
+  box(c,x-r,y-r,2*r,2*r,r*.46,'#10202c',item.color,min(1.4,r*.26));
   if(!shape){star(c,x,y,r*.73,4,cream);return}
   c.save();c.translate(x,y);c.scale(r/14,r/14);c.translate(-12,-12);
   c.fillStyle=c.strokeStyle='#081d23';c.lineWidth=filled?1.6:2.9;
@@ -1704,8 +1731,6 @@ function present(c,p,m,t,g,art,still,legacy){
         oval(c,x+r*.96*cos(a),p.foot+r*.37*sin(a),r*.28,r*.143,'#183047',hue,.68);
       }
     }
-    if(u.item)equipmentMark(c,p,u.item,1);
-    if(u.item2&&u.item2!==u.item)equipmentMark(c,p,u.item2,-1);
   }
   c.restore();
 }
@@ -1890,7 +1915,7 @@ export class Arena {
       const foot=y+g.dy*.195;
       const high=min(foot-2,area*(id===-6?1.25:id===-5?1.04:id<0?.88:.983*(1+.1*(star-1))));
       const rad=area*(id===-6?.43:id<0?.3:.31+.014*star);
-      const p={u,x,foot,cy:foot-high*.47,high,rad,key,foe,id,star,
+      const p={u,x,foot,cy:foot-high*.47,high,rad,key,foe,id,star,kit:equipment(u),
         impact:-1,dead:-1,promo:-1,selected:false,lift:0};
       points.push(p);m[key]=p;return p;
     };
