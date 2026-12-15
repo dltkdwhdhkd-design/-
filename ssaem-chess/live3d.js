@@ -1,14 +1,15 @@
+import {idleFrame} from './facing.js';
 import {T} from './battle.js?v=contact21';
 
 // Keep replay time authoritative, including faster attacks and interrupted casts.
 // A switch of direction is a camera orbit, never a mirrored face or costume.
 function actor(p,m,t,still){
   const {id,star,key,foe,u,action,dead,impact,victory}=p;
-  let act='Idle',frame=still?0:(t*30+key*13)%60,variant=0,yaw=foe?-.37:.37;
-  if(p.yaw!=null&&victory<0)yaw=p.yaw;
+  let act='Idle',frame=still?0:idleFrame(t,key),variant=0,yaw=foe?-.37:.37;
+  if(p.yaw!=null)yaw=p.yaw;
   if(!still||action){
     if(dead>=0){act='Down';frame=dead*30}
-    else if(victory>=0){act='Victory';frame=victory*30;yaw*=.63}
+    else if(victory>=0){act='Victory';frame=victory*30}
     else if(u.stunned){act='Hit';frame=3}
     else if(action){
       const {event:e,age}=action,skill=e.type==='skill',spec=T[id];
@@ -32,7 +33,7 @@ export class Live3D {
   start(){
     if(this.allowWorker){
       try{
-        const worker=new Worker(new URL('./live-worker.js?v=contact21',import.meta.url),{type:'module'});
+        const worker=new Worker(new URL('./live-worker.js?v=gaze1',import.meta.url),{type:'module'});
         this.worker=worker;
         this.mode='worker';
         worker.onmessage=({data})=>{
@@ -49,7 +50,7 @@ export class Live3D {
   main(){
     this.worker?.terminate();this.worker=null;
     this.busy=null;this.last=null;this.cost=0;this.mode='loading';
-    import('./live-render.js?v=contact21').then(({atlas})=>{
+    import('./live-render.js?v=gaze1').then(({atlas})=>{
       const canvas=this.canvas=document.createElement('canvas');
       this.view=atlas(canvas);
       this.stage=document.createElement('canvas').getContext('2d');
@@ -62,11 +63,14 @@ export class Live3D {
     this.worker?.terminate();this.worker=null;
     this.mode='fallback';
   }
-  clear(){
+  resetTiles(){
     this.version++;
     this.last=null;
     for(const image of new Set([...this.tiles.values()].map(tile=>tile.image)))image.close?.();
     this.image=null;this.tiles.clear();
+  }
+  clear(){
+    this.resetTiles();
     // Keep the GPU warm across a carousel. Release the context and procedural
     // geometry if the player returns to the menu for more than a minute.
     if(this.mode==='worker'||this.mode==='main'){
@@ -93,14 +97,14 @@ export class Live3D {
     this.image=image;
     actors.forEach((a,i)=>{
       const x=i%cols*size,y=Math.floor(i/cols)*size;
-      this.tiles.set(a.key,{...a,...crops[i],image,x,y,size,t});
+      this.tiles.set(a.key,{...a,...crops[i],image,x,y,size,t,stable,sent:req.sent});
     });
     for(const tile of this.tiles.values())old.delete(tile.image);
     for(const stale of old)stale.close?.();
   }
   render(points,m,t,still,battle,dpr){
     if(this.mode==='fallback')return;
-    const visible=points.filter(p=>p.id>=0&&p.dead<1);
+    const visible=points.filter(p=>p.id>=0&&p.dead<1&&!p.useSheet);
     if(!visible.length)return;
     if(this.mode==='waiting')this.start();
     // A stalled worker may never deliver an error or a bitmap. Count

@@ -1,6 +1,7 @@
 // The game state stays in board coordinates. Presentation never changes a replay.
 import {reel, expose, warmAttack} from './film.js';
 import {Live3D} from './live3d.js';
+import {facingTracks,face} from './facing.js';
 import { T, MONSTERS, monsterBoard, itemById, equipment } from './battle.js';
 import {icon} from './icons.js';
 
@@ -1331,11 +1332,9 @@ function stageFight(points,m,fx,g,still){
         const tips=strike&&!skill&&contact[p.id];
         if(tips){
           const [tx,ty,tz]=tips[(e.variant||0)%tips.length];
-          // A small offset on vertical approaches keeps the two silhouettes
-          // distinct even when the camera looks down the line of attack.
-          const side=(p.foe?-1:1)*.28*max(0,1-abs(x)/(.57*h||1));
-          const yaw=p.yaw+(side-Math.atan2(tx,tz))*stride;
-          p.yaw=yaw;
+          // Adjust reach in the current view, never rotate the entire body
+          // back and forth to compensate for alternating hands.
+          const yaw=p.yaw;
           const vx=x-h*(tx*cos(yaw)+tz*sin(yaw));
           const vy=y-h*(.47-.9874*ty+.158*(tz*cos(yaw)-tx*sin(yaw)));
           const gap=Math.hypot(vx,vy)||1;
@@ -1504,7 +1503,7 @@ function silhouette(c,p,strip,m,t,art){
     const image=art(p.id,p.star);
     if(image?.complete&&image.naturalWidth){
       const w=h*image.naturalWidth/image.naturalHeight;
-      if(p.foe)stamp.scale(-1,1);
+      if(p.reverse??p.foe)stamp.scale(-1,1);
       stamp.drawImage(image,-w/2,-h,w,h);
     }
   }
@@ -1726,18 +1725,16 @@ function scoutingTitle(p){
 function present(c,p,m,t,g,art,still,legacy){
   const {u,id,x,foot,high,dead,action,impact,lift}=p;
   if(dead>=1)return;
-  // Prepared frames cover the first render, slow CPUs, and a worker
-  // returning an old pose after a new attack or a replay seek.
-  const tile=p.live,expected=action?(action.event.type==='skill'?'Skill':'Attack'):'';
-  const old=tile&&(tile.t>t+.001||t-tile.t>.094);
-  const wrong=tile&&(expected?tile.action!==expected:tile.action==='Attack'||tile.action==='Skill');
-  // A healthy worker is normally one display frame behind. Let that frame
-  // arrive before switching viewpoints. On a longer stall, finish this
-  // action with one consistent fallback camera.
-  const stale=g.battle&&(!tile||old||wrong&&(!action||action.age>.044)||p.useSheet);
-  const backup=(legacy||stale||!tile)&&reel(p,t,still);
+  // A short worker delay is normal. Keep the previous 3D frame across
+  // pose boundaries. If a device really stalls, use the matching sprite
+  // for the rest of this fight instead of alternating camera angles.
+  const tile=p.live;
+  const stalled=tile&&g.battle&&(t-tile.t>.38||t-tile.t>.14&&performance.now()-tile.sent>185);
+  const backup=(legacy||!tile||stalled||p.useSheet)&&reel(p,t,still);
   if(backup){
-    if(action&&g.battle&&action.age>.044)p.sheet=true;
+    // A cold first draw includes shader compilation. Give the worker a
+    // chance to send a current pose before measuring sustained overload.
+    if(stalled&&tile.stable)p.sheet=true;
     p.live=null;
   }
   const strip=!p.live&&backup;
@@ -1775,7 +1772,7 @@ function present(c,p,m,t,g,art,still,legacy){
     if(img && (img.naturalWidth||img.width) && img.complete!==false){
       const ratio=(img.naturalWidth||img.width)/(img.naturalHeight||img.height);
       const h=min(high,(g.dx*.99)/ratio), w=h*ratio;
-      if(p.foe)c.scale(-1,1);
+      if(p.reverse??p.foe)c.scale(-1,1);
       c.drawImage(img,-w/2,-h,w,h);
     }else{
       const R=high*.31, data=meta(id);
@@ -1896,6 +1893,7 @@ export class Arena {
   prep(board,selectedSlot=-1,hoverSlot=-1,monsterRound=0,enemyBoard=null,tactic=null){
     const now=performance.now();
     if(!this.running||this.replay){
+      if(this.replay)this.live?.resetTiles?.();
       this.replay=null;this.promo=[];this.old=[];this.wave=0;this.enemyBoard=null;this.enemies=[];
     }
     if(monsterRound!==this.wave||this.enemyBoard!==enemyBoard){
@@ -1917,7 +1915,8 @@ export class Arena {
     this.scouts=null;this.canvas.title='';
     this.replay=replay;this.side=side;this.clock=0;
     this.falls={};
-    this.sheetActions=new WeakSet();
+    this.sheetActors=new Set();
+    this.live?.resetTiles?.();
     this.cheerAt=replay.frames.at(-1).t;
     for(const u of replay.frames[0].units)warmAttack(u.id);
     this.aims=replay.frames[0].units.map(()=>[]);
@@ -1926,11 +1925,16 @@ export class Arena {
       if(e.cancelAt==null&&replay.frames[0].units[e.from].side===replay.winner)
         this.cheerAt=max(this.cheerAt,e.t+e.duration);
     }
+    this.facing=facingTracks(replay.frames,this.aims,side,this.cheerAt,replay.winner);
     this.statuses=replay.events.filter(e=>e.type==='skill'&&e.cancelAt==null&&statusTime[e.id]);
     for(const e of replay.events)if(e.type==='death')this.falls[e.to]=e.t;
     this.start();
   }
-  seek(t){this.clock=max(0,min((this.replay?.duration||0)+.5,t))}
+  seek(t){
+    const next=max(0,min((this.replay?.duration||0)+.5,t));
+    if(next<this.clock-.12||next>this.clock+.6)this.live?.resetTiles?.();
+    this.clock=next;
+  }
   start(){
     this.last=0;
     if(this.running)return;
@@ -2013,22 +2017,9 @@ export class Arena {
         p.victory=u.side===winner?t-this.cheerAt:-1;
         p.lift=u.side===winner?sin(clamp(p.victory/.72)*Math.PI):0;
       });
-      // Faces follow the last chosen target, including between successive swings.
-      // Calculate in the current viewer's board coordinates, before any recoil.
       for(const p of points){
-        const aim=this.aims[p.key],at=lookup(aim,t)-1,e=aim[at];
-        const angle=(x,y)=>Math.atan2(x,1.12*y);
-        const toward=u=>u?angle((u.x-p.x)/g.dx,(u.foot-p.foot)/g.dy):(p.foe?-.28:Math.PI-.28);
-        const enemy=e&&m[e.aim];
-        const ux=p.u.x+(p.u.y&1)*.5-p.u.px,uy=p.u.y-p.u.py;
-        if(p.u.moving&&ux*ux+uy*uy>.00001){
-          p.yaw=this.side?angle(-ux,-uy):angle(ux,uy);
-        }else if(enemy&&enemy!==p){
-          const current=toward(enemy),prior=m[aim[at-1]?.aim];
-          const from=prior&&prior!==enemy?toward(prior):current;
-          const turn=current-from;
-          p.yaw=from+Math.atan2(sin(turn),cos(turn))*ease((t-e.t)/min(.17,max(.016,e.delay*.72)));
-        }else p.yaw=toward();
+        face(p,this.facing[p.key],t);
+        p.useSheet=this.sheetActors.has(p.key);
       }
       attachStatuses(this.statuses,t,m);
       const end=lookup(events,t);
@@ -2059,9 +2050,8 @@ export class Arena {
     if(!battle)this.scouts=points;
     for(const p of points){
       if(!battle&&p.id>=0)warmAttack(p.id);
-      if(p.action)p.useSheet=this.sheetActions.has(p.action.event);
       present(c,p,m,t,g,this.art,this.still,this.live.mode==='fallback');
-      if(p.sheet)this.sheetActions.add(p.action.event);
+      if(p.sheet)this.sheetActors.add(p.key);
     }
     for(const p of points)if(p.status)for(const id in p.status)indicator(c,p,+id,g.unit,t,p.status[id]);
     const labels=[];

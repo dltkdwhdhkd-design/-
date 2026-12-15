@@ -5,6 +5,18 @@ import {make,pose} from './actors.js?v=contact21';
 import {heights} from './skeleton.js?v=contact21';
 import {lights} from './studio.js';
 
+// Let the shoulders drive attacks while the eyes stay on the target.
+// Correct only the head in rig space so the feet, hands and contact frames
+// stay identical. The collection still uses the original expressive poses.
+const parentQ=new TH.Quaternion(),headQ=new TH.Quaternion(),look=new TH.Euler();
+export function steadyGaze(r,action){
+  if(action==='Down'||action==='Victory')return;
+  parentQ.copy(r.hips.quaternion).multiply(r.spine.quaternion).multiply(r.chest.quaternion).multiply(r.neck.quaternion);
+  look.setFromQuaternion(headQ.copy(parentQ).multiply(r.head.quaternion),'YXZ');
+  look.y*=.22;
+  look.z*=.55;
+  r.head.quaternion.copy(parentQ.invert()).multiply(headQ.setFromEuler(look));
+}
 const maxBones=48;
 function surface(template,matrices){
   if(template.isMeshBasicMaterial){
@@ -131,6 +143,7 @@ function compile(id,star){
     group,
     animate({action,frame,variant,flinch,bank}){
       pose(rig,action,frame,variant);
+      steadyGaze(rig,action);
       // A hit during an attack must read without cancelling its hand path.
       if(flinch&&(action==='Attack'||action==='Skill')){
         rig.chest.rotateX(-.141*flinch);

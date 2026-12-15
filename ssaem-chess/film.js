@@ -3,6 +3,7 @@ import attacks from './attack-index.js';
 import clips from './motion-index.js';
 import {heights} from './stature.js';
 import {T} from './battle.js';
+import {idleFrame} from './facing.js';
 // Up to nine pieces on each side. Bound decoded motion sheets when the
 // host watches different teams or a phone needs the non-WebGL renderer.
 const general=new Map(),strikes=new Map(),MAX_SHEETS=20;
@@ -26,7 +27,7 @@ export function reel(p,t,still=false){
   const key=number(p.id)+'_s'+p.star;
   if(!clips[key])return null;
   const {id,u,action,dead,impact,victory}=p;
-  let clip='idle',frame=still?0:(t*30+p.key*13)%60;
+  let clip='idle',frame=still?0:idleFrame(t,p.key);
   if(!still||action){
     if(dead>=0){clip='down';frame=dead*30}
     else if(victory>=0){clip='victory';frame=victory*30}
@@ -49,8 +50,7 @@ export function reel(p,t,still=false){
 }
 export function expose(c,p,m,tape){
   const [x,y,w,h,dx,dy]=tape.rect,k=tape.ratio;
-  const aim=p.action?.event.aim,target=m[aim];
-  const reverse=target&&Math.abs(target.x-p.x)>p.rad*.7?target.x<p.x:p.foe;
-  if(reverse)c.scale(-1,1);
+  // Recoil and the pause between attacks must not flip the sprite.
+  if(p.reverse??p.foe)c.scale(-1,1);
   c.drawImage(tape.image,x,y,w,h,dx*k,dy*k,w*k,h*k);
 }
