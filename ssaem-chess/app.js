@@ -23,6 +23,7 @@ const q=sel=>Array.from(document.querySelectorAll(sel));
 const artUrl=(id,star)=>'art/t'+String(+id+1).padStart(2,'0')+(star?'_s'+star:'')+'.webp';
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const html=(id,s)=>{const el=$(id);if(el._markup!==s){el.innerHTML=s;el._markup=s}};
+const write=(id,s)=>{const el=$(id);if(el.textContent!==s)el.textContent=s};
 const price=n=>'<span class="price"><i class="coin"></i>'+n+'</span>';
 const btn=(act,label,css='',attr='')=>'<button data-do="'+act+'" class="'+css+'" '+attr+'>'+label+'</button>';
 const block=(act,label,css='')=>btn(act,label,'block '+css);
@@ -43,6 +44,29 @@ const analysisBtn=()=>lastDamage?block('damage',lastDamage.round+'R 전투 분�
 let session=null,modal='',selected=-1,hand=null,lastPhase='',replay=null,watch=-1,silent=false,toastId=0,prevSeconds=0;
 const game=()=>session?.match;
 const observing=()=>session?.mode==='host';
+const graphicsLabels={auto:'자동',light:'가벼운 3D',low:'저사양 모드',high:'고화질 3D'};
+let graphics='auto',graphicsFor=null;
+try{
+  const value=localStorage.getItem('chess:studentGraphics');
+  if(Object.hasOwn(graphicsLabels,value))graphics=value;
+}catch{}
+function applyGraphics(){
+  graphicsFor=session;
+  const mode=session.mode==='guest'?graphics:'high';
+  arena.light=mode!=='high';
+  arena.live.configure(arena.light,mode==='low',mode==='auto');
+  arena.sheetActors?.clear();
+  arena.last=0;
+}
+function screenSettings(){
+  const current=arena.live.mode==='fallback'?'low':arena.light?'light':'high';
+  show('graphics','화면 설정',
+    '<p class="note">현재 화면 · '+graphicsLabels[current]+'</p>'+
+    Object.entries(graphicsLabels).map(([mode,label])=>
+      btn('quality',label+(mode===graphics?' ✓':''),'block'+(mode===graphics?' gold':''),'data-mode="'+mode+'"')).join('')+
+    '<p class="note">자동은 가벼운 3D로 시작합니다. 렉이 계속되면 미리 그린 전투 동작을 쓰는 저사양 모드로 전환합니다. 이 설정은 이 기기의 학생 화면에만 적용됩니다.</p>'+
+    block('close','경기 계속하기'));
+}
 // The board can follow a team, but the host has no player slot or input rights.
 const viewpoint=()=>observing()?watch:session.me;
 const player=()=>game()?.players[viewpoint()];
@@ -192,6 +216,7 @@ function openHost(checkpoint){
 }
 function leave(msg){
   forgetTab();
+  studentView=graphicsFor=null;
   if($('control').open)$('control').close();
   if(session?.mode==='solo')storePractice(session,records);
   hiddenPause=null;
@@ -351,7 +376,7 @@ function changed(kind,fx){
     if((fx.key==='income'||fx.key==='perk')&&modal===fx.key)closeModal();
     if(gear&&modal==='bag')openBag(bagTarget);
   }
-  render();
+  render(!!fx);
   trackTab();
   if(session.mode==='solo')storePractice(session,records);
 }
@@ -375,6 +400,7 @@ function menu(){
     '<p class="note">'+(room?'메뉴를 열어도 교실 대전은 계속 진행됩니다.':'잠시 멈췄어요. 돌아가면 경기가 이어집니다.')+'</p>'+
     recoveryInfo(session)+(observing()?block('manage','라운드 종료 · 경기 종료'):'')+block('close',icon('play')+'경기 계속하기','gold')+block('book',icon('book')+'선생님 · 조합표')+
     (!observing()&&game()?.phase==='prep'&&player().hp?block('planner','조합 설계'):'')+analysisBtn()+block('lab','장비별 피해 비교')+block('help',icon('help')+'게임 방법')+block('mixer',icon('music')+'소리 설정')+
+    (session.mode==='guest'?block('graphics','화면 설정 · '+graphicsLabels[graphics]):'')+
     (document.fullscreenEnabled?block('full',icon('full')+'전체 화면 전환'):'')+
     block('exit',icon('exit')+(observing()?'방 닫기':room?'나가기':'저장하고 나가기'),'red'));paintSound();
 }
@@ -417,6 +443,12 @@ function rankList(end=false){
       '<div class="place"><div class="line"><b>'+esc(p.name)+(i===session.me&&p.name!=='나'?' (나)':'')+'</b>'+mark+
       '<span>'+(end?Number(p.wins)+'승 &nbsp; ':'')+icon('heart')+Number(p.hp)+'</span></div><div class="track"><i style="width:'+Math.min(100,p.hp*100/teamHp(g))+'%"></i></div></div></div>';
   }).join('');
+}
+function updateRanks(){
+  const g=game(),p=player(),rows=rankList();
+  if(modal==='ranks')html('liveRanks',rows);
+  if(g.phase==='prep')html('right','<div class="phead"><span>'+icon('trophy')+'순위</span><small>생존 '+g.players.filter(q=>q.hp>0).length+'명</small></div>'+rows+
+    '<div class="myroom">'+(session.mode==='solo'?'혼자 연습':'방 코드 '+esc(session.code))+(p.streak?' · '+Math.abs(p.streak)+(p.streak>0?'연승':'연패'):'')+'</div>');
 }
 function finishRecord(){
   if(!replay||!fixture)return;
@@ -542,13 +574,45 @@ function chooseTeam(i){
   if(g.phase==='battle')playBattle(true);
   render();
 }
-function render(){
+// A remote purchase or a move on a different board doesn't change the
+// student's shop, hints or selection. Compare only visible data, including
+// on reconnect when an entire snapshot may replace the old objects.
+let studentView=null;
+function refreshStudent(s,g,full){
+  const prev=studentView;
+  if(g.phase==='carousel'){
+    // The wheel's own animation reads the current walking route every frame.
+    const {turn,goal,taken,auto,converted}=g.draft;
+    const wheel=JSON.stringify([turn,goal,taken,auto,converted,g.players.map(p=>[p.pick,p.bot])]);
+    studentView={wheel};
+    return !full&&prev?.wheel===wheel;
+  }
+  if(g.phase==='end')return !full;
+  const own=JSON.stringify([s.me,player(),g.pve,g.startHp]);
+  const ranks=JSON.stringify(g.players.map(p=>[p.name,p.hp,p.wins,p.rank,p.ready&&!p.bot]));
+  let scout;
+  if(g.phase==='prep'){
+    const pair=pairFor(s.me),foe=pair&&(pair.a===s.me?pair.b:pair.a),rival=g.players[foe];
+    scout=JSON.stringify([foe,pair?.ghost,rival?.name,rival?.board,rival?.perks,rival?.tactic,rival?.bot,s.members.length]);
+  }
+  studentView={own,ranks,scout};
+  if(full||prev?.own!==own)return false;
+  if(prev.ranks!==ranks&&(g.phase==='prep'||modal==='ranks'))updateRanks();
+  if(prev.scout!==scout){
+    html('vs',planBar(s));
+    refreshBoard(hand?.hover);
+  }
+  return true;
+}
+function render(ownAction=false){
   const g=game(),s=session,solo=s.mode==='solo',pre=g.phase==='prep',battle=g.phase==='battle',host=observing();
+  if(graphicsFor!==s)applyGraphics();
+  const key=s.epoch+'/'+g.round+'/'+g.phase+(battle?'/'+s.timeline:''),changed=lastPhase!==key;
+  if(s.mode==='guest'&&refreshStudent(s,g,changed||ownAction))return;
   const control=$('control');
   if(control.open&&(!host||g.phase==='end'||+control.dataset.round!==g.round||+control.dataset.epoch!==s.epoch))control.close();
   $('manage').hidden=!host;
   if(!host)$('bench').classList.remove('large-teams');
-  const key=s.epoch+'/'+g.round+'/'+g.phase+(battle?'/'+s.timeline:''),changed=lastPhase!==key;
   if(host&&(g.phase==='carousel'&&g.round===1||watch<0||((pre||battle)&&!g.players[watch]?.hp))){
     watch=g.players.findIndex(p=>p.hp>0&&!p.bot);
     if(watch<0)watch=Math.max(0,g.players.findIndex(p=>p.hp>0));
@@ -580,7 +644,7 @@ function render(){
       arena.clear();sound.ui('start');
       show('carousel',g.round+'라운드 · 회전초밥'+(host?' 관전':''),'<div id="wheel"></div>','carousel',true);
       if(host)$('modal').insertAdjacentHTML('afterbegin',btn('manage','진행 관리','manage-wheel'));
-      unmount=mountWheel(s,sound);
+      unmount=mountWheel(s,sound,arena.light);
     }else if(pre){
       replay=null;sound.ui('round');
       if(!host){
@@ -612,9 +676,9 @@ function render(){
       endScreen();return;
     }
   }
-  if(g.phase==='carousel'){unmount?.refresh?.();return}
+  if(g.phase==='carousel'){if(!changed)unmount?.refresh?.();return}
   if(g.phase==='end')return;
-  if(modal==='ranks')html('liveRanks',rankList());
+  if(pre||modal==='ranks')updateRanks();
   const fielded=p.board.filter(Boolean).length;
   $('bag').hidden=host;
   $('go').dataset.do=host?'ranks':'ready';
@@ -641,8 +705,6 @@ function render(){
   html('mstat',lastDamage&&pre?btn('damage','전투 분석','analyze'):'출전 '+fielded+' / '+Number(p.level)+(p.streak?' · '+Math.abs(p.streak)+(p.streak>0?'연승':'연패'):''));
   if(!pre)return;
   html('left',formation(p));
-  html('right','<div class="phead"><span>'+icon('trophy')+'순위</span><small>생존 '+g.players.filter(q=>q.hp>0).length+'명</small></div>'+rankList()+
-   '<div class="myroom">'+(solo?'혼자 연습':'방 코드 '+esc(s.code))+(p.streak?' · '+Math.abs(p.streak)+(p.streak>0?'연승':'연패'):'')+'</div>');
   if(host){
     html('wallet','');html('cards','');
     return refreshBoard();
@@ -652,6 +714,8 @@ function render(){
   html('vs',planBar(s));
   refreshBoard();updateShop();
 }
+const bar=$('bar');
+bar.style.transformOrigin='left';
 function frame(){
   requestAnimationFrame(frame);
   const g=game();if(!g||g.phase==='end'||document.hidden)return;
@@ -661,21 +725,23 @@ function frame(){
     arena.seek(t);
     report.update(t);
     sound.update(t,session.rateForPhase());
-    if(t>replay.duration+.1)$('hint').textContent='다른 전투가 끝나기를 기다리고 있어요.';
+    if(t>replay.duration+.1)write('hint','다른 전투가 끝나기를 기다리고 있어요.');
     else if(t>=Math.min(TACTIC_SECONDS,replay.duration)&&$('hint').textContent)$('hint').textContent='';
   }
   if(g.phase==='result'&&replay)arena.seek(arena.resultStart+t);
   const urgent=sec<=5&&(g.phase==='prep'||(g.phase==='carousel'&&g.draft.order[g.draft.turn]===session.me&&g.draft.goal<0));
   if(urgent&&prevSeconds!==sec&&sec>0)sound.ui('tick');
   prevSeconds=sec;
-  $('timer').textContent=session.paused?'Ⅱ':sec+'초';
-  $('timer').className=urgent?'red':'';
-  $('bar').style.width=100*remain/session.total+'%';
-  $('bar').style.background=urgent?'#ff9078':g.phase==='battle'?'#e7ac56':'';
-  if(modal==='perk'||modal==='income')$('picktime').textContent=sec+'초';
+  write('timer',session.paused?'Ⅱ':sec+'초');
+  $('timer').classList.toggle('red',urgent);
+  // Scaling avoids forcing a header layout before the board measures itself.
+  bar.style.transform='scaleX('+(session.total?Math.min(1,remain/session.total):0)+')';
+  bar.style.background=urgent?'#ff9078':g.phase==='battle'?'#e7ac56':'';
+  if(modal==='perk'||modal==='income')write('picktime',sec+'초');
   if(modal==='bag'){
-    $('bagtime').textContent=$('phase').textContent+' '+sec+'초';
-    $('bagtime').className=urgent?'red':'mint';
+    write('bagtime',$('phase').textContent+' '+sec+'초');
+    $('bagtime').classList.toggle('red',urgent);
+    $('bagtime').classList.toggle('mint',!urgent);
   }
 
 }
@@ -799,6 +865,13 @@ document.addEventListener('click',async e=>{
     return;
   }
   if(a==='menu')return menu();
+  if(a==='graphics'&&session.mode==='guest')return screenSettings();
+  if(a==='quality'&&modal==='graphics'&&session.mode==='guest'&&Object.hasOwn(graphicsLabels,b.dataset.mode)){
+    graphics=b.dataset.mode;
+    try{localStorage.setItem('chess:studentGraphics',graphics)}catch{}
+    applyGraphics();closeModal();
+    return notify('화면 설정 · '+graphicsLabels[graphics],false);
+  }
   if(a==='exit')return show('exit','경기를 나갈까요?','<p class="note">'+(session.mode==='host'?'방이 닫히고 참가자 전원의 경기가 끝납니다.':session.mode==='solo'?'이 브라우저에서 혼자 연습을 누르면 이어서 할 수 있어요.':'내 자리는 AI가 대신합니다.')+'</p>'+block('close','계속하기','gold')+block('leave','나가기','red'));
   if(a==='close')return dismiss();
   if(a==='income')return session.command({type:a,i,id:b.dataset.id});

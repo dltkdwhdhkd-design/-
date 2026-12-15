@@ -141,7 +141,8 @@ export function saveHost(s){
   }
   if(lease.rid!==rid)return false;
   const {code,members,match,epoch,rate,roundTime,fill,total}=s;
-  const links=Array.from(r.links,([id,l])=>[id,l.tab]).filter(([id])=>members.some(m=>m.key===id));
+  // Retain negotiated capability only. A resumed host sends a fresh baseline.
+  const links=Array.from(r.links,([id,l])=>l.compact?[id,l.tab,1]:[id,l.tab]).filter(([id])=>members.some(m=>m.key===id));
   try{
     const current=JSON.parse(localStorage.getItem(prefix+rid));
     if(current&&current.owner!==lease.owner)return false;

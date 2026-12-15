@@ -8,7 +8,7 @@ const url=(id,body=false)=>'art/t'+String(id+1).padStart(2,'0')+(body?'_s1':'')+
 const seal=o=>'<i class="seal" style="--c:'+o.color+'">'+icon(o.icon)+'</i>';
 const place=(el,{x,y})=>{el.style.left=x*100+'%';el.style.top=y*100+'%'};
 const steps={ArrowUp:[0,-1],KeyW:[0,-1],ArrowDown:[0,1],KeyS:[0,1],ArrowLeft:[-1,0],KeyA:[-1,0],ArrowRight:[1,0],KeyD:[1,0]};
-export function mountWheel(session,sound){
+export function mountWheel(session,sound,light=false){
   const wheel=$('wheel'),start=session.match,me=session.me,order=start.draft.order;
   const mine=order.indexOf(me),markers=new Map(),rows=new Map(),keys=new Set();
   const count=start.carousel.length,crowded=count>9;
@@ -34,6 +34,15 @@ export function mountWheel(session,sound){
     }).join('')+'</div><section id="draftpanel"><div class="drafttitle"><h3>영입 순서</h3><em>'+(start.round===1?'첫 순서는 무작위':'남은 체력이 낮은 순')+'</em></div>'+
     '<div id="queue" role="list" aria-label="영입 순서"></div><div id="drafttip" role="status"></div><div id="pairinfo"></div></section>';
   const orbit=$('orbit'),tokens=Array.from(orbit.querySelectorAll('button')),queue=$('queue');
+  // Keep up to 17 moving portraits off the layout path. The ring is square
+  // and its container units keep positions correct through resizes.
+  const translate=light&&globalThis.CSS?.supports('translate','calc(1cqw - 50%) 0');
+  function move(el,pos){
+    if(!translate)return place(el,pos);
+    // Translate independently so a collected token shrinks in place.
+    el.style.translate='calc('+pos.x*100+'cqw - 50%) calc('+pos.y*100+'cqw - 50%)';
+  }
+  if(translate)for(const el of tokens)el.style.left=el.style.top='0';
   order.forEach((i,k)=>{
     const token=document.createElement('div'),row=document.createElement('div'),p=start.players[i];
     token.className='pupil'+(i===me?' myself':'');
@@ -46,7 +55,8 @@ export function mountWheel(session,sound){
     row.querySelector('span').textContent=p.name;
     row.querySelector('small').textContent=(i===me?'나 · ':'')+'♥ '+p.hp;
     markers.set(i,token);rows.set(i,row);orbit.append(token);queue.append(row);
-    place(token,seat(start,i));
+    if(translate)token.style.left=token.style.top='0';
+    move(token,seat(start,i));
   });
   function inspect(i){
     if(i===preview||!tokens[i])return;
@@ -132,16 +142,20 @@ export function mountWheel(session,sound){
     }
     if(crowded&&changed)followOwner();
   }
-  function frame(){
+  let lastDraw=-Infinity;
+  function frame(now=performance.now()){
     const g=session.match;
     if(!g||g.phase!=='carousel'||!wheel.isConnected)return;
     const d=g.draft,i=owner(g),t=session.elapsed(),pos=runner(d,t);
-    tokens.forEach((el,j)=>{if(!el.disabled)place(el,ring(j,t,tokens.length))});
-    const m=markers.get(i);
-    place(m,pos);m.classList.toggle('running',t<d.arrive);
-    const left=Math.max(0,d.until-t),sec=d.taken>=0?'✓':d.goal>=0?'···':Math.ceil(left)+'초';
-    if($('wheeltime').textContent!==sec)$('wheeltime').textContent=sec;
-    $('turnclock').style.transform='scaleX('+Math.min(1,left/CAROUSEL_TIME)+')';
+    if(!light||now-lastDraw>=32){
+      lastDraw=now;
+      tokens.forEach((el,j)=>{if(!el.disabled)move(el,ring(j,t,tokens.length))});
+      const m=markers.get(i);
+      move(m,pos);m.classList.toggle('running',t<d.arrive);
+      const left=Math.max(0,d.until-t),sec=d.taken>=0?'✓':d.goal>=0?'···':Math.ceil(left)+'초';
+      if($('wheeltime').textContent!==sec)$('wheeltime').textContent=sec;
+      $('turnclock').style.transform='scaleX('+Math.min(1,left/CAROUSEL_TIME)+')';
+    }
     if(keys.size&&t-lastMove>=.13&&available()){
       let x=0,y=0;
       for(const code of keys){x+=steps[code][0];y+=steps[code][1]}

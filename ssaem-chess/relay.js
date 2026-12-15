@@ -6,6 +6,30 @@ const time=()=>performance.now();
 const valid=s=>typeof s==='string'&&/^[a-f0-9]{32}$/.test(s);
 const bytes=new TextEncoder();
 const BATCH=24; // Same send and receive limit as the classroom relay.
+// Diff only the already-redacted state of a single seat and tab. Lobby,
+// reconnect, phase, membership and clock changes get a fresh snapshot.
+// Build this chain at dispatch, AFTER superseded queue entries are removed.
+// A failed HTTP request retries the very same flight with the same IDs.
+function compact(link,body,uid,size){
+  const prev=link.frame;
+  link.frame=null;
+  if(!['prep','carousel'].includes(body.g?.phase)||size>61000)return body;
+  const {g,elapsed,fx,...header}=body;
+  const {players,draft,carousel,...phase}=g;
+  const key=JSON.stringify([header,phase,players.length]);
+  const rows=players.map(p=>JSON.stringify(p));
+  const frame=link.frame={key,rows,uid,count:0};
+  if(prev?.key===key&&prev.count<40){
+    const changes=[];
+    rows.forEach((row,i)=>{if(row!==prev.rows[i])changes.push([i,players[i]])});
+    const patch={op:'delta',base:prev.uid,rev:uid,changes,elapsed,fx,draft,carousel};
+    if(bytes.encode(JSON.stringify(patch)).length+40<size){
+      frame.count=prev.count+1;
+      return patch;
+    }
+  }
+  return {...body,rev:uid};
+}
 export class Relay {
   constructor(room){
     this.room=room;
@@ -20,7 +44,7 @@ export class Relay {
     if(this.host&&room.hostResume){
       const d=room.hostResume;
       this.rid=d.rid;this.key=d.key;this.after=d.after;
-      this.links=new Map(d.links.map(([id,tab])=>[id,{tab,last:time()}]));
+      this.links=new Map(d.links.map(([id,tab,version])=>[id,{tab,last:time(),compact:version===1}]));
     }
     this.wake=()=>{if(!globalThis.document?.hidden)this.schedule(0)};
     globalThis.addEventListener('online',this.wake);
@@ -61,7 +85,7 @@ export class Relay {
     if(seq<=this.after||this.done)return;
     this.after=seq;
     if(!Array.isArray(data)||!valid(data[0]))return;
-    const [tab,body]=data;
+    let [tab,body]=data;
     let link=this.links.get(from);
     if(this.host){
       if(!valid(from))return;
@@ -71,7 +95,7 @@ export class Relay {
           if(!idle)return;
           this.links.delete(idle[0]);
         }
-        this.links.set(from,link={tab});
+        this.links.set(from,link={tab,compact:body.compact===1});
         this.room.onOpen(from);
       }
       if(link?.tab!==tab)return;
@@ -81,7 +105,24 @@ export class Relay {
       }
     }else{
       if(from!=='host'||tab!==this.tab)return;
+      if(body?.op==='delta'){
+        const base=this.snapshot;
+        if(!base||base.rev!==body.base){
+          // A dropped mailbox entry must never yield a partially updated
+          // board. Re-register once and let the normal join retry take over.
+          if(this.confirmed){
+            this.snapshot=null;this.confirmed=false;
+            this.started=this.pulse=time();this.room.onOpen('host');
+          }
+          return;
+        }
+        const players=base.g.players.slice();
+        for(const [i,row] of body.changes)players[i]=row;
+        const {rev,elapsed,fx,draft,carousel}=body;
+        body={...base,rev,elapsed,fx,g:{...base.g,players,draft,carousel}};
+      }
       if(body?.op==='state'){
+        this.snapshot=body.rev?body:null;
         this.confirmed=true;this.ready();
       }
     }
@@ -114,7 +155,7 @@ export class Relay {
     // response. Old purchases/seat moves must not replay in a later round.
     let gap=Math.max(time()-this.good,Date.now()-this.lastReply);
     if(!this.host&&this.rid&&!this.reopen&&(gap>12000||this.confirmed&&this.failures&&gap>3500)){
-      this.confirmed=false;this.started=time();
+      this.confirmed=false;this.snapshot=null;this.started=time();
       this.out=[];this.flight=[];this.tab=token();
       this.links.clear();
       this.room._status('disconnected','이전 자리로 다시 연결하고 있습니다.');
@@ -130,9 +171,14 @@ export class Relay {
         }
         if(!this.flight.length){
           let size=0;
-          while(this.out.length&&this.flight.length<BATCH&&size+this.out[0].size<480000){
+          while(this.out.length&&this.flight.length<BATCH&&size+this.out[0].size+64<480000){
             const {to,data,uid,size:n}=this.out.shift();
-            this.flight.push({to,data,uid});size+=n;
+            const link=this.links.get(to);
+            if(this.host&&link?.compact&&link.tab===data[0]&&data[1]?.op==='state'){
+              data[1]=compact(link,data[1],uid,n);
+              size+=bytes.encode(JSON.stringify(data)).length;
+            }else size+=n;
+            this.flight.push({to,data,uid});
           }
         }
       }

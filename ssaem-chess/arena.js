@@ -92,7 +92,7 @@ function field(g,dpr,battle){
   glow(c,w*.54,h*.54,w*.54,'#4d9982',.28);
   glow(c,w*.39,h*.06,w*.65,'#0c162a',.39);
   // Eraser trails and sparse, deterministic flecks. Render only at resize.
-  for(let i=0;i<90;i++){
+  for(let i=0;i<(g.light?24:90);i++){
     c.save();c.translate(rand()*w,rand()*h);c.rotate(rand()*1.5-.75);
     c.globalAlpha=rand()*.012;
     const l=w*(.08+rand()*.35);
@@ -101,7 +101,8 @@ function field(g,dpr,battle){
     for(let j=0;j<7;j++)c.fillRect(-l,rand()*k*.97,l*2,1+rand());
     c.restore();
   }
-  for(let i=0;i<w*h/17;i++){
+  const flecks=g.light?min(4096,w*h/75):w*h/17;
+  for(let i=0;i<flecks;i++){
     c.fillStyle=(i%3)?'#f1f3c9':'#000a10';
     c.globalAlpha=.015+rand()*.07;
     c.fillRect(rand()*w,rand()*h,rand()*1.55+.45,rand()+.23);
@@ -385,16 +386,18 @@ function medallion(c,p,t){
   oval(c,0,-1,r*.65,r*.22,null,'#00121b8a');
   c.restore();
 }
-function regalia(c,p,t){
+function regalia(c,p,t,light){
   const {x,foot:y,rad:r,star:n,high:h}=p;
   if(n<2)return;
   const col=shell(n);
-  for(let i=0;i<(n===3?10:5);i++){
+  const count=(n===3?2:1)*(light?2:5);
+  for(let i=0;i<count;i++){
     const a=t*.9+i*2.432;
     const Y=(i*.357+t*.65)%1;
     const u=x+r*cos(a)*1.1, v=y-h*Y;
     const size=(n===3?.17:.135)*r*sin(Math.PI*Y);
-    glow(c,u,v,size*2,col,.82);star(c,u,v,size,4,cream);
+    if(!light)glow(c,u,v,size*2,col,.82);
+    star(c,u,v,size,4,light?col:cream);
   }
 }
 function protection(c,p,t){
@@ -456,6 +459,7 @@ function namePosition(p,g,points,placed,width,ht) {
       const x=p.x+g.dx*f;
       if(x<width*.5 || g.w-x<width*.5 || y<ht*.63 || g.h-y<ht*.53)continue;
       let cost=abs(f)*70+(y===above?(p.foe?3:19):0);
+      if(cost>=best)continue;
       for(const q of points)if(p!==q){
         if(q.kit.length&&abs(q.x-x)<(width+g.dx)*.5&&abs(q.foot+g.dy*.25-y)<g.dy-.1)cost+=1e4;
         const v=q.foot-q.high*.78;
@@ -1484,16 +1488,19 @@ function groundFX(c,points,g){
     }
   }
 }
-// A single reusable, transparent silhouette for contact flashes and dash trails.
+// Reuse one mask per resolution for contact flashes and dash trails.
 // Masking never affects other units or the battlefield behind the actor.
-let stamp;
-function silhouette(c,p,strip,m,t,art){
+const masks=new Map();
+function silhouette(c,p,strip,m,t,art,light){
   if(!(p.flash>0||p.dash>.08)||p.high<=0)return;
+  const side=light?160:320;
+  let stamp=masks.get(side);
   if(!stamp){
-    const a=document.createElement('canvas');a.width=a.height=320;stamp=a.getContext('2d');
+    const a=document.createElement('canvas');a.width=a.height=side;stamp=a.getContext('2d');
+    masks.set(side,stamp);
   }
-  const h=p.high,k=120/h,r=160/k;
-  stamp.save();stamp.clearRect(0,0,320,320);stamp.scale(k,k);stamp.translate(r,r+h*.54);
+  const h=p.high,k=side*.375/h,r=side*.5/k;
+  stamp.save();stamp.clearRect(0,0,side,side);stamp.scale(k,k);stamp.translate(r,r+h*.54);
   if(p.live){
     const {image,x,y,size,left,top,span}=p.live;
     stamp.drawImage(image,x,y,size,size,left*h,-top*h,span*h,span*h);
@@ -1511,7 +1518,7 @@ function silhouette(c,p,strip,m,t,art){
   stamp.save();
   stamp.globalCompositeOperation='source-in';
   stamp.fillStyle=p.flash>0?p.tint:ink(p.id);
-  stamp.fillRect(0,0,320,320);
+  stamp.fillRect(0,0,side,side);
   stamp.restore();
   const draw=(a,dx,dy)=>{
     c.save();c.globalAlpha*=a;
@@ -1654,10 +1661,11 @@ function floatLabels(c,labels,g,points){
     const edge=min(28,g.h*.077);
     let best,score=Infinity;
     for(const v of [0,-1,1,-2,2])for(const u of [0,-.83,.83]){
+      let cost=abs(u)*2+abs(v);
+      if(cost>=score)continue;
       const x=max(w/2,min(g.w-w/2,item.x+u*w));
       const y=max(edge+h*.55,min(g.h-g.hud-h*.57,item.y+v*h));
       if(slots.some(q=>abs(x-q.x)<(q.w+w)*.5&&abs(y-q.y)<(q.h+h)*.5))continue;
-      let cost=abs(u)*2+abs(v);
       for(const p of points)if(p.dead<0){
         if(abs(x-p.x)<w*.5+p.high*.109&&abs(y-p.foot+p.high*.897)<h*.51+p.high*.128)cost+=5;
         if(abs(x-p.base.x)<w*.5+p.rad&&abs(y-p.base.foot-g.dy*.2)<h*.55+4)cost+=3;
@@ -1758,7 +1766,7 @@ function present(c,p,m,t,g,art,still,legacy){
     rise(c,x,foot,high,p.promo);
     c.restore();
   }
-  const flash=silhouette(c,p,strip,m,t,art);
+  const flash=silhouette(c,p,strip,m,t,art,g.light);
   c.save();c.translate(x,foot+ly);c.rotate(lean);
   if(p.live){
     const {image,x,y,size,left,top,span}=p.live;
@@ -1782,7 +1790,7 @@ function present(c,p,m,t,g,art,still,legacy){
   }
   c.restore();
   flash?.();
-  regalia(c,p,t);
+  regalia(c,p,t,g.light);
   if(u.shield>0&&dead<0)protection(c,p,t);
   if(dead<0){
     if(u.painted){
@@ -1812,7 +1820,7 @@ function hint(c,g,t,selection){
 }
 function motions(c,arena,g,t){
   const {dx,dy,w,h}=g;
-  for(let i=0;i<25;i++){
+  for(let i=0;i<(g.light?7:25);i++){
     const x=((i*.618)%1)*w+sin(t*.85+i)*6, y=h*((999+i*.4725-t*.05)%1);
     const S=clamp(.5+.5*sin(t*1.7+i*3.42));
     c.globalAlpha=S*.55;
@@ -1881,17 +1889,21 @@ export class Arena {
     this.live=new Live3D();
     this.c=canvas.getContext('2d',{alpha:false});
     this.still=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    this.clock=0;this.run=0;this.last=0;
+    this.clock=0;this.run=0;this.last=0;this.light=false;
     this.update=now=>{
       this.run=requestAnimationFrame(this.update);
-      // Reduce idle GPU use in a full classroom.
-      const step=this.replay?15:this.still?240:38;
+      // Only limit drawing. Replay actions and sound follow the session clock.
+      const prepStep=this.still?240:this.light?80:38;
+      const fightStep=this.light?32:15;
+      const finished=this.light&&this.replay&&this.clock>=this.replay.duration+.5;
+      const step=finished?250:this.replay?fightStep:prepStep;
       if(document.hidden||now-this.last<step)return;
       this.last=now;this.paint(now);
     };
   }
   prep(board,selectedSlot=-1,hoverSlot=-1,monsterRound=0,enemyBoard=null,tactic=null){
     const now=performance.now();
+    let redraw=!this.light||!this.running||!!this.replay||selectedSlot!==this.selected||hoverSlot!==this.hover;
     if(!this.running||this.replay){
       if(this.replay)this.live?.resetTiles?.();
       this.replay=null;this.promo=[];this.old=[];this.wave=0;this.enemyBoard=null;this.enemies=[];
@@ -1906,10 +1918,12 @@ export class Arena {
     this.tactic=tactic;
     this.board=board;this.selected=selectedSlot;this.hover=hoverSlot;
     board.forEach((u,i)=>{
+      if(this.old[i]?.id!==u?.id||this.old[i]?.star!==u?.star)redraw=true;
       if(u&&u.star>1&&this.old[i]&&this.old[i].id===u.id&&u.star>this.old[i].star)this.promo[i]=now;
       this.old[i]=u&&{id:u.id,star:u.star};
     });
-    this.start();
+    // Room updates can arrive faster than idle frames. Keep local input immediate.
+    if(redraw)this.start();
   }
   play(replay,side=0){
     this.scouts=null;this.canvas.title='';
@@ -1932,7 +1946,9 @@ export class Arena {
   }
   seek(t){
     const next=max(0,min((this.replay?.duration||0)+.5,t));
-    if(next<this.clock-.12||next>this.clock+.6)this.live?.resetTiles?.();
+    // A missed frame on a student device is still the same fight. Repeatedly
+    // discarding in-flight poses here can starve the renderer after a stall.
+    if(next<this.clock-.12||(!this.light&&next>this.clock+.6))this.live?.resetTiles?.();
     this.clock=next;
   }
   start(){
@@ -1970,10 +1986,10 @@ export class Arena {
   paint(now){
     const r=this.canvas.getBoundingClientRect(), {width:w,height:h}=r;
     if(w<20||h<20)return;
-    const battle=!!this.replay, dpr=min(2,window.devicePixelRatio||1);
+    const battle=!!this.replay, dpr=min(this.light?1:2,window.devicePixelRatio||1);
     const scout=!battle&&this.scouting;
-    if(!this.g||this.g.w!==w||this.g.h!==h||this.dpr!==dpr||this.g.battle!==battle||this.g.scout!==scout){
-      this.g=geometry(w,h,battle,scout);this.dpr=dpr;
+    if(!this.g||this.g.w!==w||this.g.h!==h||this.dpr!==dpr||this.g.battle!==battle||this.g.scout!==scout||this.g.light!==this.light){
+      this.g=geometry(w,h,battle,scout);this.dpr=dpr;this.g.light=this.light;
       this.canvas.width=Math.round(w*dpr);this.canvas.height=Math.round(h*dpr);
       this.cache=[];
     }

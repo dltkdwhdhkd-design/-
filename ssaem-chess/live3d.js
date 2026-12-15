@@ -26,9 +26,23 @@ function actor(p,m,t,still){
 export class Live3D {
   constructor(){
     const option=new URLSearchParams(location.search).get('render');
+    this.forceSheet=option==='2d';
+    this.light=false;this.adaptive=false;this.slowFrames=0;
     this.mode=option==='2d'?'fallback':'waiting';
     this.allowWorker=option!=='main'&&typeof Worker!=='undefined'&&typeof OffscreenCanvas!=='undefined';
     this.version=0;this.cost=0;this.tiles=new Map();
+  }
+  configure(light,sheets,adaptive){
+    // Only a new session or an explicit menu choice tries WebGL again.
+    // Changing rounds must not restart an overloaded GPU.
+    this.light=light;
+    this.adaptive=adaptive;
+    this.cost=this.slowFrames=0;
+    this.activeAt=null;
+    if(sheets||this.forceSheet||adaptive&&!this.allowWorker){this.fail();return}
+    if(this.mode==='fallback')this.mode='waiting';
+    if(adaptive&&(this.mode==='loading'||this.mode==='main'))this.fail();
+    else this.resetTiles();
   }
   start(){
     if(this.allowWorker){
@@ -48,17 +62,21 @@ export class Live3D {
     this.main();
   }
   main(){
+    // On classroom PCs avoid moving a failed worker onto the input thread.
+    if(this.adaptive){this.fail();return}
     this.worker?.terminate();this.worker=null;
     this.busy=null;this.last=null;this.cost=0;this.mode='loading';
+    const load=this.load={};
     import('./live-render.js?v=gaze1').then(({atlas})=>{
+      if(this.load!==load||this.mode!=='loading')return;
       const canvas=this.canvas=document.createElement('canvas');
       this.view=atlas(canvas);
       this.stage=document.createElement('canvas').getContext('2d');
       this.mode='main';
-    }).catch(()=>this.fail());
+    }).catch(()=>{if(this.load===load)this.fail()});
   }
   fail(){
-    this.clear();this.view?.dispose();
+    this.load=null;this.resetTiles();this.view?.dispose();
     this.view=this.canvas=this.stage=this.busy=null;
     this.worker?.terminate();this.worker=null;
     this.mode='fallback';
@@ -89,8 +107,14 @@ export class Live3D {
     if(!req||req.version!==this.version){image.close?.();return}
     const {size,cols,actors,t,stable,partial}=req;
     if(this.worker&&stable){
-      const cost=(performance.now()-req.sent)/actors.length;
+      const duration=performance.now()-req.sent;
+      const cost=duration/actors.length;
       this.cost=this.cost ? .7*this.cost+.3*cost : cost;
+      // Measure a whole board even if only a few poses were requested.
+      if(this.adaptive&&!globalThis.document?.hidden){
+        this.slowFrames=cost*req.capacity>135?this.slowFrames+1:0;
+        if(this.slowFrames>=3){image.close?.();this.fail();return}
+      }
     }
     const old=new Set([...this.tiles.values()].map(tile=>tile.image));
     if(!partial)this.tiles.clear();
@@ -112,19 +136,19 @@ export class Live3D {
     if(this.worker&&this.busy){
       const now=performance.now();
       if(now-(this.activeAt??this.busy.sent)>1000)this.busy.sent=now;
-      if(now-this.busy.sent>10000)this.main();
+      if(now-this.busy.sent>(this.adaptive?2200:10000))this.main();
       this.activeAt=now;
     }
-    if(this.mode==='loading')return;
+    if(this.mode==='loading'||this.mode==='fallback')return;
     const n=visible.length;
     const pixels=Math.max(...visible.map(p=>p.high))*dpr;
     // Supersample small faces; cap the total render target including retina displays.
-    const samples=Math.ceil(Math.max(96,pixels*1.5)/8)*16;
+    const samples=this.light?Math.ceil(Math.max(96,pixels*1.75)/8)*8:Math.ceil(Math.max(96,pixels*1.5)/8)*16;
     const roster=visible.map(p=>[p.key,p.id,p.star,+p.foe].join(':')).join('|');
     const last=this.last;
     const stable=last&&last.roster===roster&&last.samples===samples&&last.battle===battle;
     const slow=this.cost*n>60;
-    const interval=still?1/8:battle?1/30:slow?1/6:1/10;
+    const interval=still?1/8:this.light?(battle?1/25:1/5):battle?1/30:slow?1/6:1/10;
     if(!this.busy&&(!stable||(!still||battle)&&Math.abs(t-last.t)>=interval-.001)){
       const actors=visible.map(p=>actor(p,m,t,still));
       // If a GPU can't refresh a crowd between poses, spend the next frame on
@@ -142,8 +166,8 @@ export class Live3D {
         actors.length=Math.min(n,Math.max(1,Math.ceil(46/this.cost)));
       }
       const cols=Math.ceil(Math.sqrt(actors.length)),rows=Math.ceil(actors.length/cols);
-      const cap=slow?(battle?224:304):416;
-      const size=Math.min(cap,samples,Math.floor(Math.sqrt(1800000/(cols*rows))/8)*8);
+      const cap=this.light?176:slow?(battle?224:304):416;
+      const size=Math.min(cap,samples,Math.floor(Math.sqrt((this.light?420000:1800000)/(cols*rows))/8)*8);
       this.busy={actors,size,cols,rows,capacity:n,version:this.version,t,stable,partial,sent:performance.now()};
       this.last={roster,samples,battle,t};
       try{

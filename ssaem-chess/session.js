@@ -12,6 +12,12 @@ const returnCode=()=>String(random()%100000000).padStart(8,'0');
 const clock=()=>performance.now()/1000;
 const seats=Array.from({length:MAX_PLAYERS},(_,i)=>i);
 const freeSeat=(members,seat)=>seats.includes(seat)&&!members.some(m=>m.seat===seat);
+// Use the exact same projection to decide who needs an update and to
+// construct the public rows. A private shop purchase can also cause a merge.
+function publicRow(p){
+  const {name,hp,level,perks,board,rank,streak,ready,bot,last,wins,pick,incomeBuff}=p;
+  return {name,hp,level,perks,board,rank,streak,ready,bot,last,wins,pick,incomeBuff};
+}
 // A brief reconnect can straddle a click. Retain only a choice that is
 // still open on the host. Never replay purchases, rolls or toggles.
 function available(g,me,cmd){
@@ -64,7 +70,7 @@ export class Session {
       onOpen:key=>{
         if(host)return;
         this.rejoining=!!this.match;
-        this.room.send(key,{op:'join',name,seat:this.members[this.me]?.seat??this.requestedSeat,
+        this.room.send(key,{op:'join',compact:1,name,seat:this.members[this.me]?.seat??this.requestedSeat,
           pin:!this.members[this.me]&&pin?pin:undefined});
       },
       onClose:key=>{
@@ -202,23 +208,22 @@ export class Session {
     this.change(!d.g?'lobby':first?'start':'state',fx);
     if(returning&&this.pendingChoice)this.room.send('host',this.pendingChoice);
   }
-  sync(fx){
+  sync(fx,privateOnly=false){
     if(this.room&&this.mode==='host'){
       const members=this.members.map(({name,active,seat})=>({name,active,seat}));
       const packet={op:'state',members,epoch:this.epoch,timeline:this.timeline,rate:this.rate,total:this.total,elapsed:this.elapsed(),
         roundTime:this.roundTime,fill:this.fill};
       this.members.forEach((m,i)=>{
-        if(!m.active)return;
+        if(!m.active||privateOnly&&i!==fx.i)return;
         let g=null;
         if(this.match){
           const {players,round,phase,winner,pve,pairs,carousel,draft,startHp}=this.match;
           const combat=phase==='battle'||phase==='result'||phase==='end';
           g={round,phase,winner,pve,startHp,endReason:this.match.endReason,quickRound:this.match.quickRound,pairs:combat?pairs:pairs.map(({a,b,ghost})=>({a,b,ghost})),carousel,draft,players:players.map((p,j)=>{
-            const {name,hp,level,perks,board,rank,streak,ready,bot,last,wins,pick,incomeBuff}=p;
-            const pub={name,hp,level,perks,board,rank,streak,ready,bot,last,wins,pick,incomeBuff};
+            const pub=publicRow(p);
             // Only permanent bots show their plan early. A disconnected
             // student keeps their private order while AI covers the seat.
-            if(i===j||combat||(phase==='prep'&&bot&&j>=members.length))pub.tactic=p.tactic;
+            if(i===j||combat||(phase==='prep'&&p.bot&&j>=members.length))pub.tactic=p.tactic;
             if(i===j)Object.assign(pub,{choices:p.choices,shop:p.shop,locked:p.locked,gold:p.gold,xp:p.xp,bench:p.bench,
               income:p.income,locks:p.locks,items:p.items,incomeChoices:p.incomeChoices,freeRolls:p.freeRolls});
             return pub;
@@ -291,12 +296,13 @@ export class Session {
     // Only acknowledge a real merge on the authoritative board, never a client-supplied result.
     const target=cmd?.type==='equip'&&Number.isInteger(cmd.to)?(cmd.to<28?p.board[cmd.to]:p.bench[cmd.to-28]):null;
     const fusion=target&&slot!=null&&fusionFor(target,p.items[slot]);
+    const before=!opening&&this.mode==='host'&&p?JSON.stringify(publicRow(p)):null;
     const err=action(g,i,cmd,this.elapsed());
     if(err)return err;
     const fx={i,key:up?'star'+up:cmd.type,id,up,slot};
     if(fusion){fx.fused=fusion.result.id;fx.wearer=target.id}
     if(opening)return this.sync();
-    this.sync(fx);
+    this.sync(fx,before!==null&&before===JSON.stringify(publicRow(p)));
     if(cmd.type==='ready'&&g.players.every(q=>q.ready||q.bot||!q.hp))this.begin();
   }
   begin(){
