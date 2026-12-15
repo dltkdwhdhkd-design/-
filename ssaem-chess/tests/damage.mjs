@@ -5,7 +5,7 @@ import {damageSummary,practice,analysisView,mountLab} from '../damage.js';
 import {Session} from '../session.js';
 
 assert.equal(ITEMS.length,20);
-assert.equal(ALL_ITEMS.length,25);
+assert.equal(ALL_ITEMS.length,30);
 assert.equal(T.filter(t=>t.style).length,12);
 assert.equal(GEAR_KEYS.length,3);
 let contacts=0,scenarios=0;
@@ -61,7 +61,14 @@ for(const t of T.filter(t=>t.style)){
   click({set:'none'});
   assert.deepEqual(selected(),['','','']);
   click({set:'preset'});
-  assert.deepEqual(selected(),T[4].recommend);
+  assert.deepEqual(selected(),['spectrum','prism','']);
+  click({set:'none'});
+  change('g0','quill');change('g1','watch');
+  assert.deepEqual(selected(),['swift','','']);
+  assert.deepEqual(practice(12,2,['watch','quill']),practice(12,2,['swift']));
+  change('g1','marker');change('g2','ruler');change('g2','lens');
+  assert.deepEqual(selected(),['swift','ace','ruler']);
+  click({set:'preset'});
   click({teacher:'15'});
   assert.deepEqual(selected(),T[15].recommend);
   assert.deepEqual(card,original);

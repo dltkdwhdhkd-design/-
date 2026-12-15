@@ -1,4 +1,4 @@
-import {T} from './battle.js';
+import {T,recipeFor,partnerFor,equipment} from './battle.js';
 import {icon} from './icons.js';
 import {itemById} from './game.js';
 import {mascot,colors} from './mascot.js';
@@ -12,6 +12,10 @@ export function mountWheel(session,sound){
   const wheel=$('wheel'),start=session.match,me=session.me,order=start.draft.order;
   const mine=order.indexOf(me),markers=new Map(),rows=new Map(),keys=new Set();
   const count=start.carousel.length,crowded=count>9;
+  // Snapshot our personal gear before the pick, so the preview cannot count the prize itself.
+  const p=start.players[me],owned=new Set(p?[...p.items,...p.board.concat(p.bench).flatMap(equipment)]:[]);
+  const matches=id=>mine>=0&&owned.has(partnerFor(id)?.id);
+  const recipeHint=id=>partnerFor(id)?(matches(id)?'보유 중인 ':'')+partnerFor(id).name+' + '+itemById(id).name+' → '+recipeFor(id).name:'';
   wheel.classList.toggle('crowded',crowded);
   if(crowded){
     // Size the round hit areas to the chord between neighbouring slots. This
@@ -25,8 +29,8 @@ export function mountWheel(session,sound){
     '<div class="lane"></div><div class="post"><small>'+start.round+'라운드 · 회전초밥</small><b id="ontap"></b><strong id="wheeltime"></strong><i><i id="turnclock"></i></i><small id="turncount"></small></div>'+
     start.carousel.map(({id,item},i)=>{
       const t=T[id],o=itemById(item);
-      return '<button data-do="pair" data-id="'+i+'" style="--c:'+t.color+';--d:'+t.dark+'" aria-label="'+t.name+' · '+t.shortRole+' · '+o.name+' · '+o.desc+'">'+
-        '<span class="drafthero"><img src="'+url(id,!crowded)+'" alt="">'+seal(o)+'</span><b>'+t.name+'</b></button>';
+      return '<button data-do="pair" data-id="'+i+'" class="'+(matches(item)?'pair-ready':'')+'" style="--c:'+t.color+';--d:'+t.dark+'" aria-label="'+t.name+' · '+t.shortRole+' · '+o.name+' · '+o.desc+' · '+recipeHint(item)+'">'+
+        '<span class="drafthero"><img src="'+url(id,!crowded)+'" alt="">'+seal(o)+'</span><b>'+(matches(item)?'↑ ':'')+t.name+'</b></button>';
     }).join('')+'</div><section id="draftpanel"><div class="drafttitle"><h3>영입 순서</h3><em>'+(start.round===1?'첫 순서는 무작위':'남은 체력이 낮은 순')+'</em></div>'+
     '<div id="queue" role="list" aria-label="영입 순서"></div><div id="drafttip" role="status"></div><div id="pairinfo"></div></section>';
   const orbit=$('orbit'),tokens=Array.from(orbit.querySelectorAll('button')),queue=$('queue');
@@ -48,7 +52,7 @@ export function mountWheel(session,sound){
     if(i===preview||!tokens[i])return;
     preview=i;
     const {id,item}=start.carousel[i],t=T[id],o=itemById(item);
-    $('pairinfo').innerHTML='<img src="'+url(id)+'" alt="" style="background:'+t.dark+'"><div><b>'+t.name+' <small>'+t.subject+' · '+t.shortRole+'</small></b><p>'+seal(o)+' '+(t.recommend.includes(item)?'추천 ':'')+o.name+' · '+o.desc+'</p></div>';
+    $('pairinfo').innerHTML='<img src="'+url(id)+'" alt="" style="background:'+t.dark+'"><div><b>'+t.name+' <small>'+t.subject+' · '+t.shortRole+'</small></b><p>'+seal(o)+' '+(t.recommend.includes(item)?'추천 ':'')+o.name+' · '+o.desc+'</p><small class="draft-recipe'+(matches(item)?' ready':'')+'">'+(matches(item)?'↑ ':'')+recipeHint(item)+'</small></div>';
   }
   const available=()=>canCollect(session.match,me)&&session.match.draft.goal<0;
   function go(i){
@@ -122,7 +126,10 @@ export function mountWheel(session,sound){
       (mine-d.turn)+'명 뒤 내 차례입니다. 미리 눌러 장비를 살펴보세요.';
     if($('drafttip').textContent!==tip)$('drafttip').textContent=tip;
     if((us||me<0)&&d.goal>=0)inspect(d.goal);
-    else if(preview<0||g.carousel[preview].takenBy>=0&&g.players[me]?.pick!==preview)inspect(g.carousel.findIndex(x=>x.takenBy<0));
+    else if(preview<0||g.carousel[preview].takenBy>=0&&g.players[me]?.pick!==preview){
+      const best=g.carousel.findIndex(x=>x.takenBy<0&&matches(x.item));
+      inspect(best>=0?best:g.carousel.findIndex(x=>x.takenBy<0));
+    }
     if(crowded&&changed)followOwner();
   }
   function frame(){

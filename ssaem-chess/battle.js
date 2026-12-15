@@ -139,23 +139,42 @@ export const ITEMS = [
   ['flag','응원 깃발','전투 시작 시 옆 칸의 아군에게 이번 전투 동안 공격 속도 +14% (중첩 불가)','flag','#a3e47f',{cheer:.14}],
 ].map(([id,name,desc,icon,color,stats])=>({id,name,desc,icon,color,stats}));
 
-// Only the twenty basic items can drop. Two pieces in the same family
-// produce a finished item, which never appears in an ingredient list.
+// Each basic item has exactly one partner. Family is for display only.
+// Completed items never drop or act as ingredients.
 export const ADVANCED_ITEMS=[
   ['fortress','방어','철벽 책가방','최대 체력 +22%, 방어력 +28, 받는 스킬 피해 12% 감소','shield','#71c5ff',
-    {hp:.22,armor:28,resist:.12},['lunch','cover','mat','kit']],
+    {hp:.22,armor:28,resist:.12},['lunch','cover']],
   ['ace','공격','만점 채점 펜','공격력 +26%, 치명타 확률 +24%p, 평타로 깎은 적 체력의 15% 회복','aim','#ff9670',
-    {atk:.26,crit:.24,drain:.15},['marker','lens','ruler','flask']],
+    {atk:.26,crit:.24,drain:.15},['marker','lens']],
   ['swift','속도','질풍 깃펜','공격 속도 +30%, 스킬을 쓴 뒤 평타 2회 피해 +70%','beat','#55e1ee',
-    {speed:.30,empower:.70},['watch','quill','bell','ribbon']],
+    {speed:.30,empower:.70},['watch','quill']],
   ['spectrum','스킬','오로라 잉크','스킬 피해·회복량·보호막 +36%, 시작 마나 +24','science','#cd98ff',
-    {magic:.36,start:24},['ink','note','charm','prism']],
+    {magic:.36,start:24},['ink','note']],
   ['council','지원','학생회 휘장','평타당 마나 +5, 시작 시 10초간 최대 체력의 18% 보호막. 처음에 옆 칸에 있던 아군은 이번 전투 공속 +18% (깃발과 중첩 불가)','star','#ffdb78',
-    {focus:5,barrier:.18,cheer:.18},['badge','flash','memo','flag']]
+    {focus:5,barrier:.18,cheer:.18},['badge','flag']],
+  ['rescue','방어','응급 보호대','받는 스킬 피해 28% 감소. 체력이 35% 이하로 떨어지면 5초간 최대 체력의 30%만큼 보호막 획득 (전투당 1회)','kit','#ff9999',
+    {resist:.28,emergency:.30},['mat','kit']],
+  ['siphon','공격','흡수의 자','평타가 적 방어력의 50%를 무시하고 깎은 체력의 25%만큼 자신을 회복','ruler','#f9ba73',
+    {pierce:.50,drain:.25},['ruler','flask']],
+  ['tempo','속도','앙코르 리본','처음 6초간 공격 속도 +50%, 스킬을 쓴 뒤 평타 2회 피해 +80%','link','#ff92c7',
+    {rush:.50,empower:.80},['bell','ribbon']],
+  ['halo','스킬','무지개 부적','공격력과 스킬 피해·회복량·보호막 +18%, 체력이 60% 이상인 적에게 스킬 피해 +36%','spectrum','#c7a8ff',
+    {atk:.18,magic:.18,opener:.36},['charm','prism']],
+  ['scholar','지원','암기왕 수첩','평타당 마나 +5, 스킬 사용 시 마나 15 회복','memo','#80d4ff',
+    {focus:5,refund:15},['flash','memo']]
 ].map(([id,family,name,desc,icon,color,stats,parts])=>({id,family,name,desc,icon,color,stats,parts}));
 export const ALL_ITEMS=[...ITEMS,...ADVANCED_ITEMS];
 export const itemById=id=>ALL_ITEMS.find(item=>item.id===id);
-export const combineResult=(a,b)=>ADVANCED_ITEMS.find(item=>item.parts.includes(a)&&item.parts.includes(b));
+const recipes=new Map(ADVANCED_ITEMS.flatMap(o=>o.parts.map(id=>[id,o])));
+export const recipeFor=id=>recipes.get(id);
+export const partnerFor=id=>itemById(recipeFor(id)?.parts.find(other=>other!==id));
+export const combineResult=(a,b)=>a!==b && recipeFor(a)?.parts.includes(b) ? recipeFor(a) : undefined;
+export function fusionFor(u,incomingId){
+  const result=recipeFor(incomingId);
+  if(!u||!result)return;
+  const slot=GEAR_KEYS.findIndex(key=>combineResult(u[key],incomingId)===result);
+  if(slot>=0)return {slot,result};
+}
 export const GEAR_KEYS=Object.freeze(['item','item2','item3']);
 export function equipment(u){
   const ids=[];
@@ -228,19 +247,19 @@ const jobs=[
   ['rangedBasic','세 번째 타격','ace','앞줄이 오래 버티는 쪽에 두고 공격 속도와 치명타를 올려 세 번째 공격을 강화하세요.'],
   ['rangedSkill','고체력 저격','spectrum','체력이 높은 적부터 깎아 냅니다. 이등분의 기본 피해를 키우고 첫 시전을 앞당기세요.'],
   ['tank','보호 탱커','fortress','앞줄 중앙에서 동료와 붙여 두세요. 모둠 활동은 자신과 바로 옆 칸의 아군을 지킵니다.'],
-  ['meleeBasic','방어력 약화','ace','평타 딜러와 같은 쪽에 세워 논설문으로 방어력을 깎은 적을 함께 공격하세요.'],
-  ['support','광역 힐러','spectrum','적의 광역 공격에 여러 명이 함께 다칠 때 유리합니다. 후열에서 회복을 반복하게 하세요.','healer'],
-  ['hybrid','연쇄 공격','swift','평타로 음파를 강화하고 스킬로 다음 평타를 강화합니다. 연계 장비와 공격 속도를 함께 챙기세요.'],
-  ['tank','제어 탱커','fortress','근접 적이 몰리는 곳에 세워 여러 명을 동시에 기절시키세요. 마나 장비로 첫 기절을 앞당길 수 있습니다.'],
-  ['meleeBasic','누적 공격력','swift','탱커 옆에서 오래 싸울수록 강해집니다. 공격 속도와 체력 회복 장비를 함께 주면 좋습니다.'],
-  ['rangedSkill','광역 폭발','spectrum','적들이 붙어 있는 쪽에 배치하세요. 여러 명을 맞힐수록 마나를 돌려받아 다음 폭발이 빨라집니다.'],
+  ['meleeBasic','방어력 약화','siphon','평타 딜러와 같은 쪽에 세워 논설문으로 방어력을 깎은 적을 함께 공격하세요.'],
+  ['support','광역 힐러','scholar','적의 광역 공격에 여러 명이 함께 다칠 때 유리합니다. 후열에서 회복을 반복하게 하세요.','healer'],
+  ['hybrid','연쇄 공격','tempo','평타로 음파를 강화하고 스킬로 다음 평타를 강화합니다. 연계 장비와 공격 속도를 함께 챙기세요.'],
+  ['tank','제어 탱커','rescue','근접 적이 몰리는 곳에 세워 여러 명을 동시에 기절시키세요. 마나 장비로 첫 기절을 앞당길 수 있습니다.'],
+  ['meleeBasic','누적 공격력','siphon','탱커 옆에서 오래 싸울수록 강해집니다. 공격 속도와 체력 회복 장비를 함께 주면 좋습니다.'],
+  ['rangedSkill','광역 폭발','scholar','적들이 붙어 있는 쪽에 배치하세요. 여러 명을 맞힐수록 마나를 돌려받아 다음 폭발이 빨라집니다.'],
   ['meleeBasic','연속 타격','swift','장유진과 운동 역학을 켜고 탱커 옆에 세우세요. 공속이 오르면 짝수 타격과 강화 평타가 더 자주 들어갑니다.'],
   ['rangedBasic','마무리','ace','광역 공격으로 적의 체력을 먼저 낮추면 강화 평타로 마무리하기 쉽습니다.'],
   ['tank','구원 탱커','fortress','멀리 떨어진 아군도 보호합니다. 반대쪽의 약한 딜러를 지키면서 한쪽 전열을 맡길 수 있습니다.'],
-  ['rangedSkill','밀집 공략','spectrum','적이 가장 많이 모인 곳을 노립니다. 적이 하나만 남아도 포물선의 단일 피해가 증가합니다.'],
+  ['rangedSkill','밀집 공략','halo','적이 가장 많이 모인 곳을 노립니다. 적이 하나만 남아도 포물선의 단일 피해가 증가합니다.'],
   ['support','마나 버퍼','council','아군이 모두 건강해도 마나가 12 이하로 부족한 동료가 있으면 편지를 보냅니다. 스킬 딜러와 함께 쓰세요.','buffer'],
-  ['hybrid','표식 연계','swift','평타 딜러와 같은 방향을 노리세요. 물감이 묻은 적은 아군 전체의 평타에 더 큰 피해를 받습니다.'],
-  ['meleeSkill','시전 방해','spectrum','마나가 절반 이상 찬 적에게 강합니다. 마나가 천천히 차는 적과 마주 보고 기절을 노리세요.']
+  ['hybrid','표식 연계','tempo','평타 딜러와 같은 방향을 노리세요. 물감이 묻은 적은 아군 전체의 평타에 더 큰 피해를 받습니다.'],
+  ['meleeSkill','시전 방해','halo','마나가 절반 이상 찬 적에게 강합니다. 마나가 천천히 차는 적과 마주 보고 기절을 노리세요.']
 ];
 T.forEach((teacher,id)=>{
   const [job,specialty,upgrade,roleTip,supportType]=jobs[id];

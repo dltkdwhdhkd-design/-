@@ -1,5 +1,5 @@
 // Presentation only. All ownership checks and changes live in game.js.
-import {T,ADVANCED_ITEMS,GEAR_KEYS,equipment,gearReason,skillDescription} from './battle.js';
+import {T,ADVANCED_ITEMS,GEAR_KEYS,equipment,fusionFor,recipeFor,partnerFor,gearReason,skillDescription} from './battle.js';
 import {icon} from './icons.js';
 import {itemById,buffById,incomeDetails} from './game.js';
 
@@ -70,31 +70,59 @@ export function unitEquipment(u,i,p){
   return '<div class="gearrow"><div class="gearhead">'+role+'<span>장비 '+gear.filter(Boolean).length+' / '+gear.length+'</span>'+
     '<button data-do="bag" data-id="'+i+'" aria-label="'+esc(t.name)+' 장비 가방, 보관 중 '+p.items.length+'개">'+bagIcon+'가방 '+p.items.length+'</button></div>'+slots+'</div>';
 }
-function teacherChoice({u,i},slot){
+function teacherChoice({u,i},slot,bag){
+  const worn=equipment(u);
+  const canUpgrade=bag.some(id=>{
+    const fusion=fusionFor(u,id);
+    return fusion&&!worn.includes(id)&&!worn.includes(fusion.result.id);
+  });
   const t=T[u.id],where=i<28?'출전':'대기';
-  return '<button data-do="holder" data-id="'+i+'" style="'+tint(t)+'" aria-pressed="'+(i===slot)+'" title="'+esc(t.roleName+' · '+t.specialty)+'" aria-label="'+esc(t.name+' · '+t.roleName)+' '+u.star+'성, '+where+', 장비 '+equipment(u).length+'개">'+
-    '<img src="'+portrait(u.id)+'" alt="">'+badge(u.item,u.item2,u.item3)+'<span>'+esc(t.name)+'</span><small>'+where+' <em>'+'★'.repeat(u.star)+'</em></small></button>';
+  return '<button data-do="holder" data-id="'+i+'" style="'+tint(t)+'" aria-pressed="'+(i===slot)+'" title="'+esc(t.roleName+' · '+t.specialty)+'" aria-label="'+esc(t.name+' · '+t.roleName)+' '+u.star+'성, '+where+', 장비 '+worn.length+'개'+(canUpgrade?', 자동 조합 가능':'')+'">'+
+    (canUpgrade?'<strong class="kit-up" aria-hidden="true">↑</strong>':'')+'<img src="'+portrait(u.id)+'" alt="">'+badge(u.item,u.item2,u.item3)+'<span>'+esc(t.name)+'</span><small>'+where+' <em>'+'★'.repeat(u.star)+'</em></small></button>';
 }
-function fittedGear(gear,i,editable){
+// For a base piece, show just its designated partner and one final result.
+function pairing(o,places){
+  const recipe=recipeFor(o.id),partner=partnerFor(o.id);
+  if(!recipe||!partner)return '';
+  const location=places.get(partner.id);
+  return '<small class="kit-pair'+(location?' owned':'')+'">+ '+esc(partner.name)+
+    (location?'<span>'+esc(location)+'</span>':'')+' → '+esc(recipe.name)+'</small>';
+}
+function fittedGear(gear,i,editable,places){
   return '<div class="kit-slots">'+gear.map((o,k)=>
     '<div class="kit-slot'+(o?'':' vacant')+'"><span class="kit-num">'+(k+1)+'</span>'+
-    (o?seal(o)+'<div><b>'+gearName(o)+'</b><small>'+esc(o.desc)+'</small></div>'+removeGear(i,k,o,editable):
+    (o?seal(o)+'<div><b>'+gearName(o)+'</b><small>'+esc(o.desc)+'</small>'+pairing(o,places)+'</div>'+removeGear(i,k,o,editable):
       '<span>빈칸</span>')+'</div>').join('')+'</div>';
 }
-function teacherKit(t,u,i,gear,editable){
+function teacherKit(t,u,i,gear,editable,places){
   const desc=t.passive||skillDescription(t,u.star),upper=itemById(t.upgrade);
   const lab=t.style?'<button class="kit-lab" data-do="lab" data-id="'+t.id+'" data-star="'+u.star+'" data-pos="'+i+'">'+icon('beat')+'피해 비교</button>':'';
   return '<section class="kit-profile" style="'+tint(t)+'">'+
     '<div class="kit-profile-title"><img src="'+portrait(t.id)+'" alt="">'+
     '<div><h3>'+esc(t.name)+' <em>'+'★'.repeat(u.star)+'</em></h3><small>'+esc(t.subject)+' · <b>'+esc(t.roleName)+'</b></small></div>'+lab+'</div>'+
+    fittedGear(gear,i,editable,places)+
+    '<details class="kit-advice"><summary>장비 추천 · '+esc(upper.name)+(gear.includes(upper)?' (장착 중)':'')+'</summary>'+
     '<p class="kit-tactic"><b>'+esc(t.specialty)+'</b> '+esc(t.roleTip)+'</p>'+
     '<p class="kit-passive"><b>'+esc(t.passive?'고유 효과':t.skill)+'</b> '+esc(desc)+'</p>'+
-    fittedGear(gear,i,editable)+
     '<div class="kit-rank"><b>기본 추천</b>'+t.recommend.map(id=>'<span>'+esc(itemById(id).name)+'</span>').join('<i aria-hidden="true">›</i>')+'</div>'+
-    '<div class="kit-rank upper" title="'+esc(upper.desc)+'"><b>상위 추천</b>'+seal(upper)+esc(upper.name)+(gear.includes(upper)?' · 장착 중':'')+'</div></section>';
+    '<div class="kit-rank upper" title="'+esc(upper.desc)+'"><b>상위 추천</b>'+seal(upper)+esc(upper.name)+'<small>'+upper.parts.map(id=>esc(itemById(id).name)).join(' + ')+'</small></div></details></section>';
 }
-function choiceRow(entry,gear,editable){
-  const {item,index,rank,reason,duplicate,upgrade}=entry;
+function choiceRow(entry,gear,editable,places){
+  const {item,index,rank,reason,duplicate,upgrade,fusion}=entry;
+  if(fusion){
+    // The matching equipped piece changes in place, even when all three slots are full.
+    // Never offer replacement buttons here: tapping one would imply a different action.
+    const {slot,result}=fusion;
+    const blocked=gear.includes(result);
+    const pair=esc(gear[slot].name)+' + '+esc(item.name);
+    const action=(slot+1)+'번 장착 → '+esc(result.name);
+    return '<article class="kit-choice fusion'+(blocked?' same':'')+'">'+seal(item)+
+      '<div class="kit-copy"><b>'+esc(item.name)+'</b><span>자동 조합</span>'+
+      '<small>'+pair+' → '+esc(result.name)+'</small><p>'+esc(result.desc)+'</p></div>'+
+      '<button class="kit-fusion'+(blocked?'':' gold')+'" data-do="equip" data-id="'+index+'" data-gear="'+slot+'" data-result="'+result.id+
+        '" aria-label="'+pair+', '+(blocked?esc(result.name)+' 장착 중':action)+'"'+(blocked||!editable?' disabled':'')+'>'+
+        (blocked?esc(result.name)+' 장착 중':icon('xp')+action)+'</button></article>';
+  }
   const preferred=(upgrade||rank>=0)&&!duplicate;
   // New gear fills the first empty slot. Every occupied slot can be replaced.
   const open=gear.findIndex(o=>!o);
@@ -109,85 +137,71 @@ function choiceRow(entry,gear,editable){
   return '<article class="kit-choice'+(preferred?' recommended':'')+(duplicate?' same':'')+'">'+seal(item)+
     '<div class="kit-copy"><b>'+gearName(item)+'</b>'+(preferred?'<span>'+(upgrade?'추천':'추천 '+(rank+1)+'위')+'</span>':'')+
     '<p>'+esc(item.desc)+'</p>'+
-    (reason&&!upgrade&&!duplicate?'<small>'+esc(reason)+'</small>':'')+'</div>'+
+    pairing(item,places)+(reason&&!upgrade&&!duplicate?'<small>'+esc(reason)+'</small>':'')+'</div>'+
     (duplicate?'<div class="kit-duplicate">'+icon('check')+' 장착 중</div>':'<div class="kit-buttons">'+actions+'</div>')+'</article>';
 }
 
-// A recipe refers to bag positions, including separate copies of the same item.
-// Equipped pieces are shown for reference only and never become candidates.
-function recipeRow({result,indices},p,t,worn,equipped,editable,selected){
-  const n=indices.length,ready=n>=2,choose=n>2;
-  const picked=choose?indices.filter(i=>selected.includes(i)):ready?indices:[];
-  const pair=picked.length===2;
-  const spent=picked.map(i=>esc(itemById(p.items[i]).name)).join(' + ');
+// Track where each different part can be found, preferring the selected teacher.
+function locations(p,units,worn){
+  const places=new Map();
+  for(const {u} of units)for(const id of equipment(u))places.set(id,T[u.id].name);
+  for(const id of p.items)places.set(id,'가방');
+  for(const id of worn)places.set(id,'장착 중');
+  return places;
+}
+export function readyRecipes(p,places=locations(p,allUnits(p),[])){
+  return ADVANCED_ITEMS.filter(result=>result.parts.every(id=>places.has(id)));
+}
+function recipeRow({result,count},places,t){
   const parts=result.parts.map(id=>{
-    const part=itemById(id),copies=indices.filter(i=>p.items[i]===id);
-    const name=esc(part.name),tip=esc(part.desc);
-    if(!copies.length)return `<span title="${tip}">${name}${equipped.has(id)?' <small>장착 중</small>':''}</span>`;
-    if(!choose)return `<b title="${tip}">${name}${copies.length>1?' ×'+copies.length:''}</b>`;
-    return copies.map((i,k)=>{
-      const on=picked.includes(i),label=name+(copies.length>1?' '+(k+1):'');
-      return `<button data-do="material" data-id="${i}" aria-pressed="${on}" title="${tip}"
-        ${!editable||(pair&&!on)?'disabled':''}>${icon('check')}${label}</button>`;
-    }).join('');
-  }).join('');
-  const mark=worn.includes(result.id)?'장착 중':p.items.includes(result.id)?'가방 보유':'';
-  const preview=pair?'소모 · '+spent:spent?spent+' + 1개 더 선택':'소모할 장비 2개 선택';
-  return `<article class="recipe${ready?' ready':''}" style="--c:${result.color}">
-    <div class="recipe-output">${seal(result)}<div>
-      <h4><span>${esc(result.family)}</span> ${esc(result.name)}
-        ${t?.upgrade===result.id?'<em>'+esc(t.name)+' 추천</em>':''}${mark?'<small>'+mark+'</small>':''}</h4>
-      <p>${esc(result.desc)}</p>
-    </div></div>
-    <div class="recipe-input">
-      <div class="recipe-parts"><strong>가방 ${n}개</strong>${parts}</div>
-      ${ready?`<div class="recipe-submit"><div aria-live="polite"><b>${preview}</b>
-        ${choose&&picked.length?'<small>선택한 재료를 다시 누르면 해제돼요.</small>':''}</div>
-        <button ${pair?`class="gold" data-do="craft" data-id="${picked[0]}" data-other="${picked[1]}" aria-label="${spent} 소모, ${esc(result.name)} 조합하기"`:''}
-          ${pair&&editable?'':'disabled'}>조합하기</button></div>`:''}
-    </div>
-  </article>`;
+    const part=itemById(id),where=places.get(id);
+    return '<span'+(where?' class="owned"':'')+' title="'+esc(part.desc)+'">'+seal(part)+
+      '<span>'+esc(part.name)+'<small>'+esc(where||'미보유')+'</small></span></span>';
+  }).join('<b>+</b>');
+  return '<article class="recipe'+(count===2?' ready':'')+'" style="--c:'+result.color+'">'+
+    '<div class="recipe-parts">'+parts+'</div><span class="recipe-arrow">→</span>'+
+    '<div class="recipe-output">'+seal(result)+'<div><h4>'+esc(result.name)+
+      (t?.upgrade===result.id?'<em>'+esc(t.name)+' 추천</em>':'')+'</h4>'+
+      '<p>'+esc(result.desc)+'</p></div></div></article>';
 }
-
-function workshop(p,t,worn,units,editable,{open=false,selected=[]}){
-  const recipes=ADVANCED_ITEMS.map(result=>({
-    result,indices:p.items.flatMap((id,i)=>result.parts.includes(id)?[i]:[])
-  })).sort((a,b)=>b.indices.length-a.indices.length);
-  const count=recipes.filter(r=>r.indices.length>=2).length;
-  const toggle=`<button class="recipe-toggle${count?' available':''}" data-do="recipes" aria-expanded="${open}">
-    ${icon('xp')}장비 조합 <span>${count}종 가능</span><small>조합표 ${open?'접기':'보기'}</small></button>`;
+function workshop(p,t,places,{open=false}){
+  const n=readyRecipes(p,places).length;
+  const toggle='<button class="recipe-toggle'+(n?' available':'')+'" data-do="recipes" aria-expanded="'+open+'">'+
+    icon('xp')+'자동 조합 <span>'+(n?'재료 완비 '+n+'종':ADVANCED_ITEMS.length+'종')+'</span><small>조합표 '+(open?'접기':'보기')+'</small></button>';
   if(!open)return toggle;
-  const equipped=new Set(units.flatMap(({u})=>equipment(u)));
-  return toggle+`<section class="recipe-book" aria-label="장비 조합표">
-    <p><b>같은 계열 기본 장비 2개 → 상위 장비 1개</b> · 무료
-    <br>같은 장비 2개도 가능해요. 완성품은 가방에 보관되며 다시 조합할 수 없어요.
-    ${equipped.size?'<br>장착한 장비를 쓰려면 아래에서 선생님을 고르고 <b>반환</b>을 눌러 주세요.':''}</p>
-    ${recipes.map(recipe=>recipeRow(recipe,p,t,worn,equipped,editable,selected)).join('')}
-  </section>`;
+  const recipes=ADVANCED_ITEMS.map(result=>({result,count:result.parts.filter(id=>places.has(id)).length}))
+    .sort((a,b)=>b.count-a.count||Number(b.result.id===t?.upgrade)-Number(a.result.id===t?.upgrade));
+  return toggle+'<section class="recipe-book" aria-label="장비 조합표">'+
+    '<p><b>아래 두 재료를 같은 선생님에게 주면 순서와 관계없이 자동으로 합쳐져요.</b> 다른 선생님의 장비는 먼저 반환해 주세요.'+
+    '<br>완성품은 한 칸만 쓰고 다시 합치거나 분해할 수 없어요.</p>'+
+    recipes.map(recipe=>recipeRow(recipe,places,t)).join('')+'</section>';
 }
 
-export function inventory(p,slot,editable,craft={}){
+export function inventory(p,slot,editable,book={}){
   const units=allUnits(p),u=units.find(x=>x.i===slot)?.u,t=u&&T[u.id];
-  const gear=positions(u),worn=equipment(u);
+  const gear=positions(u),worn=equipment(u),places=locations(p,units,worn);
   // Sort a view of the bag and send original indices back to the game.
   const choices=p.items.map((id,index)=>{
     const rank=t?t.recommend.indexOf(id):-1;
     const reason=t?gearReason(u.id,id)||'':'';
     const duplicate=worn.includes(id),upgrade=id===t?.upgrade;
-    return {index,item:itemById(id),rank,reason,duplicate,upgrade,order:duplicate?10:upgrade?-1:rank>=0?rank:reason?4:5};
+    const fusion=u&&!duplicate&&fusionFor(u,id),partner=partnerFor(id);
+    const pair=partner&&p.items.includes(partner.id);
+    const order=fusion?(worn.includes(fusion.result.id)?9:-3):duplicate?10:pair?-2:upgrade?-1:rank>=0?rank:reason?4:5;
+    return {index,item:itemById(id),rank,reason,duplicate,upgrade,fusion,order};
   }).sort((a,b)=>a.order-b.order||a.index-b.index);
   const wishlist=t&&!choices.some(entry=>(entry.upgrade||entry.rank>=0)&&!entry.duplicate)?'<div class="kit-wishlist"><h4>'+esc(t.name)+' 추천 장비</h4>'+t.recommend.map(id=>{
     const item=itemById(id);
     return '<div>'+seal(item)+'<div><b>'+esc(item.name)+'</b><p>'+esc(gearReason(u.id,id)||item.desc)+'</p></div>'+
       (worn.includes(id)?'<small>'+icon('check')+' 장착 중</small>':'')+'</div>';
   }).join('')+'</div>':'';
-  return (!editable?'<div class="kit-readonly">준비 시간에 장비를 조합하거나 바꿀 수 있습니다.</div>':'')+
-    workshop(p,t,worn,units,editable,craft)+
-    (units.length?'<div class="holders" aria-label="장비를 받을 선생님">'+units.map(x=>teacherChoice(x,slot)).join('')+'</div>':'')+
-    '<div class="kit-columns">'+(u?teacherKit(t,u,slot,gear,editable):'<div class="emptygear">먼저 선생님을 영입하세요.</div>')+
+  return (!editable?'<div class="kit-readonly">준비 시간에 장비를 바꿀 수 있습니다.</div>':'')+
+    workshop(p,t,places,book)+
+    (units.length?'<div class="holders" aria-label="장비를 받을 선생님">'+units.map(x=>teacherChoice(x,slot,p.items)).join('')+'</div>':'')+
+    '<div class="kit-columns">'+(u?teacherKit(t,u,slot,gear,editable,places):'<div class="emptygear">먼저 선생님을 영입하세요.</div>')+
     '<section class="kit-options"><h3 class="baglabel">'+bagIcon+' 보관 중 <em>'+p.items.length+'개</em>'+
     (u?'<small>'+esc(t.name)+' · 장착 '+worn.length+' / '+gear.length+'</small>':'')+'</h3>'+
-    (choices.length?'<div class="kit-list">'+choices.map(entry=>choiceRow(entry,gear,editable&&!!u)).join('')+'</div>':
+    (choices.length?'<div class="kit-list">'+choices.map(entry=>choiceRow(entry,gear,editable&&!!u,places)).join('')+'</div>':
       '<div class="emptygear">몬스터 전투에서 승리하면 장비를 받습니다.</div>')+wishlist+'</section></div>'+
     '<p class="tiny">선생님 한 명당 서로 다른 장비를 '+gear.length+'개까지 장착할 수 있어요. 장비를 교체하거나 선생님을 판매하면 기존 장비는 가방으로 돌아옵니다.</p>';
 }

@@ -3,7 +3,7 @@
 import {Room} from './net.js';
 import {saveGuest,forgetGuest} from './guest-backup.js';
 import {saveHost,restoreHost,clearHost,releaseHost,suspendHost} from './host-backup.js';
-import {fight} from './battle.js';
+import {fight,fusionFor} from './battle.js';
 import {MAX_PLAYERS,create,action,actionTarget,startBattle,finishBattle,endMatch,nextRound,fastForward,advanceCarousel} from './game.js';
 import {canCollect} from './orbit.js';
 
@@ -288,9 +288,13 @@ export class Session {
     const id=cmd?.type==='buy'&&slot!=null?p.shop[slot]:null;
     const count=s=>p.board.concat(p.bench).filter(u=>u&&u.id===id&&u.star===s).length;
     let up=id!=null&&count(1)===2?(count(2)===2?3:2):0;
+    // Only acknowledge a real merge on the authoritative board, never a client-supplied result.
+    const target=cmd?.type==='equip'&&Number.isInteger(cmd.to)?(cmd.to<28?p.board[cmd.to]:p.bench[cmd.to-28]):null;
+    const fusion=target&&slot!=null&&fusionFor(target,p.items[slot]);
     const err=action(g,i,cmd,this.elapsed());
     if(err)return err;
     const fx={i,key:up?'star'+up:cmd.type,id,up,slot};
+    if(fusion){fx.fused=fusion.result.id;fx.wearer=target.id}
     if(opening)return this.sync();
     this.sync(fx);
     if(cmd.type==='ready'&&g.players.every(q=>q.ready||q.bot||!q.hp))this.begin();

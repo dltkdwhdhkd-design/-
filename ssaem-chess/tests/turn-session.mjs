@@ -2,6 +2,7 @@
 // packet, just like a remote classroom participant, without a live network.
 import assert from 'node:assert/strict';
 import {classroom} from './classroom.js';
+import {combineResult,itemById} from '../battle.js';
 import {Room} from '../net.js';
 import {CAROUSEL_TIME, create} from '../game.js';
 import {ring} from '../orbit.js';
@@ -134,6 +135,18 @@ for(const n of [3,8]){
           // the backpack contents when the first slot is handed back.
           const at=p.board.findIndex(Boolean),u=p.board[at],first=u.item,second=p.items[0];
           peers[i].command({type:'equip',to:at,i:0,slot:1});
+          const result=combineResult(first,second);
+          if(result){
+            assert.deepEqual([u.item,u.item2],[result.id,undefined]);
+            assert.deepEqual(p.items,[]);check();
+            peers[i].command({type:'unequip',i:at,slot:0});
+            assert.equal(u.item,undefined);
+            assert.deepEqual(p.items,[result.id]);check();
+            peers[i].command({type:'equip',to:at,i:0,slot:0});
+            assert.equal(u.item,result.id);
+            assert.deepEqual(p.items,[]);check();
+            continue;
+          }
           assert.deepEqual([u.item,u.item2],[first,second]);
           check();
           peers[i].command({type:'unequip',i:at,slot:0});
@@ -152,7 +165,8 @@ for(const n of [3,8]){
     const hp=order2.map(i=>g.players[i].hp);
     assert.deepEqual(hp,hp.slice().sort((a,b)=>a-b));
     assert(g.players.every(p=>p.pick===-1));
-    const equipment=g.players.map(bits);
+    const sources=p=>bits(p).flatMap(id=>itemById(id).parts||[id]).sort();
+    const equipment=g.players.map(sources);
     for(const [turn,i] of order2.entries()){
       assert.equal(owner(g),i);
       // A command from an earlier draft cannot claim an item, even if
@@ -165,7 +179,7 @@ for(const n of [3,8]){
       }
       peers[i].command(pick(turn));
       advanceTo(()=>g.players[i].pick===turn);check();
-      assert.deepEqual(bits(g.players[i]),equipment[i].concat(g.carousel[turn].item).sort());
+      assert.deepEqual(sources(g.players[i]),equipment[i].concat(g.carousel[turn].item).sort());
       advanceTo(()=>g.phase!=='carousel'||g.draft.turn!==turn);check();
     }
     assert.equal(g.phase,'prep');
@@ -241,7 +255,7 @@ for(const n of [3,8]){
     // The full loadout is public. Reconnecting must also restore the private
     // backpack and preserve the order of the remaining items after removal.
     const p=g.players[guest],at=p.board.findIndex(x=>x?.item),u=p.board[at];
-    const [second,third,spare]=['kit','ruler','flask','memo'].filter(id=>id!==u.item);
+    const [second,third,spare]=['kit','ruler','marker','memo'].filter(id=>id!==u.item&&!combineResult(u.item,id));
     p.items.push(second,third,spare);
     host.sync();check();
     const cmd=a=>{peers[guest].command(a);check()};

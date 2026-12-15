@@ -1,5 +1,5 @@
 // Classroom league. The host is the only writer. All state is JSON serializable.
-import { T, unitValue, TRAITS, PERKS, ITEMS, GEAR_KEYS, itemById, combineResult, equipment, traits, fight, monsterBoard, previewBoard, planFlank } from './battle.js';
+import { T, unitValue, TRAITS, PERKS, ITEMS, ADVANCED_ITEMS, GEAR_KEYS, itemById, fusionFor, equipment, traits, fight, monsterBoard, previewBoard, planFlank } from './battle.js';
 
 export { ITEMS, itemById };
 import {owner,openTurn,pursue,CAROUSEL_TIME,isCarouselRound} from './orbit.js';
@@ -166,8 +166,11 @@ function gearFit(item,unit) {
   const {recommend,upgrade,role,style,job}=T[unit.id];
   if (item===upgrade) return 10;
   // Scores above the three recommended base items also mark worthwhile crafts.
-  if (item==='fortress') return job==='tank' ? 8 : isFront(unit) ? 7 : 2;
-  if (item==='ace'||item==='swift') return style==='평타형' ? 8 : job==='hybrid' ? 7 : 2;
+  if (item==='fortress'||item==='rescue') return job==='tank' ? 8 : isFront(unit) ? 7 : 2;
+  if (item==='ace'||item==='swift'||item==='siphon') return style==='평타형' ? 8 : job==='hybrid' ? 7 : 2;
+  if (item==='tempo') return job==='hybrid' ? 8 : style==='평타형' ? 7 : 2;
+  if (item==='halo') return job==='hybrid'||style==='스킬형' ? 8 : 2;
+  if (item==='scholar') return job==='support'||style==='스킬형' ? 8 : job==='tank'||job==='hybrid' ? 7 : 3;
   if (item==='spectrum') return style==='스킬형' ? 8 : job==='hybrid'||recommend.includes('ink') ? 7 : 2;
   if (item==='council') return job==='support' ? 8 : job==='tank' ? 3 : 2;
   const rank=recommend.indexOf(item);
@@ -248,12 +251,23 @@ function returnAll(p,u) {
   for (const key of GEAR_KEYS) delete u[key];
 }
 
-// Preserve slot order when upgrading. Extras, including a second copy of
-// the same item, must stay in the backpack for a different teacher.
+// Decide before mutating either inventory. A matching ingredient upgrades
+// its own slot, even with all slots full or a different slot selected.
+function placement(u,id,requested) {
+  const fusion=fusionFor(u,id);
+  const stored=fusion?.result.id ?? id;
+  if (GEAR_KEYS.some(k=>u[k]===id || u[k]===stored)) return;
+  if (fusion) return {slot:fusion.slot,stored};
+  const open=GEAR_KEYS.findIndex(k=>!u[k]);
+  const slot=open<0 ? requested??0 : Math.min(open,requested??open);
+  return {slot,stored,swap:u[GEAR_KEYS[slot]]};
+}
+
+// Promotion and carousel gear can complete a recipe, never evict existing gear.
 function keepItem(p,unit,id) {
-  const key = GEAR_KEYS.find(key => !unit[key]);
-  if (!key || GEAR_KEYS.some(k => unit[k] === id)) p.items.push(id);
-  else unit[key] = id;
+  const move=placement(unit,id);
+  if (!move || move.swap) p.items.push(id);
+  else unit[GEAR_KEYS[move.slot]]=move.stored;
 }
 
 // If the bench is full, a purchase is legal only if it immediately combines.
@@ -319,8 +333,6 @@ export function actionTarget(p,a) {
     case 'move': return JSON.stringify([unit(a.from),unit(a.to)]);
     case 'sell': case 'unequip': return JSON.stringify(unit(a.i));
     case 'equip': return JSON.stringify([p.items[a.i],unit(a.to)]);
-    // Removing a component shifts later slots, even among identical copies.
-    case 'craft': return JSON.stringify(p.items);
     case 'roll': return JSON.stringify([p.freeRolls,p.shop]);
     case 'ready': return String(p.ready);
   }
@@ -353,30 +365,15 @@ export function action(g, index, a, elapsed = g.draft?.start) {
       put(p, a.i, null);
       return;
     }
-    case 'craft': {
-      const {i,other}=a;
-      if (!valid(i,p.items.length) || !valid(other,p.items.length) || i===other)
-        return '가방에서 서로 다른 두 칸을 골라 주세요.';
-      const result=combineResult(p.items[i],p.items[other]);
-      if (!result) return '같은 계열의 기본 장비 두 개만 합성할 수 있어요.';
-      p.items[Math.min(i,other)]=result.id;
-      p.items.splice(Math.max(i,other),1);
-      return;
-    }
     case 'equip': {
       if (!valid(a.i,p.items.length) || !itemById(p.items[a.i])) return '가방에서 장비를 골라 주세요.';
       if (!valid(a.to) || !get(p,a.to)) return '장비를 줄 선생님을 골라 주세요.';
-      const u = get(p,a.to), item = p.items[a.i];
-      const open = GEAR_KEYS.findIndex(key => !u[key]);
-      // With no selected slot, fill the first vacancy before replacing slot 1.
-      const slot = a.slot===undefined ? Math.max(0,open) : a.slot;
-      if (!valid(slot,GEAR_KEYS.length)) return '장비 칸을 확인해 주세요.';
-      if (GEAR_KEYS.some(key => u[key]===item)) return '한 선생님에게 같은 장비를 두 번 줄 수 없어요.';
-      // Selecting an empty slot farther to the right must not leave gaps.
-      const key = GEAR_KEYS[open>=0 ? Math.min(open,slot) : slot];
-      if (u[key]) p.items[a.i] = u[key];
+      if (a.slot!==undefined && !valid(a.slot,GEAR_KEYS.length)) return '장비 칸을 확인해 주세요.';
+      const u=get(p,a.to),move=placement(u,p.items[a.i],a.slot);
+      if (!move) return '한 선생님에게 같은 장비를 두 번 줄 수 없어요.';
+      if (move.swap) p.items[a.i]=move.swap;
       else p.items.splice(a.i,1);
-      u[key] = item;
+      u[GEAR_KEYS[move.slot]]=move.stored;
       return;
     }
     case 'unequip': {
@@ -493,44 +490,51 @@ function arrange(p, plan) {
   pool.forEach((u, i) => p.bench[i] = u);
 }
 
-// Evaluate a finished item and its ingredients against the same open slots.
-// Only craft for an actual wearer. Existing copies get first priority, then
-// use the least useful pair, preserving strong alternatives for other units.
+// Compare the value of a recipe on one wearer with using its parts separately.
+// The bot equips through the same host command as a human, one piece at a time.
 function equipBot(g,index) {
   const p=g.players[index];
   for (const u of [...p.bench,...p.board]) if (u) returnAll(p,u);
   while (p.items.length) {
-    const choices=new Map();
-    function wearer(id){
+    const choices=new Map(),bag=new Map();
+    p.items.forEach((id,i)=>{if(!bag.has(id))bag.set(id,i)});
+    function wearer(id,parts){
       if (choices.has(id)) return choices.get(id);
       let best={score:0,fit:0};
       p.board.forEach((u,to)=>{
-        if (!u || GEAR_KEYS.some(key=>u[key]===id)) return;
-        const slot=GEAR_KEYS.findIndex(key=>!u[key]);
-        if (slot<0) return;
-        const fit=gearFit(id,u),score=fit+u.star*.3-slot*.1;
-        if (score>best.score) best={score,fit,to,slot};
+        // A mounted half is scored by the single-item pass below.
+        if (!u || (parts && GEAR_KEYS.some(k=>parts.includes(u[k])))) return;
+        const move=placement(u,id);
+        if (!move || move.swap) return;
+        const fit=gearFit(move.stored,u),score=fit+u.star*.3-move.slot*.1;
+        if (score>best.score) best={score,fit,to};
       });
       choices.set(id,best);
       return best;
     }
     let high=0,best;
-    p.items.forEach((id,i)=>{
-      const {score,to,slot}=wearer(id);
-      if (score>high) { high=score; best={type:'equip',i,to,slot}; }
-    });
-    for (let i=0;i<p.items.length;i++) for (let other=i+1;other<p.items.length;other++){
-      const a=p.items[i],b=p.items[other],result=combineResult(a,b);
-      if (!result || p.items.includes(result.id)) continue;
-      const {score,fit}=wearer(result.id);
+    for (const [id,i] of bag) {
+      const {score,to}=wearer(id);
+      if (score>high) { high=score; best={to,indices:[i]}; }
+    }
+    for (const {id,parts} of ADVANCED_ITEMS) {
+      const [a,b]=parts;
+      if (bag.has(id) || !bag.has(a) || !bag.has(b)) continue;
+      const {score,fit,to}=wearer(id,parts);
       if (fit<7) continue;
       const cost=wearer(a).score+wearer(b).score;
       if (fit<10 && cost>score+1) continue;
       const value=score-cost*.08;
-      if (value>high) { high=value; best={type:'craft',i,other}; }
+      if (value>high) {
+        high=value;
+        // Consume the higher index first so the second index stays valid.
+        best={to,indices:[bag.get(a),bag.get(b)].sort((x,y)=>y-x)};
+      }
     }
-    // Both actions shrink the bag by one. Re-evaluate after every change.
-    if (!best || action(g,index,best)) break;
+    if (!best) break;
+    for (const i of best.indices) {
+      if (action(g,index,{type:'equip',i,to:best.to})) return;
+    }
   }
 }
 

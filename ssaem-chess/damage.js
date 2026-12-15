@@ -1,4 +1,4 @@
-import {T,ALL_ITEMS,GEAR_KEYS,MONSTERS,itemById,equipment,fight} from './battle.js';
+import {T,ALL_ITEMS,GEAR_KEYS,MONSTERS,itemById,equipment,combineResult,partnerFor,recipeFor,fight} from './battle.js';
 import {icon} from './icons.js';
 const info=id=>id<0?MONSTERS[id]:T[id];
 const num=x=>Math.round(x).toLocaleString('ko-KR');
@@ -35,10 +35,21 @@ export function damageSummary(replay,side,round,spectating=false){
   }
   return {round,spectating,teams:[side,1-side].map(i=>units.filter(u=>u.side===i).sort((a,b)=>b.total-a.total))};
 }
+// Presets are lists of drops. Apply their legal pairs just as equipping them would.
+function presetGear(gear){
+  const worn=[];
+  for(const id of gear){
+    if(!id||worn.includes(id))continue;
+    const slot=worn.findIndex(other=>combineResult(other,id));
+    if(slot<0)worn.push(id);
+    else worn[slot]=combineResult(worn[slot],id).id;
+  }
+  return worn;
+}
 export function practice(id,star,gear,targets=3,exercise=false){
   const card={id,star};
-  GEAR_KEYS.forEach((key,i)=>{if(gear[i])card[key]=gear[i]});
-  // Gaps left by clearing one selector are valid. Cache only equipped items.
+  presetGear(gear).forEach((id,i)=>{card[GEAR_KEYS[i]]=id});
+  // Empty dropdowns and reversed ingredient order produce the same result.
   const key=[id,star,targets,+exercise,...equipment(card).sort()].join('/');
   if(cache.has(key))return cache.get(key);
   const a={board:Array(28).fill(null)},b={practice:true,exercise,board:Array(28).fill(null)};
@@ -98,12 +109,12 @@ export function mountLab(root,id,star,u,pos,gear){
   const fromBag=u?.id===id,fromReport=Array.isArray(gear);
   const set=ids=>GEAR_KEYS.map((_,i)=>ids[i]||'');
   let targets=3,followPreset=!fromBag&&!fromReport;
-  let slots=set(fromBag?equipment(u):gear||T[id].recommend);
+  let slots=set(fromBag?equipment(u):gear||presetGear(T[id].recommend));
   const opt=(v,txt,sel,dis=false)=>`<option value="${v}" ${v===sel?'selected':''} ${dis?'disabled':''}>${txt}</option>`;
   function draw(){
-    const t=T[id],preset=t.recommend;
-    const matches=preset.every(i=>slots.includes(i));
-    const alternate=t.style==='평타형'?['ink','flash','note']:['quill','marker','lens'];
+    const t=T[id],preset=presetGear(t.recommend);
+    const matches=preset.length===slots.filter(Boolean).length&&preset.every(i=>slots.includes(i));
+    const alternate=presetGear(t.style==='평타형'?['ink','flash','note']:['quill','marker','lens']);
     const third=matches?alternate:preset;
     const label=matches?(t.style==='평타형'?'스킬':'평타'):'추천';
     const choices=[slots.some(Boolean)?[]:alternate,slots,third],rows=choices.map(g=>practice(id,star,g,targets));
@@ -112,10 +123,15 @@ export function mountLab(root,id,star,u,pos,gear){
     const top=Math.max(...rows.map(r=>r.total));
     const selectSlot=i=>{
       const selected=itemById(slots[i]);
-      const options=items=>items.map(o=>opt(o.id,o.name+(t.recommend.includes(o.id)||t.upgrade===o.id?' · 추천':''),slots[i],slots[i]!==o.id&&slots.includes(o.id))).join('');
+      const options=items=>items.map(o=>{
+        const pair=slots.find((v,j)=>j!==i&&combineResult(v,o.id));
+        const result=pair&&combineResult(pair,o.id);
+        const hint=result?' → '+result.name:t.recommend.includes(o.id)||t.upgrade===o.id?' · 추천':'';
+        return opt(o.id,o.name+hint,slots[i],slots[i]!==o.id&&(slots.includes(o.id)||!!result&&slots.includes(result.id)));
+      }).join('');
       return `<label><div>${icon(selected?.icon||'star')}장비 ${i+1}<select aria-label="장비 ${i+1}" data-pick="g${i}">
         ${opt('','장착 안 함',slots[i])}<optgroup label="상위 장비">${options(upgrades)}</optgroup><optgroup label="기본 장비">${options(basicItems)}</optgroup></select></div>
-        <span>${selected?.parts?`<b title="${selected.parts.map(id=>itemById(id).name).join(', ')}">상위 · ${selected.family} 계열 기본 장비 2개</b>`:''}${selected?.desc||'비교할 장비를 골라 보세요.'}</span></label>`;
+        <span>${selected?.parts?`<b title="${selected.parts.map(id=>itemById(id).name).join(', ')}">${selected.parts.map(id=>itemById(id).name).join(' + ')}</b>`:selected?`<b>+ ${partnerFor(selected.id).name} → ${recipeFor(selected.id).name}</b>`:''}${selected?.desc||'비교할 장비를 골라 보세요.'}</span></label>`;
     };
     const row=(r,i)=>{
       const change=Math.round(100*(r.total/Math.max(1,base.total)-1));
@@ -146,7 +162,12 @@ export function mountLab(root,id,star,u,pos,gear){
       const slot=GEAR_KEYS.findIndex((_,i)=>k==='g'+i);
       if(slot<0)return;
       if(v&&(!itemById(v)||slots.includes(v))){e.target.value=slots[slot];return}
-      slots[slot]=v;
+      const other=slots.findIndex((x,j)=>j!==slot&&combineResult(x,v));
+      if(other>=0){
+        const result=combineResult(slots[other],v).id;
+        if(slots.includes(result)){e.target.value=slots[slot];return}
+        slots[other]=result;
+      }else slots[slot]=v;
       followPreset=false;
     }
     draw();root.querySelector('[data-pick="'+k+'"]').focus({preventScroll:true});
@@ -155,11 +176,11 @@ export function mountLab(root,id,star,u,pos,gear){
     const b=e.target.closest('button');if(!b||b.dataset.do)return;
     if(b.dataset.teacher){
       id=+b.dataset.teacher;
-      if(followPreset)slots=set(T[id].recommend);
+      if(followPreset)slots=set(presetGear(T[id].recommend));
     }
     else if(b.dataset.set){
       followPreset=b.dataset.set==='preset';
-      slots=set(followPreset?T[id].recommend:[]);
+      slots=set(followPreset?presetGear(T[id].recommend):[]);
     }
     else return;
     draw();

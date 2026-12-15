@@ -4,6 +4,7 @@ import {ITEMS,create,action,advanceCarousel,startBattle,finishBattle,nextRound} 
 import {storePractice,readPractice,resumePractice} from '../practice.js';
 
 const ids=ITEMS.map(o=>o.id);
+const spare=(...others)=>ids.find(id=>!others.includes(id)&&!others.some(held=>combineResult(held,id)));
 const newGame=()=>create(['나','친구'],79,false);
 const ok=(g,a)=>assert.equal(action(g,0,a),undefined);
 function reject(g,a){
@@ -39,17 +40,28 @@ assert.deepEqual([...draws].sort(),ids.slice().sort());
   assert.equal(new Set(g.carousel.map(slot=>slot.item)).size,17);
 }
 
-// A single item is always in the first slot. Each ordered pair is valid.
+// A single item is always in the first slot. Test every ordered pair,
+// including both orders of the ten recipes.
+let pairs=0;
 for(const a of ids)for(const b of ids){
   if(a===b)continue;
   const g=newGame(),p=g.players[0],u=p.board[24]={id:3,star:1};
-  const c=ids.find(id=>id!==a&&id!==b);
+  const c=spare(a,b);
   p.items=[a,b,c,b];
   const original=inventory(p);
   ok(g,{type:'equip',to:24,i:0,slot:1});
   assert.deepEqual(u,{id:3,star:1,item:a});
   reject(g,{type:'unequip',i:24,slot:1});
   ok(g,{type:'equip',to:24,i:0,slot:1});
+  const result=combineResult(a,b);
+  if(result){
+    pairs++;
+    assert.deepEqual(u,{id:3,star:1,item:result.id});
+    assert.deepEqual(p.items,[c,b]);
+    ok(g,{type:'sell',i:24});
+    assert.deepEqual(p.items,[c,b,result.id]);
+    continue;
+  }
   assert.deepEqual(equipment(u),[a,b]);
   reject(g,{type:'equip',to:24,i:1,slot:0});
   reject(g,{type:'equip',to:24,i:1,slot:1});
@@ -72,22 +84,33 @@ for(const a of ids)for(const b of ids){
   ok(g,{type:'sell',i:28});
   assert.deepEqual(p.items.slice().sort(),original);
 }
+assert.equal(pairs,20);
 // Every ordering of three different items, from the first empty slot to
 // replacement, compaction, a bench transfer and sale. No position is special.
-let permutations=0;
+let permutations=0,fusions=0;
 for(const a of ids)for(const b of ids)for(const c of ids){
   if(a===b||a===c||b===c)continue;
   const g=newGame(),p=g.players[0],u=p.board[4]={id:18,star:2};
-  const d=ids.find(id=>![a,b,c].includes(id));
-  p.items=[a,b,c,d];
+  const ab=combineResult(a,b),ac=combineResult(a,c),bc=combineResult(b,c);
+  const worn=ab?[ab.id,c]:ac?[ac.id,b]:bc?[a,bc.id]:[a,b,c];
+  // A fusion leaves room for one more item before testing replacement.
+  const fill=worn.length===2?[spare(a,b,c)]:[];
+  const d=spare(a,b,c,...fill);
+  p.items=[a,b,c,...fill,d];
   ok(g,{type:'equip',i:0,to:4,slot:2});
   assert.equal(u.item,a);
   ok(g,{type:'equip',i:0,to:4,slot:2});
-  assert.equal(u.item2,b);
+  assert.deepEqual(equipment(u),ab?[ab.id]:[a,b]);
   ok(g,{type:'equip',i:0,to:4});
-  assert.deepEqual(equipment(u),[a,b,c]);
+  assert.deepEqual(equipment(u),worn);
+  if(fill.length){
+    fusions++;
+    ok(g,{type:'equip',i:0,to:4});
+    worn.push(...fill);
+    assert.deepEqual(equipment(u),worn);
+  }
+  const original=[...worn,d].sort();
   const slot=permutations++%3;
-  const worn=[a,b,c];
   ok(g,{type:'equip',i:0,to:4,slot});
   assert.deepEqual(p.items,[worn[slot]]);
   worn[slot]=d;
@@ -99,11 +122,12 @@ for(const a of ids)for(const b of ids)for(const c of ids){
   assert(!('item3' in u));
   ok(g,{type:'equip',i:1,to:28});
   assert.equal(u.item3,d);
-  assert.deepEqual(inventory(p),[a,b,c,d].sort());
+  assert.deepEqual(inventory(p),original);
   ok(g,{type:'sell',i:28});
-  assert.deepEqual(p.items.slice().sort(),[a,b,c,d].sort());
+  assert.deepEqual(p.items.slice().sort(),original);
 }
 assert.equal(permutations,6840);
+assert.equal(fusions,1080); // 10 recipes × 18 other items × 6 orderings
 {
   const g=newGame(),p=g.players[0];
   p.board[3]={id:3,star:2,item:'quill',item2:'marker',item3:'flask'};
@@ -133,7 +157,7 @@ for(const source of ['shop','draft']){
   p.board.fill(null);
   p.bench=Array.from({length:9},(_,i)=>({id:(id+i+1)%T.length,star:1}));
   p.board[3]={id,star:2,item:'marker',item2:'quill'};
-  p.bench[0]={id,star:1,item:'lens',item2:'ink'};
+  p.bench[0]={id,star:1,item:'flask',item2:'ink'};
   p.bench[1]={id,star:1,item:'quill',item2:'ribbon'};
   p.bench[2]={id,star:2,item:'ink',item2:'badge',item3:'memo'};
   p.shop[0]=id;
@@ -155,7 +179,8 @@ for(const scenario of ['new','empty','duplicate','distinct','third','overflow'])
   const g=newGame(),p=g.players[0];
   g.phase='result';g.round=4;g.carousel=[];p.hp=1;
   nextRound(g);
-  const {id,item}=g.carousel[0],[first,second,third]=ids.filter(x=>x!==item);
+  const {id,item}=g.carousel[0];
+  const first=spare(item),second=spare(item,first),third=spare(item,first,second);
   if(scenario!=='new'){
     p.board[4]={id,star:1};
     if(scenario!=='empty')p.board[4].item=scenario==='duplicate'?item:first;
@@ -195,9 +220,8 @@ for(const t of T){
     before.splice(before.indexOf(id),1);
   }
   for(const id of spent){
-    const parts=itemById(id).parts;
-    for(let n=0;n<2;n++){
-      const i=before.findIndex(part=>parts.includes(part));
+    for(const part of itemById(id).parts){
+      const i=before.indexOf(part);
       assert(i>=0);
       before.splice(i,1);
     }
@@ -239,7 +263,8 @@ for(const [item,preferred,other] of [
 for(const third of ids){
   const g=create(['가','나'],73,false,true);
   advanceCarousel(g,200);
-  const p=g.players[0],[missing,first,second]=ids.filter(id=>id!==third);
+  const p=g.players[0],first=spare(third),second=spare(third,first);
+  const missing=ids.find(id=>![first,second,third].includes(id));
   p.board.fill(null);
   p.board[3]={id:3,star:3,item:first,item2:second,item3:third};
   p.items=ids.filter(id=>![missing,first,second,third].includes(id));

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {T,TRAITS,traits,fight} from '../battle.js';
+import {T,TRAITS,traits,fight,combineResult} from '../battle.js';
 import {Session} from '../session.js';
 import {classroom} from './classroom.js';
 import {owner} from '../orbit.js';
@@ -171,7 +171,8 @@ assert(!itemById('__proto__')&&!buffById('constructor'));
   ok(g,{type:'equip',i:0,to:pos});
   p.shop[0]=p.board[pos].id;
   ok(g,{type:'buy',i:0});
-  const [second,third]=ITEMS.filter(t=>t.id!==first).map(t=>t.id);
+  const second=ITEMS.find(t=>t.id!==first&&!combineResult(first,t.id)).id;
+  const third=ITEMS.find(t=>![first,second].includes(t.id)&&!combineResult(first,t.id)&&!combineResult(second,t.id)).id;
   p.items.push(second);
   ok(g,{type:'equip',i:0,to:pos,slot:0});
   assert.deepEqual(p.items,[first]);
@@ -236,9 +237,9 @@ for(const merge of [false,true]){
   advanceCarousel(g,g.draft.arrive);
   assert.equal(g.draft.converted,!merge);
   assert.equal(!!g.carousel[p.pick].converted,!merge);
-  assert.deepEqual(allItems(p),items.concat(item).sort());
+  assert.deepEqual(allItems(p).flatMap(id=>itemById(id).parts||[id]).sort(),items.concat(item).sort());
   assert.equal(p.gold,gold+(merge?0:3));
-  assert.deepEqual(p.board[7],merge?{id,star:3,item:'cover',item2:'flash',item3:'lunch'}:{id,star:2,item:'cover'});
+  assert.deepEqual(p.board[7],merge?{id,star:3,item:'fortress',item2:'flash',item3:'watch'}:{id,star:2,item:'cover'});
   if(!merge)assert.deepEqual(p.bench,bench);
   advanceCarousel(g,g.draft.until+.01);
   assert.equal(owner(g),1);

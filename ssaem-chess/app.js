@@ -4,7 +4,7 @@ import {readPractice,storePractice,resumePractice} from './practice.js';
 import {finale} from './finale.js';
 import {mountLab,damageSummary,analysisView} from './damage.js';
 import {Report} from './report.js';
-import {T,PERKS,TRAITS,traits,fight,TACTIC_SECONDS,skillDescription,ADVANCED_ITEMS,combineResult} from './battle.js';
+import {T,PERKS,TRAITS,traits,fight,TACTIC_SECONDS,skillDescription,fusionFor,equipment} from './battle.js';
 import {MAX_PLAYERS,startingHp,teamHp,extraDamage,drawDamage,XP,sellPrice,itemById} from './game.js';
 import {listGuests,forgetGuest} from './guest-backup.js';
 import {listHosts,claimHost,attachHost} from './host-backup.js';
@@ -16,7 +16,7 @@ import {guide} from './guide.js';
 import {mountWheel} from './draft.js';
 import {mascot} from './mascot.js';
 import {incomeSelection,accounting,fundsChip,
-  allUnits,bagIcon,badge,unitEquipment,inventory} from './bonusUI.js';
+  allUnits,bagIcon,badge,unitEquipment,inventory,readyRecipes} from './bonusUI.js';
 
 const $=id=>document.getElementById(id);
 const q=sel=>Array.from(document.querySelectorAll(sel));
@@ -49,7 +49,7 @@ const player=()=>game()?.players[viewpoint()];
 const canMove=()=>!observing()&&game()?.phase==='prep'&&player()?.hp>0&&!player().ready&&!session.paused;
 const unitAt=i=>i<28?player()?.board[i]:player()?.bench[i-28];
 let unmount=null,bagTarget=-1,planChoice=-1;
-let craft={open:false,selected:[],bag:''};
+const recipeBook={open:false,bag:''};
 const forced=new Set(['perk','income','carousel','end']);
 function openLab(id,star,u,pos,gear){
   show('lab','장비별 피해 비교','<section class="damage-lab"></section>','wide');
@@ -57,14 +57,18 @@ function openLab(id,star,u,pos,gear){
 }
 function openBag(i){
   const p=player(),units=allUnits(p);
-  bagTarget=units.find(x=>x.i===i)?.i??units.find(x=>p.items.length?!x.u.item3:x.u.item)?.i??units[0]?.i??-1;
-  const key=JSON.stringify(p.items);
-  if(modal!=='bag'||key!==craft.bag)craft={open:modal==='bag'&&craft.open,selected:[],bag:key};
+  const canFuse=({u})=>p.items.some(id=>{
+    const pair=fusionFor(u,id);
+    return pair&&!equipment(u).includes(pair.result.id);
+  });
+  bagTarget=units.find(x=>x.i===i)?.i??units.find(canFuse)?.i??units.find(x=>p.items.length?!x.u.item3:x.u.item)?.i??units[0]?.i??-1;
+  recipeBook.bag=JSON.stringify(p.items);
+  if(modal!=='bag')recipeBook.open=false;
   if(modal!=='bag'){
     show('bag','장비 가방','<section id="bagcontents"></section>','medium');
     $('modal').querySelector('h2').insertAdjacentHTML('afterend','<small id="bagtime"></small>');
   }
-  html('bagcontents',inventory(p,bagTarget,canMove(),craft));
+  html('bagcontents',inventory(p,bagTarget,canMove(),recipeBook));
 }
 const preset=new URLSearchParams(location.search).get('room');
 function notify(msg,error=true){
@@ -334,12 +338,12 @@ function changed(kind,fx){
   }
   if(!game())return lobby();
   if(fx){
-    const gear=fx.key==='equip'||fx.key==='unequip'||fx.key==='craft';
-    sound.ui(fx.key==='income'||fx.key==='craft'?'perk':fx.key);
-    if(fx.key==='craft'){
-      craft.open=false;
-      const result=itemById(player()?.items[fx.slot]);
-      notify((result?.parts?result.name:'상위 장비')+' 완성 · 가방에서 장착하세요.',false);
+    const gear=fx.key==='equip'||fx.key==='unequip';
+    sound.ui(fx.key==='income'||fx.fused?'perk':fx.key);
+    if(fx.fused){
+      recipeBook.open=false;
+      const result=itemById(fx.fused);
+      if(result?.parts)notify(T[fx.wearer].name+' · '+result.name+' 완성!',false);
       if(modal==='bag')$('modal').scrollTop=0;
     }
     if(!gear)selected=-1;
@@ -619,11 +623,11 @@ function render(){
     html('go',icon('trophy')+'전체 순위');
     watchTeams();
   }else{
-    const available=pre&&ADVANCED_ITEMS.some(o=>p.items.filter(id=>o.parts.includes(id)).length>=2);
+    const available=pre&&readyRecipes(p).length>0;
     html('bag',bagIcon+'<span>장비</span><b>'+p.items.length+(available?'↑':'')+'</b>');
     $('bag').title='장비 가방'+(available?' · 조합 가능':'');
     $('bag').setAttribute('aria-label',$('bag').title+' · 보관 중 '+p.items.length+'개');
-    if(modal==='bag'&&craft.bag!==JSON.stringify(p.items))openBag(bagTarget);
+    if(modal==='bag'&&recipeBook.bag!==JSON.stringify(p.items))openBag(bagTarget);
     $('bag').classList.toggle('hasGear',p.items.length>0);
     $('go').disabled=!pre||!p.hp;$('go').classList.toggle('gold',pre&&!p.ready);
     html('go',!p.hp?'관전 중':!pre?(battle?'전투 중':'결과'):(p.ready?'준비 취소':icon(solo?'play':'check')+(solo?'전투 시작':'준비 완료')));
@@ -802,30 +806,18 @@ document.addEventListener('click',async e=>{
     const a=strategy(session);show('tactics',a.title,a.body,a.width);unmount=a.mount?.($('modal'));return;
   }
   if(a==='bag'||a==='holder')return openBag(i);
-  if(a==='recipes'||a==='material'||a==='craft'){
+  if(a==='recipes'){
     if(modal!=='bag'||observing())return;
-    const bag=player().items;
-    if(craft.bag!==JSON.stringify(bag))return openBag(bagTarget);
-    if(a==='recipes'){
-      craft.open=!craft.open;
-      craft.selected=[];
-      sound.ui('click');
-    }else if(canMove()&&craft.open){
-      if(a==='craft'){
-        const other=Number(b.dataset.other);
-        if(other===i||!combineResult(bag[i],bag[other]))return;
-        // Keep the first index stable so the acknowledgement can name the result.
-        return session.command({type:'craft',i:Math.min(i,other),other:Math.max(i,other)});
-      }
-      const same=craft.selected.filter(j=>combineResult(bag[i],bag[j]));
-      craft.selected=same.includes(i)?same.filter(j=>j!==i):same.length<2?[...same,i]:same;
-      sound.ui('click');
-    }
-    openBag(bagTarget);
-    if(a==='material')$('bagcontents').querySelector('[data-do=material][data-id="'+i+'"]')?.focus({preventScroll:true});
-    return;
+    recipeBook.open=!recipeBook.open;
+    sound.ui('click');
+    return openBag(bagTarget);
   }
-  if(a==='equip')return session.command({type:a,i,to:bagTarget,slot:Number(b.dataset.gear||0)});
+  if(a==='equip'){
+    if(!canMove()||modal!=='bag')return;
+    const bag=player().items, fusion=fusionFor(unitAt(bagTarget),bag[i]);
+    if(recipeBook.bag!==JSON.stringify(bag)||b.dataset.result!==fusion?.result.id)return openBag(bagTarget);
+    return session.command({type:a,i,to:bagTarget,slot:Number(b.dataset.gear||0)});
+  }
   if(a==='unequip')return session.command({type:a,i,slot:Number(b.dataset.gear||0)});
   if(a==='recap')return recap(i);
   if(a==='damage'&&lastDamage)return show('damage',lastDamage.round+'라운드 · 전투 분석',analysisView(lastDamage),'wide');

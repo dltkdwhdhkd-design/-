@@ -139,3 +139,9 @@ background:radial-gradient(circle,#0c2c2a 22%,#214644 28%,#0b292b 32%,#173f3c 51
  .crowded #orbit button b{font-size:min(9px,3.2cqw);padding:.08em .12em}
  .crowded #orbit .seal{right:-14%;bottom:9%;font-size:2.6cqw;width:4.9cqw;height:4.9cqw}
 }
+
+/* Only the local player sees a marker for a matching component. */
+#orbit button.pair-ready b{color:#06302b;background:#92f9d6;box-shadow:0 0 0 1px #17594f;padding-inline:.26em}
+#orbit button.pair-ready .seal{box-shadow:0 0 0 2px #92f9d6,0 0 .6em #92f9d666}
+#pairinfo .draft-recipe{display:block;color:#afc9c3;font-size:.83em;line-height:1.35;margin-top:.28em;word-break:keep-all}
+#pairinfo .draft-recipe.ready{color:#92f9d6;font-weight:800}
