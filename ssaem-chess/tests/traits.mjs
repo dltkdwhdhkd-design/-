@@ -188,7 +188,7 @@ for(const [ids,rate] of [[[1,2],.04],[[1,2,17],.07]]){
 // Enough damage to expose the full heal, without incidental overheal.
 for(const [id,base] of [[0,[360,520,800]],[7,[180,225,330]],[16,[145,175,215]]]){
   for(const [index,value] of base.entries()){
-    const star=index+1,foe=id===0?team(star===3?[3,3]:[5,5],3):team([5,5,5],2);
+    const star=index+1,foe=team(id===0&&star===3?[3,3]:id===0&&star===2?[5,5,5]:[5,5],3);
     const r=fight(team([id],star,id===0?[]:['focus','start']),foe,12);
     const heal=r.events.find(e=>e.type==='heal'&&e.from===0);
     assert.equal(heal.value,value);

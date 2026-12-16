@@ -60,7 +60,7 @@ for(const ribbon of [false,true]){
   assert(a.some(e=>e.crit&&e.reaction));
   for(const [i,e] of a.entries()){
     const boosted=e.t>shield.t&&i<9;
-    const factor=(i%2?1.4:1)*(e.crit?1.8:1)*(boosted?1.3:1);
+    const factor=(i%2?1.45:1)*(e.crit?1.8:1)*(boosted?1.35:1);
     assert.equal(e.value,Math.round(Math.round(t.atk*1.8)*factor/1.3));
   }
   assert.equal(a.length,r.events.filter(e=>e.type==='attack'&&e.cancelAt==null).length);
@@ -80,18 +80,18 @@ for(const ribbon of [false,true]){
   assert.equal(healing(absorbed),undefined);
 }
 
-// A stun cancels the sixth swing, then the next valid attack must still
+// A stun cancels the fourth swing, then the next valid attack must still
 // have the left-hand animation and carry the reaction bonus.
 {
   const b={board:Array(28).fill(null)};
-  b.board[3]=card(1,1,['watch']);
+  b.board[3]=card(1,2,['lunch']);
   const r=fight(side(2),b,77);
   const a=r.events.filter(e=>e.type==='attack'&&e.from===0);
   const canceled=a.findIndex(e=>e.cancelAt!=null);
   assert(canceled>=0);
-  assert.equal(a[canceled].variant,5);
-  assert.equal(a[canceled+1].variant,5);
-  const e=hits(r)[5];
+  assert.equal(a[canceled].variant,3);
+  assert.equal(a[canceled+1].variant,3);
+  const e=hits(r)[3];
   assert(e.reaction);
   assert(Math.abs(e.t-a[canceled+1].t-a[canceled+1].delay)<1e-6);
 }

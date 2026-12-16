@@ -48,9 +48,9 @@
 .timeline input{flex:1;min-width:30px;accent-color:var(--gold);cursor:pointer;height:24px;touch-action:none}
 .timeline output{font-variant-numeric:tabular-nums;color:#bdd7d4;white-space:nowrap;text-align:center;min-width:4.3em}
 .specs{grid-area:stats;min-width:0}
-.specs .stats{grid-template-columns:repeat(3,minmax(0,1fr));margin:0 0 12px}
-.specs .stats div{padding:.64em;text-align:center}
-.specs .stats b{font-size:1.25em;margin-top:.22em}
+.specs .stats{grid-template-columns:repeat(4,minmax(0,1fr));margin:0 0 12px}
+.specs .stats div{padding:.64em .2em;text-align:center}
+.specs .stats b{font-size:1.25em;margin-top:.22em;font-variant-numeric:tabular-nums}
 .specs section{padding:.9em 1em;border-radius:10px;background:#031a2059}
 .specs h4{display:flex;align-items:center;gap:.45em;margin:0 0 .24em;color:var(--gold);font-size:.98em}
 .specs p{font-size:.88em;color:#d8ebe4;line-height:1.54;overflow-wrap:anywhere}
@@ -84,6 +84,9 @@
   .specs .stats{margin-bottom:10px}
 }
 @media(max-width:365px){
+  .specs .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .specs .stats div{display:flex;align-items:center;justify-content:space-between;padding:.54em}
+  .specs .stats b{margin:0;font-size:1.1em}
   .motionbar nav{grid-template-columns:repeat(4,1fr);grid-auto-flow:row;gap:4px}
   .angles span{font-size:10px}
   .angles nav{max-width:55%;gap:1px}
@@ -161,8 +164,6 @@
 .guide-passive>div,.loadout-title,.guide-loadout li>div,.gear-label{display:flex;align-items:center;gap:.52em}
 .guide-passive>div{flex-wrap:wrap;justify-content:space-between;margin:0 0 .43em}
 .guide-passive h4{color:var(--pale);margin:0;font-size:.94em}
-.guide-passive p span{white-space:nowrap;font-variant-numeric:tabular-nums}
-.guide-passive p strong{color:var(--gold);text-decoration:underline;text-underline-offset:.2em}
 .guide-passive button[data-do=lab]{padding:.42em .68em;gap:.38em;min-height:32px;font-size:.85em;color:var(--mint);border-color:#7ee4bd6b;background:#7ee4bd12}
 .guide-loadout{grid-column:1/-1;min-width:0;padding-top:.84em;border-top:1px solid var(--line)}
 .loadout-title{gap:.78em;margin-bottom:.6em;flex-wrap:wrap}

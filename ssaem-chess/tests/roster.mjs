@@ -71,7 +71,7 @@ for(const [id,t] of T.entries()) {
     assert(i>=0);
     assert.equal(ticks(e.t),impact(cast)+i*ticks(cast.interval),name);
     if(e.type==='hit') assert(e.skill);
-    if(e.type==='stun') assert.equal(e.duration,id===18?1:1.5);
+    if(e.type==='stun') assert.equal(e.duration,id===18?1.2:1.7);
     if(e.type==='shield') assert.equal(e.duration,4);
   }
   const values=type=>effects.filter(e=>e.type===type).map(e=>e.value);
@@ -84,28 +84,28 @@ for(const [id,t] of T.entries()) {
   switch(id){
     case 0: {
       const heal=effects.find(e=>e.type==='heal');
-      assert.deepEqual(values('heal'),[370]);
+      assert.deepEqual(values('heal'),[138]);
       assert.equal(heal.hpAfter,after[0].maxHp); // excess recovery is capped
-      boosted(1.3); break;
+      boosted(1.4); break;
     }
-    case 1: hits(440); assert.deepEqual(values('stun'),[1.5]); break;
-    case 2: boosted(1.4); break;
+    case 1: hits(440); assert.deepEqual(values('stun'),[1.7]); break;
+    case 2: boosted(1.5); break;
     case 3:
-      assert.deepEqual(events.filter(e=>e.type==='hit'&&e.skill).slice(0,2).map(e=>e.value),[150,225]);
+      assert.deepEqual(events.filter(e=>e.type==='hit'&&e.skill).slice(0,2).map(e=>e.value),[300,450]);
       break;
     case 4:
       assert.notEqual(cast.to,attack.to);
-      hits(Math.round(replay.frames[0].units[cast.to].hp*.3+450)); break;
-    case 5: assert.deepEqual(values('shield'),[240]); break;
-    case 6: hits(190); assert(after[cast.to].broken); break;
+      hits(Math.round(replay.frames[0].units[cast.to].hp*.32+450)); break;
+    case 5: assert.deepEqual(values('shield'),[540]); break;
+    case 6: hits(480); assert(after[cast.to].broken); break;
     case 7: assert.deepEqual(values('heal'),[330]); break;
-    case 8: // Three completed attacks empower this 3-star cast by 15%.
-      hits(321,321,321); assert.equal(new Set(cast.targets).size,3); break;
-    case 9: hits(90,90,90); assert.deepEqual(values('stun'),[1.5,1.5,1.5]); break;
-    case 10: hits(150); assert.deepEqual(basics.slice(0,4).map(e=>e.value),[155,194,194,233]); break;
+    case 8: // Two completed attacks empower this 3-star cast by 14%.
+      hits(318,318,318); assert.equal(new Set(cast.targets).size,3); break;
+    case 9: hits(205,205,205); assert.deepEqual(values('stun'),[1.7,1.7,1.7]); break;
+    case 10: hits(390); assert.deepEqual(basics.slice(0,4).map(e=>e.value),[151,204,204,257]); break;
     case 11: hits(504,504,504); break;
-    case 12: hits(70,70,70); assert.deepEqual(values('shield'),[135]); break;
-    case 13: hits(165,165,165); assert.deepEqual(cast.targets,[attack.to,1,2]); break;
+    case 12: hits(180,180,180); assert.deepEqual(values('shield'),[330]); break;
+    case 13: hits(205,205,205); assert.deepEqual(cast.targets,[attack.to,1,2]); break;
   }
 }
 
@@ -122,7 +122,7 @@ for(const id of [0,2,5,7]){
 }
 
 // 스매시와 기본 공격의 준비 도중 기절하면 각 동작의 차례가 그대로 남는다.
-const interrupted=match([1],team([9,1,1],2,['focus','start'])).events.filter(e=>e.from===0);
+const interrupted=match([1],team([9,1,1],1,['focus','start'])).events.filter(e=>e.from===0);
 checkVariants(interrupted);
 for(const type of ['attack','skill']) {
   const canceled=interrupted.find(e=>e.type===type&&e.cancelAt!=null);

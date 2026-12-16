@@ -25,8 +25,8 @@ assert.deepEqual(T.slice(14).map(t=>t.style),['','스킬형','','하이브리드
 
 // The server, renderer and scorecard agree on when each new attack lands.
 for(const [j,[frames,hit,castFrames,launch,flight,effect,values]] of [
-  [18,9,38,16,0, 'shield',[210]],
-  [20,10,44,19,18,'hit',[460,460,460]],
+  [18,9,38,16,0, 'shield',[475]],
+  [20,10,44,19,18,'hit',[460,460]],
   [18,8,40,16,14,'heal',[215]],
   [16,7,36,15,10,'hit',[242,242]],
   [16,7,36,17,0, 'hit',[390]],
@@ -49,37 +49,39 @@ for(const [j,[frames,hit,castFrames,launch,flight,effect,values]] of [
 {
   const shield=match([14,5,5]),[cast]=from(shield,'skill');
   assert.deepEqual(cast.targets,[0,2]);
-  assert.deepEqual(from(shield,'shield').slice(0,2).map(e=>[e.to,e.value,e.duration]),[[0,210,4],[2,210,4]]);
+  assert.deepEqual(from(shield,'shield').slice(0,2).map(e=>[e.to,e.value,e.duration]),[[0,475,4],[2,475,4]]);
 
   const group=match([15]),[arc]=from(group,'skill');
   assert.equal(arc.aim,arc.targets[0]);
-  assert.equal(from(match([15],dummy),'hit').find(e=>e.skill).value,644);
+  assert.equal(from(match([15],dummy),'hit').find(e=>e.skill).value,690);
 
   const cranes=match([16,10,10]),[letter]=from(cranes,'skill');
   assert.deepEqual(letter.targets,[2,1]);
   const i=cranes.frames.findIndex(f=>tick(f.t)>=impact(letter));
   const diff=uid=>cranes.frames[i].units[uid].mp-cranes.frames[i-1].units[uid].mp;
-  assert.equal(diff(2),12);
-  assert.equal(diff(1),12);
+  assert.equal(diff(2),18);
+  assert.equal(diff(1),18);
   assert.equal(diff(0),0);
 
   const paint=match([17],dummy),splash=from(paint,'hit').find(e=>e.skill);
   const hits=from(paint,'hit').filter(e=>!e.skill);
   const next=hits.find(e=>e.t>splash.t);
   assert.equal(hits[0].value,172);
-  assert.equal(next.value,203);
+  assert.equal(next.value,210);
   const k=paint.frames.findIndex(f=>f.t>=next.t);
-  assert.equal(paint.frames[k].units[0].mp-paint.frames[k-1].units[0].mp,5);
-  for(const f of paint.frames.filter(f=>f.t>=splash.t&&f.t<=splash.t+4.2)){
-    assert.equal(f.units[1].painted,tick(f.t)<tick(splash.t)+240);
+  assert.equal(paint.frames[k].units[0].mp-paint.frames[k-1].units[0].mp,7);
+  const splashes=from(paint,'hit').filter(e=>e.skill);
+  for(const f of paint.frames){
+    const active=splashes.some(e=>e.t<=f.t&&tick(f.t)<tick(e.t)+240);
+    assert.equal(f.units[1].painted,active);
   }
   const allies=match([17,0],dummy),allyHits=from(allies,'hit',1);
-  assert.deepEqual([allyHits[0].value,allyHits.find(e=>e.t>splash.t).value],[135,159]);
+  assert.deepEqual([allyHits[0].value,allyHits.find(e=>e.t>splash.t).value],[135,164]);
 
   const stamp=match([18],dummy);
   assert.equal(from(stamp,'hit').find(e=>e.skill).value,390);
   const [stun]=from(stamp,'stun');
-  assert.equal(stun.duration,1);
+  assert.equal(stun.duration,1.2);
   assert.equal(tick(stun.t),impact(from(stamp,'skill')[0]));
 }
 
@@ -130,7 +132,7 @@ for(const [n,rate] of [1,1,1.08,1.16,1.16,1.28].entries()){
   assert.equal(english.shield,Math.round(.18*english.maxHp));
   assert.equal(debate.frames.find(f=>f.t===8).units[1].shield,0);
 
-  for(const [ids,rate,haste] of [[[1,2],.04,40],[[17,1,2],.07,48]]){
+  for(const [ids,rate,haste] of [[[1,2],.04,50],[[17,1,2],.07,58]]){
     const r=match(ids),concert=ids.length-1;
     const recovery=r.events.find(e=>e.type==='heal'&&e.to===concert);
     const u=r.frames[0].units[concert];

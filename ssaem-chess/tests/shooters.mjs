@@ -113,7 +113,16 @@ for(const id of ids){
     assert.deepEqual(fight(solo(id,star,recommended),dummy,17,false),{...equipped,events:[],frames:[]});
     const better=damage(equipped);
     assert(better.total>1.1*bare.total,T[id].name);
-    if(id===3||id===13)assert(bare.ratio<.25);
+    if(id===3)assert(bare.ratio<.25);
+    if(id===13){
+      // Higher tiers can now cast before 12s. Check the three-card splash
+      // separately from the single-target basic-attack damage budget.
+      const one={...dummy,board:[null,null,null,{id:5,star:1}]};
+      const single=damage(fight(solo(id,star),one,17));
+      assert(single.ratio<.25);
+      assert.equal(bare.skill,3*single.skill);
+      if(star>1)assert(single.skill>0);
+    }
     if(id===4||id===11){
       assert(bare.ratio>.65);
       assert(better.total>damage(sample(id,star,['quill','marker'])).total);

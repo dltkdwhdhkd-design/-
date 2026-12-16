@@ -1,5 +1,5 @@
 // The prep screen and combat share the same starting stats and board coordinates.
-import {previewBoard,TACTIC_SECONDS,planFlank,skillDescription} from './battle.js';
+import {previewBoard,TACTIC_SECONDS,planFlank} from './battle.js';
 import {icon} from './icons.js';
 
 const lanes=['왼쪽','중앙','오른쪽'];
@@ -111,7 +111,7 @@ function opening(u){
   if(u.id<0)return '';
   const parts=['마나 '+u.mp+'/'+u.maxMp+' (+'+u.mpGain+')','공속 '+(u.data.speed*(u.rate+(u.bonus.rush||0))).toFixed(2)];
   if(u.crit)parts.push('치명 '+Math.round(u.crit*100)+'%');
-  if(u.id===2)parts.push('합창 +'+(u.concert?48:40)+'%');
+  if(u.id===2)parts.push('합창 +'+u.songBonus+'%');
   else if(u.power>1){
     const label=[0,7,16].includes(u.id)?'회복':[5,14].includes(u.id)?'보호막':'스킬';
     parts.push(label+' +'+Math.round((u.power-1)*100)+'%');
@@ -123,7 +123,7 @@ function describe(u){
   const heading=[info.name,info.roleName||info.role,info.specialty].filter(Boolean).join(' · ');
   const stats='체력 '+u.hp+' · 공격력 '+Math.round(u.atk)+' · 방어력 '+u.armor+' · 사거리 '+info.range;
   const gear=u.items.map(item=>item.name+' · '+item.desc);
-  return esc([heading,stats,opening(u),info.roleTip,...gear,info.skill&&info.skill+' · '+skillDescription(info,u.star)].filter(Boolean).join('\n'));
+  return esc([heading,stats,opening(u),info.roleTip,...gear,info.skill&&info.skill+' · '+info.desc].filter(Boolean).join('\n'));
 }
 function piece(u){
   const summary=describe(u);

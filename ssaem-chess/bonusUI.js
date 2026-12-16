@@ -1,5 +1,5 @@
 // Presentation only. All ownership checks and changes live in game.js.
-import {T,ADVANCED_ITEMS,GEAR_KEYS,equipment,fusionFor,recipeFor,partnerFor,gearReason,skillDescription} from './battle.js';
+import {T,ADVANCED_ITEMS,GEAR_KEYS,equipment,fusionFor,recipeFor,partnerFor,gearReason,teacherAtStar} from './battle.js';
 import {icon} from './icons.js';
 import {itemById,buffById,incomeDetails} from './game.js';
 
@@ -62,7 +62,7 @@ function removeGear(i,k,o,editable,compact=false){
   return '<button data-do="unequip" data-id="'+i+'" data-gear="'+k+'" title="'+esc(label)+'" aria-label="'+esc(label)+'"'+(editable?'':' disabled')+'>'+(compact?icon('close'):'반환')+'</button>';
 }
 export function unitEquipment(u,i,p){
-  const t=T[u.id],gear=positions(u);
+  const t=teacherAtStar(u.id,u.star),gear=positions(u);
   const role='<strong class="gearstyle" title="'+esc(t.roleName+' · '+t.roleTip)+'">'+esc(t.shortRole===t.specialty?t.shortRole:t.shortRole+' · '+t.specialty)+'</strong>';
   const slots=gear.map((o,k)=>o?
     '<div class="pocket'+(o.parts?' upper':'')+'" title="'+esc((o.parts?'상위 장비 · ':'')+o.desc)+'">'+seal(o)+'<b>'+esc(o.name)+'</b>'+removeGear(i,k,o,true,true)+'</div>':
@@ -95,7 +95,7 @@ function fittedGear(gear,i,editable,places){
       '<span>빈칸</span>')+'</div>').join('')+'</div>';
 }
 function teacherKit(t,u,i,gear,editable,places){
-  const desc=t.passive||skillDescription(t,u.star),upper=itemById(t.upgrade);
+  const upper=itemById(t.upgrade);
   const lab=t.style?'<button class="kit-lab" data-do="lab" data-id="'+t.id+'" data-star="'+u.star+'" data-pos="'+i+'">'+icon('beat')+'피해 비교</button>':'';
   return '<section class="kit-profile" style="'+tint(t)+'">'+
     '<div class="kit-profile-title"><img src="'+portrait(t.id)+'" alt="">'+
@@ -103,7 +103,8 @@ function teacherKit(t,u,i,gear,editable,places){
     fittedGear(gear,i,editable,places)+
     '<details class="kit-advice"><summary>장비 추천 · '+esc(upper.name)+(gear.includes(upper)?' (장착 중)':'')+'</summary>'+
     '<p class="kit-tactic"><b>'+esc(t.specialty)+'</b> '+esc(t.roleTip)+'</p>'+
-    '<p class="kit-passive"><b>'+esc(t.passive?'고유 효과':t.skill)+'</b> '+esc(desc)+'</p>'+
+    '<p class="kit-passive"><b>'+esc(t.skill)+'</b> '+esc(t.desc)+'</p>'+
+    (t.passive?'<p class="kit-passive"><b>고유 효과</b> '+esc(t.passive)+'</p>':'')+
     '<div class="kit-rank"><b>기본 추천</b>'+t.recommend.map(id=>'<span>'+esc(itemById(id).name)+'</span>').join('<i aria-hidden="true">›</i>')+'</div>'+
     '<div class="kit-rank upper" title="'+esc(upper.desc)+'"><b>상위 추천</b>'+seal(upper)+esc(upper.name)+'<small>'+upper.parts.map(id=>esc(itemById(id).name)).join(' + ')+'</small></div></details></section>';
 }
@@ -178,7 +179,7 @@ function workshop(p,t,places,{open=false}){
 }
 
 export function inventory(p,slot,editable,book={}){
-  const units=allUnits(p),u=units.find(x=>x.i===slot)?.u,t=u&&T[u.id];
+  const units=allUnits(p),u=units.find(x=>x.i===slot)?.u,t=u&&teacherAtStar(u.id,u.star);
   const gear=positions(u),worn=equipment(u),places=locations(p,units,worn);
   // Sort a view of the bag and send original indices back to the game.
   const choices=p.items.map((id,index)=>{

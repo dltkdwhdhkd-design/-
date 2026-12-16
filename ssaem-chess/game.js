@@ -183,7 +183,7 @@ function gearFit(item,unit) {
   if (item==='flag') return role==='지원' ? 3 : role==='탱커' ? 2 : 1;
   if (item==='mat'||item==='kit') return role==='탱커' ? 3 : role==='돌격' ? 2 : 1;
   if (['lunch','badge','cover'].includes(item)) return isFront(unit) ? 2 : 0;
-  if (item==='ink' && job==='support' && !T[unit.id].skillBase) return 0;
+  if (item==='ink' && unit.id===2) return 0; // 합창의 공속은 스킬 증폭을 받지 않는다.
   if (['note','flash','ink'].includes(item)) return job==='support'||style==='스킬형' ? 3 : job==='tank'||job==='hybrid' ? 2 : 1;
   if (item==='charm') return job==='hybrid' ? 3 : style==='스킬형' ? 2 : 1;
   return role === '사격' ? 2 : 1;

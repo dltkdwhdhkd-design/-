@@ -15,43 +15,43 @@ export const unitValue=unit=>unit?3**unit.star:0;
 
 export const T = [
   // 이름, 과목, 역할, 칭호, 스킬, 효과, 능력치, 기본 공격·스킬 프레임, 별칭, 장비, 기본 공격 동작, 스킬 동작
-  ['신주희','기술가정','지원','온기의 요리장','든든한 한 끼','체력 비율이 가장 낮은 아군의 체력을 360 회복하고 4초간 공격 속도를 30% 높입니다.',590,54,22,65,3,.68,18,9,40,16,
+  ['신주희','기술가정','지원','온기의 요리장','든든한 한 끼',d=>`체력 비율이 가장 낮은 아군의 체력을 ${d.base} 회복하고 4초간 공격 속도를 ${d.hastePct}% 높입니다.`,590,54,22,65,3,.68,18,9,40,16,
    '요리장','대형 국자','국자를 아래에서 위로 휘저어 금빛 수프 방울을 날립니다.','국자를 머리 위에서 한 바퀴 돌린 뒤 아군에게 내밉니다.'],
-  ['장유진','체육','돌격','코트의 승부사','스매시','대상에게 230의 피해를 주고 1.5초간 기절시킵니다.',800,72,32,72,1,.75,16,7,36,20,
+  ['장유진','체육','돌격','코트의 승부사','스매시',d=>`대상에게 ${d.base}의 피해를 주고 ${d.stunSeconds}초간 기절시킵니다.`,800,72,32,72,1,.75,16,7,36,20,
    '승부사','전투 라켓','한 발 내디디며 포핸드와 백핸드를 번갈아 칩니다.','호루라기를 불고 뛰어올라 라켓으로 스매시를 날립니다.'],
-  ['김태규','음악','지원','전장의 지휘자','합창 지휘','5초간 아군 전체의 공격 속도를 40% 높입니다.',610,60,22,72,3,.7,18,8,40,14,
+  ['김태규','음악','지원','전장의 지휘자','합창 지휘',d=>`5초간 아군 전체의 공격 속도를 ${d.base}% 높입니다.`,610,60,22,72,3,.7,18,8,40,14,
    '지휘자','지휘봉과 오선 리본','지휘봉을 내리그어 분홍빛 8분음표를 날립니다.','두 팔을 크게 벌려 올린 뒤 세 박자를 지휘합니다.'],
-  ['황민지','수학','사격','거듭제곱의 사수','거듭제곱','대상에게 150의 피해를 줍니다. 같은 전투에서 쓸 때마다 피해가 1.5배로 커집니다.',480,67,15,79,4,.75,16,8,32,16,
+  ['황민지','수학','사격','거듭제곱의 사수','거듭제곱',d=>`대상에게 ${d.base}의 피해를 줍니다. 같은 전투에서 쓸 때마다 피해가 1.5배로 커집니다.`,480,67,15,79,4,.75,16,8,32,16,
    '사수','삼각자 활','삼각자 활의 시위를 당겨 푸른빛 화살을 쏩니다.','활을 가로로 눕혀 빛의 고리를 지나는 굵은 화살을 쏩니다.'],
-  ['민정은','수학','사격','이등분의 설계자','이등분','체력이 가장 많이 남은 적에게 현재 체력의 30%와 기본 피해 200을 더해 피해를 줍니다. 피해 증폭은 기본 피해에만 적용됩니다.',510,63,18,90,3,.7,18,9,40,22,
+  ['민정은','수학','사격','이등분의 설계자','이등분',d=>`체력이 가장 많이 남은 적에게 현재 체력의 ${d.hpPct}%와 기본 피해 ${d.base}을 더해 피해를 줍니다. 피해 증폭은 기본 피해에만 적용됩니다.`,510,63,18,90,3,.7,18,9,40,22,
    '설계자','대형 컴퍼스','컴퍼스로 반원을 그려 초승달 모양의 빛을 날립니다.','두 원의 교점을 잇는 빛의 선으로 적을 가릅니다.'],
-  ['정선민','사회','탱커','세계의 수호자','모둠 활동','자신과 옆 칸의 아군에게 4초간 피해를 240 막는 보호막을 씌웁니다.',910,50,46,90,1,.6,18,9,36,14,
+  ['정선민','사회','탱커','세계의 수호자','모둠 활동',d=>`자신과 옆 칸의 아군에게 4초간 피해를 ${d.base} 막는 보호막을 씌웁니다.`,910,50,46,90,1,.6,18,9,36,14,
    '수호자','지구본 방패와 의사봉 망치','의사봉 망치를 내려친 뒤 방패 뒤로 거둡니다.','지구본 방패를 바닥에 내리꽂아 벌집 무늬 보호막을 펼칩니다.'],
-  ['이진우','국어','돌격','붓끝의 검객','논설문','대상에게 190의 피해를 주고 4초간 방어력을 절반으로 낮춥니다.',790,76,34,72,1,.72,16,7,36,18,
+  ['이진우','국어','돌격','붓끝의 검객','논설문',d=>`대상에게 ${d.base}의 피해를 주고 4초간 방어력을 ${d.breakPct}% 낮춥니다.`,790,76,34,72,1,.72,16,7,36,18,
    '검객','먹물 붓 검','가로획, 세로획, 삐침을 차례로 한 획씩 긋습니다.','먹으로 원을 그린 뒤 굵은 세로획을 긋고 도장을 찍습니다.'],
-  ['장예원','국어','지원','운율의 낭송가','시 낭송','아군 전체의 체력을 180 회복합니다.',570,54,21,85,3,.68,18,9,44,18,
+  ['장예원','국어','지원','운율의 낭송가','시 낭송',d=>`아군 전체의 체력을 ${d.base} 회복합니다.`,570,54,21,85,3,.68,18,9,44,18,
    '낭송가','떠 있는 시집과 깃펜','시집 위에서 깃펜을 튕겨 빛나는 글자 조각을 날립니다.','두 손으로 시집을 받쳐 들면 책에서 빛이 나와 아군에게 뻗어 갑니다.'],
-  ['배혜진','영어','사격','메아리의 화자','Speak Up!','음파가 적 3명에게 차례로 튕기며 각각 180의 피해를 줍니다.',500,64,15,84,4,.74,16,7,36,16,
+  ['배혜진','영어','사격','메아리의 화자','Speak Up!',d=>`음파가 적 3명에게 차례로 튕기며 각각 ${d.base}의 피해를 줍니다.`,500,64,15,84,4,.74,16,7,36,16,
    '화자','확성기 캐논','확성기에서 보랏빛 음파 고리 세 겹을 내보냅니다.','확성기에 모인 빛이 말풍선 모양의 음파로 터져 나옵니다.'],
-  ['김혜진','영어','탱커','침묵의 감독관','Listening Test','옆 칸의 모든 적에게 90의 피해를 주고 1.5초간 기절시킵니다.',915,52,45,90,1,.62,18,9,36,16,
+  ['김혜진','영어','탱커','침묵의 감독관','Listening Test',d=>`옆 칸의 모든 적에게 ${d.base}의 피해를 주고 ${d.stunSeconds}초간 기절시킵니다.`,915,52,45,90,1,.62,18,9,36,16,
    '감독관','스피커 타워 방패','한 발 앞으로 나서며 스피커 방패로 적을 밀칩니다.','조용히 하라는 손짓 뒤 방패를 바닥에 내리꽂아 음파를 퍼뜨립니다.'],
-  ['변하다','역사','돌격','시간의 발굴자','연표 쌓기','대상에게 150의 피해를 줍니다. 쓸 때마다 이번 전투에서 공격력이 25%씩 오릅니다.',755,70,30,58,1,.8,14,6,28,12,
+  ['변하다','역사','돌격','시간의 발굴자','연표 쌓기',d=>`대상에게 ${d.base}의 피해를 줍니다. 쓸 때마다 전투 시작 공격력의 ${d.stackPct}%만큼 공격력이 오릅니다.`,755,70,30,58,1,.8,14,6,28,12,
    '발굴자','쌍 청동 단검','청동빛 궤적이 엇갈려 X자를 그립니다. 피해는 한 번만 줍니다.','앞으로 돌진한 뒤 두 단검을 교차해 들어 올리면 빛의 띠가 쌓입니다.'],
-  ['안정효','과학','사격','반응의 연금술사','화학 반응','대상과 그 옆 칸의 모든 적에게 각각 210의 피해를 줍니다.',535,61,17,93,3,.72,18,9,40,18,
+  ['안정효','과학','사격','반응의 연금술사','화학 반응',d=>`대상과 그 옆 칸의 모든 적에게 각각 ${d.base}의 피해를 줍니다.`,535,61,17,93,3,.72,18,9,40,18,
    '연금술사','둥근바닥 플라스크와 시험관 벨트','왼손으로 벨트에서 시험관 한 개를 뽑아 던집니다.','플라스크에 노란 액체를 붓고 흔든 뒤 던지면 떨어진 자리에서 폭발합니다.'],
-  ['이상조','과학','돌격','전자석의 격투가','작용 반작용','다음 기본 공격 4회의 피해가 30% 증가합니다. 옆 칸의 적에게 각각 70의 피해를 주고 4초간 피해를 135 막는 보호막을 얻습니다.',745,69,29,84,1,.82,16,7,32,12,
+  ['이상조','과학','돌격','전자석의 격투가','작용 반작용',d=>`다음 기본 공격 4회의 피해가 ${d.chargePct}% 증가합니다. 옆 칸의 적에게 각각 ${d.base}의 피해를 주고 4초간 피해를 ${d.shieldBase} 막는 보호막을 얻습니다.`,745,69,29,84,1,.82,16,7,32,12,
    '격투가','양손 전자석 건틀릿','양손을 번갈아 뻗으며 두 번째 공격마다 전기를 방출합니다.','두 건틀릿을 맞부딪쳐 전기 충격파를 일으킨 뒤 팔을 교차해 힘을 모읍니다.'],
-  ['야기우라','일본어','사격','카드의 명수','카루타 카드','남은 체력 비율이 가장 낮은 적 3명에게 각각 165의 피해를 줍니다.',475,59,17,87,4,.79,14,6,34,14,
+  ['야기우라','일본어','사격','카드의 명수','카루타 카드',d=>`남은 체력 비율이 가장 낮은 적 3명에게 각각 ${d.base}의 피해를 줍니다.`,475,59,17,87,4,.79,14,6,34,14,
    '카드명수','히라가나 카루타 카드','카드 한 장을 던지면 공중에 떠 있던 카드가 빈자리를 채웁니다.','머리 위로 떠오른 카드 세 장이 서로 다른 적을 향해 날아갑니다.'],
-  ['남정삼','수학','탱커','입체도형의 건축가','정육면체 결계','자신과 체력 비율이 가장 낮은 다른 아군 한 명에게 4초간 피해를 210 막는 보호막을 씌웁니다.',890,52,42,88,1,.63,18,9,38,16,
+  ['남정삼','수학','탱커','입체도형의 건축가','정육면체 결계',d=>`자신과 체력 비율이 가장 낮은 다른 아군 한 명에게 4초간 피해를 ${d.base} 막는 보호막을 씌웁니다.`,890,52,42,88,1,.63,18,9,38,16,
    '건축가','정육각 방패','왼팔을 당겼다가 육각 방패로 적을 밀쳐 푸른 파문을 일으킵니다.','방패를 땅에 세우면 빛나는 모서리들이 이어지며 두 사람을 감쌉니다.'],
-  ['황석중','수학','사격','곡선의 현자','포물선','가장 많은 적이 모인 곳으로 빛의 구슬을 날려 중심의 적과 그 옆 칸의 적에게 각각 205의 피해를 줍니다.',490,47,16,96,4,.74,20,10,44,19,
+  ['황석중','수학','사격','곡선의 현자','포물선',d=>`가장 많은 적이 모인 곳으로 빛의 구슬을 날려 중심의 적과 그 옆 칸의 적에게 각각 ${d.base}의 피해를 줍니다.`,490,47,16,96,4,.74,20,10,44,19,
    '현자','각도기 지팡이','지팡이 끝의 각도기를 튕겨 푸른 빛살을 날립니다.','지팡이를 높이 들어 올리면 구슬이 금빛 포물선을 따라 날아가 적들 사이에서 터집니다.'],
-  ['최희경','일본어','지원','종이학의 전령','종이학 편지','체력 비율이 가장 낮은 아군 두 명의 체력을 각각 145 회복합니다. 자신이 아닌 아군에게는 마나도 12 줍니다.',610,59,19,72,3,.72,18,8,40,16,
+  ['최희경','일본어','지원','종이학의 전령','종이학 편지',d=>`체력 비율이 가장 낮은 아군 두 명의 체력을 각각 ${d.base} 회복합니다. 자신이 아닌 아군에게는 마나도 ${d.giftMp} 줍니다.`,610,59,19,72,3,.72,18,8,40,16,
    '전령','단어장과 종이학','떠 있는 단어장에서 낱말 쪽지를 꺼내 적에게 날립니다.','두 손을 펼치면 단어장에서 접혀 나온 종이학 두 마리가 아군에게 날아갑니다.'],
-  ['조홍범','미술','사격','무지개 화가','무지개 덧칠','대상과 그 옆 칸의 적에게 각각 125의 피해를 줍니다. 물감이 묻은 적은 4초간 아군의 기본 공격에 피해를 18% 더 받습니다.',525,69,16,66,3,.78,16,7,36,15,
+  ['조홍범','미술','사격','무지개 화가','무지개 덧칠',d=>`대상과 그 옆 칸의 적에게 각각 ${d.base}의 피해를 줍니다. 물감이 묻은 적은 4초간 아군의 기본 공격에 피해를 ${d.paintPct}% 더 받습니다.`,525,69,16,66,3,.78,16,7,36,15,
    '화가','넓적붓과 팔레트','팔레트에서 물감을 떠서 붓끝으로 색색의 방울을 튕깁니다.','넓적붓을 옆으로 크게 휘둘러 무지갯빛 물감을 부채꼴로 흩뿌립니다.'],
-  ['강미정','영어','돌격','만점의 심사관','Perfect!','대상에게 215의 피해를 주고 1초간 기절시킵니다. 적중 직전 대상의 마나가 절반 이상이면 피해가 50% 증가합니다.',780,73,32,76,1,.76,16,7,36,17,
+  ['강미정','영어','돌격','만점의 심사관','Perfect!',d=>`대상에게 ${d.base}의 피해를 주고 ${d.stunSeconds}초간 기절시킵니다. 적중 직전 대상의 마나가 절반 이상이면 피해가 ${d.burstPct}% 증가합니다.`,780,73,32,76,1,.76,16,7,36,17,
    '심사관','알파벳 스탬프','오른손의 스탬프로 짧게 찍으며 보라색 글자를 새깁니다.','가볍게 뛰어올라 스탬프를 내리찍으면 적의 발밑에 금빛 A+ 도장이 찍힙니다.'],
 ].map(([name,subject,role,title,skill,desc,hp,atk,armor,mana,range,speed,attackFrames,hitFrame,skillFrames,castFrame,
         alias,weapon,attackDesc,motionDesc],id)=>{
@@ -80,7 +80,7 @@ export const TRAITS = [
   ['동시통역','영어·일본어 선생님은 기본 공격마다 마나를 6 더 얻습니다.',[8,9,18,13,16]],
   ['미술관 탐방','평타로 깎은 적 체력의 22%만큼 변하다는 자신을, 조홍범은 체력 비율이 가장 낮은 아군 한 명을 회복합니다.',[17,10]],
   ['토론 수업','국어·사회 선생님은 피해를 받고 체력이 55% 이하가 되면 5초간 최대 체력의 16%만큼 보호막을 얻습니다. 각자 전투당 1회',[6,7,5]],
-  ['합동 공연','조홍범의 스킬 피해 +20%. 김태규의 합창 지휘가 올려 주는 공격 속도는 40%에서 48%로 증가합니다.',[2,17]],
+  ['합동 공연','조홍범의 스킬 피해 +20%. 김태규의 합창 지휘가 올려 주는 공격 속도는 성급별로 40·45·50%에서 48·53·58%로 증가합니다.',[2,17]],
 ].map(([name,desc,ids,tiers=[2]],i)=>({name,desc,ids,tiers,need:tiers[0],max:tiers[tiers.length-1],
   subjects:[...new Set(ids.map(id=>T[id].subject))],fusion:i>=6}));
 
@@ -206,32 +206,43 @@ const builds=[
   ['ink', 'quill', 'ribbon'],
   ['ink', 'prism', 'watch']
 ];
+// Each list is ordered 1★ → 2★ → 3★. Percentages are in percentage points.
 const combatProfiles={
-  0:{skillBase:[360,520,800]},
-  16:{skillBase:[145,175,215]},
-  7:{skillBase:[180,225,330]},
-  1:{style:'스킬형',atk:48,mpGain:20,startMp:12,skillBase:[230,300,440],
-    passive:'시작 마나 +12, 기본 공격당 +20. 스매시로 230·300·440의 피해를 주고 1.5초 기절시킵니다.'},
-  6:{style:'평타형',passive:'논설문으로 방어력이 낮아진 적에게 이진우의 기본 공격 피해가 20% 더 들어갑니다.'},
-  10:{style:'평타형',passive:'연표 쌓기를 쓸 때마다 전투 시작 공격력의 25%만큼 공격력이 누적됩니다. 전투가 끝나면 초기화됩니다.'},
-  18:{style:'스킬형',atk:43,mpGain:20,startMp:13,skillBase:[215,270,390],
-    passive:'시작 마나 +13, 기본 공격당 +20. 기본 피해는 215·270·390이며 대상의 마나가 절반 이상이면 피해가 50% 늘어납니다.'},
-  3:{style:'평타형',atk:77,speed:.83,mana:90,mpGain:10,
-    passive:'기본 공격 3회마다 해당 공격의 피해가 70% 증가합니다. 기본 공격당 마나 +10.'},
+  0:{skillBase:[360,520,800],growth:{hastePct:[30,35,40]}},
+  1:{style:'스킬형',atk:48,mpGain:20,startMp:12,skillBase:[230,300,440],growth:{stunSeconds:[1.5,1.6,1.7]},
+    passive:d=>`스매시로 ${d.base}의 피해를 주고 ${d.stunSeconds}초간 기절시킵니다.`},
+  2:{skillBase:[40,45,50]},
+  3:{style:'평타형',atk:77,speed:.83,mana:90,mpGain:10,skillBase:[150,210,300],growth:{thirdPct:[70,75,80]},
+    passive:d=>`기본 공격 3회마다 해당 공격의 피해가 ${d.thirdPct}% 증가합니다.`},
   4:{style:'스킬형',atk:46,speed:.74,mana:84,mpGain:23,startMp:26,skillBase:[200,300,450],
-    passive:'시작 마나 +26, 기본 공격당 +23. 체력 60% 이상인 적에게 이등분을 맞히면 마나 18을 돌려받습니다. 기본 피해는 200·300·450입니다.'},
+    growth:{hpPct:[30,31,32],refundMp:[18,19,20]},
+    passive:d=>`체력 60% 이상인 적에게 이등분을 맞히면 마나를 ${d.refundMp} 돌려받습니다.`},
+  5:{skillBase:[240,360,540]},
+  6:{style:'평타형',skillBase:[190,300,480],growth:{breakPct:[50,55,60],brokenHitPct:[20,25,30]},
+    passive:d=>`논설문으로 방어력이 낮아진 적에게 이진우의 기본 공격 피해가 ${d.brokenHitPct}% 더 들어갑니다.`},
+  7:{skillBase:[180,225,330]},
   8:{style:'하이브리드',atk:66,speed:.75,mana:89,mpGain:16,skillBase:[180,225,279],
-    passive:'기본 공격마다 다음 스킬 피해가 5%씩 최대 20% 증가합니다. 스킬 후 기본 공격 2회는 피해 +35%. 음파 피해는 180·225·279입니다.'},
-  11:{style:'스킬형',atk:50,speed:.74,mana:98,mpGain:23,startMp:29,skillBase:[210,326,504],
-    passive:'시작 마나 +29, 기본 공격당 +23. 화학 반응에 맞은 적마다 마나 6을 회복합니다(최대 18). 스킬 피해는 210·326·504입니다.'},
-  12:{style:'평타형',mpGain:12,
-    passive:'기본 공격 2회마다 해당 공격의 피해가 40% 증가합니다. 기본 공격당 마나 +12.'},
-  13:{style:'평타형',atk:67,speed:.82,mana:96,mpGain:9,
-    passive:'체력이 45% 이하인 적에게 기본 공격 피해가 45% 증가합니다. 기본 공격당 마나 +9.'},
-  15:{style:'스킬형',mpGain:24,startMp:28,skillBase:[205,307,460],
-    passive:'시작 마나 +28, 기본 공격당 +24. 포물선이 한 명만 겨냥하면 피해가 40% 증가합니다. 기본 피해는 205·307·460입니다.'},
-  17:{style:'하이브리드',mpGain:17,skillBase:[125,174,242],
-    passive:'기본 공격당 마나 +17. 물감이 묻은 적에게 직접 기본 공격을 맞히면 마나를 5 더 얻습니다. 스킬 피해는 125·174·242입니다.'}
+    growth:{echoPct:[5,6,7],followPct:[35,40,45]},
+    passive:d=>`기본 공격마다 다음 스킬 피해가 ${d.echoPct}%씩 최대 ${4*d.echoPct}% 증가합니다. 스킬 후 기본 공격 2회는 피해 +${d.followPct}%.`},
+  9:{skillBase:[90,135,205],growth:{stunSeconds:[1.5,1.6,1.7]}},
+  10:{style:'평타형',skillBase:[150,240,390],growth:{stackPct:[25,30,35]},
+    passive:d=>`연표 쌓기를 쓸 때마다 전투 시작 공격력의 ${d.stackPct}%만큼 공격력이 누적됩니다. 전투가 끝나면 초기화됩니다.`},
+  11:{style:'스킬형',atk:50,mpGain:23,startMp:29,skillBase:[210,326,504],growth:{refundMp:[6,10,12]},
+    passive:d=>`화학 반응에 맞은 적마다 마나 ${d.refundMp} 회복(최대 ${3*d.refundMp}).`},
+  12:{style:'평타형',mpGain:12,skillBase:[70,110,180],
+    growth:{shieldBase:[135,210,330],chargePct:[30,35,40],reactionPct:[40,45,50]},
+    passive:d=>`기본 공격 2회마다 해당 공격의 피해가 ${d.reactionPct}% 증가합니다.`},
+  13:{style:'평타형',atk:67,speed:.82,mana:96,mpGain:9,skillBase:[165,185,205],growth:{finishPct:[45,60,75]},
+    passive:d=>`체력이 45% 이하인 적에게 기본 공격 피해가 ${d.finishPct}% 증가합니다.`},
+  14:{skillBase:[210,315,475]},
+  15:{style:'스킬형',mpGain:24,startMp:28,skillBase:[205,307,460],growth:{singlePct:[40,45,50]},
+    passive:d=>`포물선이 한 명만 겨냥하면 피해가 ${d.singlePct}% 증가합니다.`},
+  16:{skillBase:[145,175,215],growth:{giftMp:[12,15,18]}},
+  17:{style:'하이브리드',mpGain:17,skillBase:[125,174,242],growth:{paintPct:[18,20,22],paintMp:[5,6,7]},
+    passive:d=>`물감이 묻은 적에게 직접 기본 공격을 맞히면 마나를 ${d.paintMp} 더 얻습니다.`},
+  18:{style:'스킬형',atk:43,mpGain:20,startMp:13,skillBase:[215,270,390],
+    growth:{stunSeconds:[1,1.1,1.2],burstPct:[50,55,60]},
+    passive:d=>`대상의 마나가 절반 이상이면 스킬 피해가 ${d.burstPct}% 늘어납니다.`}
 };
 // Keep the original movement role for pathfinding. Job and specialty
 // describe what to build and how to use that teacher in a formation.
@@ -257,20 +268,37 @@ const jobs=[
   ['rangedBasic','마무리','ace','광역 공격으로 적의 체력을 먼저 낮추면 강화 평타로 마무리하기 쉽습니다.'],
   ['tank','구원 탱커','fortress','멀리 떨어진 아군도 보호합니다. 반대쪽의 약한 딜러를 지키면서 한쪽 전열을 맡길 수 있습니다.'],
   ['rangedSkill','밀집 공략','halo','적이 가장 많이 모인 곳을 노립니다. 적이 하나만 남아도 포물선의 단일 피해가 증가합니다.'],
-  ['support','마나 버퍼','council','아군이 모두 건강해도 마나가 12 이하로 부족한 동료가 있으면 편지를 보냅니다. 스킬 딜러와 함께 쓰세요.','buffer'],
+  ['support','마나 버퍼','council','아군이 모두 건강해도 편지 한 번으로 스킬 마나를 채울 수 있는 동료가 있으면 편지를 보냅니다. 스킬 딜러와 함께 쓰세요.','buffer'],
   ['hybrid','표식 연계','tempo','평타 딜러와 같은 방향을 노리세요. 물감이 묻은 적은 아군 전체의 평타에 더 큰 피해를 받습니다.'],
   ['meleeSkill','시전 방해','halo','마나가 절반 이상 찬 적에게 강합니다. 마나가 천천히 차는 적과 마주 보고 기절을 노리세요.']
 ];
-T.forEach((teacher,id)=>{
+// Resolve the 57 profiles once. Combat, the guide and the planner read the
+// same values, with no per-frame lookups or mutations of another unit's tier.
+const tiers=T.map((teacher,id)=>{
   const [job,specialty,upgrade,roleTip,supportType]=jobs[id];
-  Object.assign(teacher,{style:'',passive:'',mpGain:18,startMp:0,recommend:builds[id],
-    job,specialty,upgrade,roleTip,supportType,roleName:ROLE_NAMES[job],shortRole:jobShort[job]||specialty
-  },combatProfiles[id]);
+  const {growth={},passive,...profile}=combatProfiles[id];
+  const source={...teacher,style:'',mpGain:18,startMp:0,recommend:builds[id],
+    job,specialty,upgrade,roleTip,supportType,roleName:ROLE_NAMES[job],shortRole:jobShort[job]||specialty,
+    ...profile};
+  return [1,1.8,3.24].map((scale,i)=>{
+    const d={...source,base:source.skillBase[i],rawHp:source.hp*scale,
+      hp:Math.round(source.hp*scale),atk:Math.round(source.atk*scale),
+      armor:source.armor+4*i,speed:source.speed*(1+.05*i),
+      startMp:source.startMp+3*i,mpGain:source.mpGain+i};
+    for(const [key,values] of Object.entries(growth))d[key]=values[i];
+    d.desc=source.desc(d);
+    d.passive=passive?passive(d):'';
+    return d;
+  });
 });
+tiers.forEach((levels,id)=>{T[id]=levels[0]});
+
+export function teacherAtStar(id,star=1) {
+  return tiers[id][star-1];
+}
 
 export function skillDescription(t,star=1) {
-  if(!t.skillBase||star===1)return t.desc;
-  return t.desc.replace(String(t.skillBase[0]),String(t.skillBase[star-1]));
+  return t.id<0?t.desc:teacherAtStar(t.id,star).desc;
 }
 // One explanation for each slot of the recommended three-item set.
 const reasons=[
@@ -378,7 +406,7 @@ export function geometryEffect(data,slot){
 }
 function spawn(s,side,p,card,uid) {
   const {id,star=1}=card;
-  const data=id<0?MONSTERS[id]:T[id];
+  const data=id<0?MONSTERS[id]:teacherAtStar(id,star);
   const worn=id>=0&&!s.practice?equipment(card).map(itemById):[];
   const [gear,gear2,gear3]=worn,bonus={};
   for(const item of worn)for(const [key,val] of Object.entries(item.stats))bonus[key]=(bonus[key]||0)+val;
@@ -397,8 +425,7 @@ function spawn(s,side,p,card,uid) {
   const mathCrit=math&&basic ? (b[1]>=4 ? .48 : .28) : 0;
   const skillBonus=citizen+mathPower+(stem&&!basic ? .20 : 0)+(geometry.power||0)
     +(classic&&support ? .20 : 0)+(translation&&support ? .18 : 0)+(combo(18)&&id===17 ? .20 : 0);
-  const scale=star===3?3.24:star===2?1.8:1;
-  const maxHp=s.practice?5000:roundStat(data.hp*scale*(1+(b[4]>=2 ? .12 : 0)+(classic&&!support ? .20 : 0)+(has('health') ? 0.18 : 0)+(bonus.hp||0)));
+  const maxHp=s.practice?5000:roundStat((data.rawHp??data.hp)*(1+(b[4]>=2 ? .12 : 0)+(classic&&!support ? .20 : 0)+(has('health') ? 0.18 : 0)+(bonus.hp||0)));
   const maxMp=s.practice?0:Math.ceil(data.mana*(combo(7) ? .75 : 1));
   const cell=side?27-p:28+p;
   return {
@@ -406,15 +433,17 @@ function spawn(s,side,p,card,uid) {
     lane:laneOf(p%7),depth:row(p),
     mp:Math.min(maxMp, (data.startMp||0)+(b[0]>=2?24:0)+(has('start')?32:0)+(bonus.start||0)+(combo(13)?32:0)),
     mpGain:(data.mpGain||0)+(has('focus')?5:0)+(bonus.focus||0)+(combo(15)?6:0),
-    atk:roundStat(data.atk*scale)*(1+citizen+(stem&&basic ? .16 : 0)+(has('power') ? 0.22 : 0)+(bonus.atk||0)+(geometry.atk||0)),
+    atk:data.atk*(1+citizen+(stem&&basic ? .16 : 0)+(has('power') ? 0.22 : 0)+(bonus.atk||0)+(geometry.atk||0)),
     armor:s.practice?30:data.armor+(classic&&!support?10:0)+(has('armor')?22:0)+(bonus.armor||0)+(geometry.armor||0),
     crit:Math.min(1,mathCrit+(translation&&!support ? .25 : 0)+(has('crit') ? 0.27 : 0)+(bonus.crit||0)),
     critDamage:1.8,
     power:1+(b[3]>=3 ? .30 : b[3]>=2 ? .15 : 0)+(has('magic') ? 0.25 : 0)+(bonus.magic||0)+skillBonus,
     rate:1+(b[2]>=5 ? .28 : b[2]>=3 ? .16 : b[2]>=2 ? .08 : 0)+(combo(8) ? 0.4 : 0)+(has('haste') ? 0.2 : 0)+(bonus.speed||0),
     lifesteal:(has('lifesteal') ? .38 : 0)+(combo(16)&&id===10 ? .22 : 0)+(bonus.drain||0),
-    gallery:combo(16)&&id===17,debate:combo(17),concert:combo(18),paint:0,echo:0,empowered:0,chargedHits:0,
-    rescued:false,song:0,soup:0,stun:0,broken:0,guard:world&&id!==8,shield:0,layers:[],
+    gallery:combo(16)&&id===17,debate:combo(17),concert:combo(18),
+    songBonus:id===2?data.base+(combo(18)?8:0):0,
+    paint:null,broken:null,song:null,soup:null,echo:0,empowered:0,chargedHits:0,
+    rescued:false,stun:0,guard:world&&id!==8,shield:0,layers:[],
     casts:0,swings:0,target:null,active:null,attackReady:0,
   };
 }
@@ -558,6 +587,17 @@ export function fight(a,b,seed=1,record=true) {
   const frames=[],events=[],schedule=[],ready=[];
   const artsProcs=[0,0];
   let tick=0;
+  // Copies of the same teacher can have different stars. Keep the strongest
+  // active effect, then let a weaker, later cast finish its own duration.
+  function applyRate(v,key,percent,seconds=4) {
+    const effects=v[key]?.filter(e=>e.end>tick&&e.percent>percent)??[];
+    effects.push({percent,end:tick+seconds*60});
+    v[key]=effects;
+  }
+  function activeRate(effects) {
+    if(effects)for(const e of effects)if(e.end>tick)return e.percent/100;
+    return 0;
+  }
   function emit(type,from,to,value=0,extra) {
     if(!record) return;
     const e={t:tick/60,type,from:from.uid,to:to.uid,value,id:from.id,star:from.star,...extra};
@@ -571,8 +611,8 @@ export function fight(a,b,seed=1,record=true) {
       return {uid,id,star,side,x,y,hp,maxHp,mp,maxMp,shield,...(u.gear?{item:u.gear.id}:{}),
         ...(u.gear2?{item2:u.gear2.id}:{}),...(u.gear3?{item3:u.gear3.id}:{}),
         px:px(cell)+(px(origin)-px(cell))*f, py:y+(row(origin)-y)*f,
-        moving:f>0&&hp>0,stunned:u.stun>tick,boosted:!!(u.bonus.rush&&tick<360)||u.soup>tick||u.song>tick||u.id===10&&u.casts>0||u.empowered>0||u.chargedHits>0,
-        broken:u.broken>tick,painted:u.paint>tick};
+        moving:f>0&&hp>0,stunned:u.stun>tick,boosted:!!(u.bonus.rush&&tick<360)||!!activeRate(u.soup)||!!activeRate(u.song)||u.id===10&&u.casts>0||u.empowered>0||u.chargedHits>0,
+        broken:!!activeRate(u.broken),painted:!!activeRate(u.paint)};
     })});
   }
   function later(delta,fn) {
@@ -627,19 +667,20 @@ export function fight(a,b,seed=1,record=true) {
     }
     // Cards check the actual recipient at impact, including cover changes
     // during flight. Shields do not count toward the health threshold.
-    if(!skill&&u.id===6&&v.broken>tick)amount*=1.2;
-    if(!skill&&u.id===13&&v.hp<=v.maxHp*.45)amount*=1.45;
-    if(!skill&&v.paint>tick) {
-      amount*=1.18;
-      if(u.id===17)charge(u,5);
+    const broken=activeRate(v.broken),paint=activeRate(v.paint);
+    if(!skill&&u.id===6&&broken)amount*=1+u.data.brokenHitPct/100;
+    if(!skill&&u.id===13&&v.hp<=v.maxHp*.45)amount*=1+u.data.finishPct/100;
+    if(!skill&&paint) {
+      amount*=1+paint;
+      if(u.id===17)charge(u,u.data.paintMp);
     }
     const hpBefore=v.hp,shieldBefore=v.shield;
     if(skill&&u.bonus.opener&&v.hp>=v.maxHp*.6)amount*=1+u.bonus.opener;
     // Percentage-of-current-HP damage is never amplified, but shields
     // and spell resistance still mitigate both parts of the same hit.
-    if(skill&&u.id===4)amount+=.30*v.hp;
+    if(skill&&u.id===4)amount+=u.data.hpPct/100*v.hp;
     if(skill&&v.bonus.resist)amount*=1-v.bonus.resist;
-    const armor=v.armor*(v.broken>tick ? 0.5 : 1)*(u.perks.has('pierce') ? 0.35 : 1)*(1-(u.bonus.pierce||0));
+    const armor=v.armor*(1-broken)*(u.perks.has('pierce') ? 0.35 : 1)*(1-(u.bonus.pierce||0));
     const raw=Math.max(1,roundStat(amount*(skill?1:100/(100+armor))));
     let loss=raw,blockedBy;
     while(v.layers.length&&loss>0) {
@@ -691,21 +732,23 @@ export function fight(a,b,seed=1,record=true) {
       v.active=null;
     }
   }
-  function stun(u,v,duration=1.5) {
+  function stun(u,v) {
+    const duration=u.data.stunSeconds;
     if(v.hp<=0) return;
-    v.stun=Math.max(v.stun,tick+duration*60);
+    v.stun=Math.max(v.stun,tick+Math.round(duration*60));
     cancelWindup(v);
     emit('stun',u,v,duration,{duration});
   }
   function resolveSkill(u,targets,flight,interval) {
     const n=u.casts++;
     if(u.bonus.refund)charge(u,u.bonus.refund);
-    const power=u.power*(1+.05*u.echo);
-    const base=u.data.skillBase?.[u.star-1];
+    const d=u.data;
+    const power=u.power*(1+(d.echoPct||0)/100*u.echo);
+    const base=d.base;
     let refunds=0;
     u.echo=0;
     if(u.id===8||u.bonus.empower)u.empowered=2;
-    if(u.id===10) u.atk+=.25*u.baseAtk;
+    if(u.id===10) u.atk+=d.stackPct/100*u.baseAtk;
     // Recharging refreshes the four attacks. The ribbon's two charges
     // remain independent even when both bonuses apply to the same hit.
     if(u.id===12)u.chargedHits=4;
@@ -716,44 +759,43 @@ export function fight(a,b,seed=1,record=true) {
         const hit=amount=>damage(u,v,amount*power,true);
         switch(u.id) {
           case 0:
-            heal(u,v,base*power); v.soup=tick+240;
-            emit('haste',u,v,30,{duration:4,...health(v,v.hp,v.shield)});
+            heal(u,v,base*power); applyRate(v,'soup',d.hastePct);
+            emit('haste',u,v,d.hastePct,{duration:4,...health(v,v.hp,v.shield)});
             break;
           case 1: hit(base); stun(u,v); break;
           case 2:
-            v.song=tick+300;
-            v.songRate=u.concert ? .48 : .4;
-            emit('haste',u,v,u.concert?48:40,{duration:5,...health(v,v.hp,v.shield)});
+            applyRate(v,'song',u.songBonus,5);
+            emit('haste',u,v,u.songBonus,{duration:5,...health(v,v.hp,v.shield)});
             break;
-          case 3: hit(150*1.5**n); break;
+          case 3: hit(base*1.5**n); break;
           case 4:
-            if(v.hp>=v.maxHp*.6)charge(u,18);
+            if(v.hp>=v.maxHp*.6)charge(u,d.refundMp);
             hit(base);
             break;
-          case 5: barrier(u,v,240*power,4); break;
-          case 6: hit(190); v.broken=tick+240; break;
+          case 5: barrier(u,v,base*power,4); break;
+          case 6: hit(base); applyRate(v,'broken',d.breakPct); break;
           case 7: heal(u,v,base*power); break;
           case 8: hit(base); break;
-          case 9: hit(90); stun(u,v); break;
-          case 10: hit(150); break;
+          case 9: hit(base); stun(u,v); break;
+          case 10: hit(base); break;
           case 11:
             hit(base);
-            if(refunds++<3)charge(u,6);
+            if(refunds++<3)charge(u,d.refundMp);
             break;
-          case 12: if(v===u) barrier(u,v,135*power,4); else hit(70); break;
-          case 13: hit(165); break;
-          case 14: barrier(u,v,210*power,4); break;
-          case 15: hit(base*(targets.length===1?1.4:1)); break;
+          case 12: if(v===u) barrier(u,v,d.shieldBase*power,4); else hit(base); break;
+          case 13: hit(base); break;
+          case 14: barrier(u,v,base*power,4); break;
+          case 15: hit(base*(targets.length===1?1+d.singlePct/100:1)); break;
           case 16:
             heal(u,v,base*power);
             if(v!==u){
               const before=v.mp;
-              charge(v,12);
+              charge(v,d.giftMp);
               if(v.mp>before)emit('mana',u,v,v.mp-before);
             }
             break;
-          case 17: hit(base); v.paint=tick+240; break;
-          case 18: hit(base*(v.maxMp>0&&v.mp*2>=v.maxMp?1.5:1)); stun(u,v,1); break;
+          case 17: hit(base); applyRate(v,'paint',d.paintPct); break;
+          case 18: hit(base*(v.maxMp>0&&v.mp*2>=v.maxMp?1+d.burstPct/100:1)); stun(u,v); break;
         }
       });
     }
@@ -832,10 +874,10 @@ export function fight(a,b,seed=1,record=true) {
     const canCast=u.maxMp>0&&u.mp>=u.maxMp;
     const healer=u.id===0||u.id===7||u.id===16;
     const skill=canCast&&(!healer||armies[u.side].some(v=>v.hp>0&&(
-      v.hp<v.maxHp||(u.id===16&&v!==u&&v.mp<v.maxMp&&v.maxMp-v.mp<=12)
+      v.hp<v.maxHp||(u.id===16&&v!==u&&v.mp<v.maxMp&&v.maxMp-v.mp<=d.giftMp)
     )));
     if(!skill&&tick<u.attackReady) return wake(u,Math.min(tick+6,u.attackReady));
-    const haste=u.rate+(u.song>tick ? u.songRate : 0)+(u.soup>tick ? 0.3 : 0)+(tick>=900 ? 0.65 : 0)+(tick<360?u.bonus.rush||0:0);
+    const haste=u.rate+activeRate(u.song)+activeRate(u.soup)+(tick>=900 ? 0.65 : 0)+(tick<360?u.bonus.rush||0:0);
     const speed=skill?1:Math.min(2,haste);
     const windup=Math.round((skill?d.castFrame:d.hitFrame)*2/speed);
     const length=Math.round((skill?d.skillFrames:d.attackFrames)*2/speed);
@@ -884,15 +926,15 @@ export function fight(a,b,seed=1,record=true) {
         u.swings++;
         const crit=rand()<u.crit;
         let multiplier=1;
-        if(u.id===3&&u.swings%3===0)multiplier+=.7;
+        if(u.id===3&&u.swings%3===0)multiplier+=d.thirdPct/100;
         const reaction=u.id===12&&u.swings%2===0;
-        if(reaction)multiplier*=1.4;
+        if(reaction)multiplier*=1+d.reactionPct/100;
         if(u.chargedHits>0){
-          multiplier*=1.3;
+          multiplier*=1+d.chargePct/100;
           u.chargedHits--;
         }
         if(u.empowered){
-          if(u.id===8)multiplier*=1.35;
+          if(u.id===8)multiplier*=1+d.followPct/100;
           multiplier*=1+(u.bonus.empower||0);
           u.empowered--;
         }

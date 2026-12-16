@@ -1,4 +1,4 @@
-import {T,ALL_ITEMS,GEAR_KEYS,MONSTERS,itemById,equipment,combineResult,partnerFor,recipeFor,fight} from './battle.js';
+import {T,ALL_ITEMS,GEAR_KEYS,MONSTERS,itemById,equipment,combineResult,partnerFor,recipeFor,fight,teacherAtStar} from './battle.js';
 import {icon} from './icons.js';
 const info=id=>id<0?MONSTERS[id]:T[id];
 const num=x=>Math.round(x).toLocaleString('ko-KR');
@@ -112,7 +112,7 @@ export function mountLab(root,id,star,u,pos,gear){
   let slots=set(fromBag?equipment(u):gear||presetGear(T[id].recommend));
   const opt=(v,txt,sel,dis=false)=>`<option value="${v}" ${v===sel?'selected':''} ${dis?'disabled':''}>${txt}</option>`;
   function draw(){
-    const t=T[id],preset=presetGear(t.recommend);
+    const t=teacherAtStar(id,star),preset=presetGear(t.recommend);
     const matches=preset.length===slots.filter(Boolean).length&&preset.every(i=>slots.includes(i));
     const alternate=presetGear(t.style==='평타형'?['ink','flash','note']:['quill','marker','lens']);
     const third=matches?alternate:preset;
@@ -141,7 +141,7 @@ export function mountLab(root,id,star,u,pos,gear){
     };
     root.innerHTML=`<nav aria-label="딜러 선택">${dealers.map(v=>`<button data-teacher="${v.id}" aria-pressed="${v.id===id}">${portrait(v.id,v.id===id?star:1)}<span>${v.name}<small>${v.shortRole}</small></span></button>`).join('')}</nav>
       <div class="dm-picks"><strong>${t.name} · ${t.skill}</strong><select data-pick="star" aria-label="별 등급">${[1,2,3].map(n=>opt(n,'★'.repeat(n),star)).join('')}</select><select data-pick="targets" aria-label="표적 수">${[1,3].map(n=>opt(n,'표적 '+n+'개',targets)).join('')}</select></div>
-      <p>${t.passive}</p>
+      <p>${t.desc}<br>${t.passive}</p>
       <div class="dm-slots">${GEAR_KEYS.map((_,i)=>selectSlot(i)).join('')}</div>
       <div class="dm-controls"><span>장비를 바꿔도 경기에는 적용되지 않습니다.</span><button data-set="none">비우기</button><button data-set="preset">추천 조합</button></div>
       ${paired?`<div class="dm-exercise">
@@ -149,7 +149,7 @@ export function mountLab(root,id,star,u,pos,gear){
         <div><span>이상조 평타</span><b>${count(rows[1].attacks)}회 → ${count(paired.attacks)}회</b><b>피해 ${num(rows[1].basic)} → ${num(paired.basic)}</b></div>
       </div>`:''}
       <div class="dm-rows">${rows.map(row).join('')}</div>
-      <p class="dm-note">최대 12초씩 ${trials}회 평균 · 표적당 체력 5,000, 방어력 30 · ${paired?'운동 역학 비교칸은 선택 장비에 해당 조합만 적용':'조합, 연수, 전술 제외'}<br>증감률은 장비가 없을 때와 비교합니다. ${id===4?'이등분은 표적의 체력이 높을수록 피해량이 커집니다.':id===13?'체력이 45% 이하인 적에게는 평타 피해가 45% 더 들어갑니다.':''}
+      <p class="dm-note">최대 12초씩 ${trials}회 평균 · 표적당 체력 5,000, 방어력 30 · ${paired?'운동 역학 비교칸은 선택 장비에 해당 조합만 적용':'조합, 연수, 전술 제외'}<br>증감률은 장비가 없을 때와 비교합니다. ${id===4?'이등분은 표적의 체력이 높을수록 피해량이 커집니다.':id===13?`체력이 45% 이하인 적에게는 평타 피해가 ${t.finishPct}% 더 들어갑니다.`:''}
         표적은 반격하지 않아 방어·회복·아군 지원 효과는 피해량에 반영되지 않습니다.</p>
       <footer><button data-do="unit" data-id="${id}" data-star="${star}">${t.name} 상세 보기</button>
         ${fromBag?`<button data-do="bag" data-id="${pos}">가방으로</button>`:fromReport?'<button data-do="damage">전투 분석으로</button>':'<button data-do="book">전체 도감</button>'}</footer>`;
