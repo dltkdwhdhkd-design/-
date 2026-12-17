@@ -11,6 +11,9 @@ const random=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 const returnCode=()=>String(random()%100000000).padStart(8,'0');
 const clock=()=>performance.now()/1000;
 const seats=Array.from({length:MAX_PLAYERS},(_,i)=>i);
+// These prep commands only touch the student's own visible fields. Rolls
+// and draft choices depend on hidden state and must come from the host.
+const immediate=new Set(['buy','move','sell','xp','lock']);
 const freeSeat=(members,seat)=>seats.includes(seat)&&!members.some(m=>m.seat===seat);
 // Use the exact same projection to decide who needs an update and to
 // construct the public rows. A private shop purchase can also cause a merge.
@@ -39,6 +42,7 @@ export class Session {
     this.members=[];this.me=mode==='solo'?0:-1;this.match=null;this.rate=1;this.roundTime=50;this.fill=true;
     this.code='';this.detail='';this.status='';this.epoch=0;this.paused=false;
     this.shopPending=new Map();
+    this.inputs=new Map();
     this.nextReceipt=0;
     if(mode==='host')this.timeline=random();
     this.tick=setInterval(()=>this.advance(),120);
@@ -104,6 +108,7 @@ export class Session {
       this.backup=setInterval(()=>saveHost(this),3000);
     }else{
       Object.assign(this.room,{name,ticket,freshSeat:!!pin});
+      this.room.awaitingInput=()=>this.inputs.size>0;
       this.room.join(this.code);
     }
   }
@@ -173,7 +178,7 @@ export class Session {
     if(data.op==='act'){
       const receipt=Number.isSafeInteger(data.receipt)?data.receipt:undefined;
       if(!this.match||data.round!==this.match.round||data.epoch!==this.epoch||data.phase!==this.match.phase){
-        if(receipt)this.room.send(key,{op:'error',msg:'준비 시간이 끝나 상점 요청을 처리하지 못했어요.',receipt});
+        if(receipt)this.room.send(key,{op:'error',msg:'준비 시간이 끝나 요청을 처리하지 못했어요.',receipt});
         return;
       }
       const error=this.perform(idx,data.cmd,receipt);
@@ -192,16 +197,43 @@ export class Session {
     this.collecting=null;
     if(batch&&(batch.all||batch.effects.size))this.publish(batch);
   }
-  clearShop(receipt){
-    let dirty=false;
-    for(const [slot,pending] of this.shopPending){
-      if(receipt!==undefined&&pending.receipt!==receipt)continue;
-      clearTimeout(pending.timer);
-      this.shopPending.delete(slot);
+  // Never mutate the host snapshot. Delta frames may reuse the same row.
+  get view(){return this.projection||this.match}
+  copyView(g){
+    const players=g.players.slice();
+    players[this.me]=structuredClone(players[this.me]);
+    return {...g,players};
+  }
+  rebase(){
+    this.projection=null;
+    for(const {cmd} of this.inputs.values()){
+      if(!cmd)continue;
+      this.projection??=this.copyView(this.match);
+      // A rejected earlier purchase can invalidate a dependent move.
+      // action checks its original targets. Replay locally, never resend.
+      action(this.projection,this.me,cmd);
+    }
+  }
+  clearInputs(receipt){
+    let dirty=false,shop=false;
+    for(const [id,order] of this.inputs){
+      if(receipt!==undefined&&receipt!==id)continue;
+      clearTimeout(order.timer);
+      this.inputs.delete(id);
+      if(order.slot!==undefined){
+        this.shopPending.delete(order.slot);
+        shop=true;
+      }
       dirty=true;
     }
-    if(dirty&&!this.closed)this.onShopPending?.();
+    if(shop&&!this.closed)this.onShopPending?.();
     return dirty;
+  }
+  rollback(receipt){
+    if(!this.clearInputs(receipt))return false;
+    this.rebase();
+    this.change('state');
+    return true;
   }
   receive(d){
     if(d.op==='reject'||d.op==='closed'){
@@ -213,14 +245,14 @@ export class Session {
     if(d.op==='error'){
       if(!this.match)this.change('lobby');
       // Older hosts omit receipt IDs even for a failed shop action.
-      if(d.receipt!==undefined||!this.hasReceipts)this.clearShop(d.receipt);
+      if(d.receipt!==undefined||!this.hasReceipts)this.rollback(d.receipt);
       this.notify(String(d.msg).slice(0,90));return
     }
     if(d.op!=='state'||!Array.isArray(d.members)||!d.members[d.me])return;
     // Delayed updates must not rewind playback or the preparation timer.
     // A restored host starts a fresh clock from the saved checkpoint.
     const first=!this.match;
-    const sameClock=!first&&d.g&&this.timeline===d.timeline&&this.epoch===d.epoch&&
+    const sameClock=!first&&d.g&&this.me===d.me&&this.timeline===d.timeline&&this.epoch===d.epoch&&
       this.match.round===d.g.round&&this.match.phase===d.g.phase;
     const elapsed=Math.max(sameClock?this.elapsed():0,d.elapsed||0);
     this.timeline=d.timeline;
@@ -232,20 +264,24 @@ export class Session {
     const pending=this.pendingChoice,returning=this.rejoining;
     this.rejoining=false;
     let fx=d.fx;
+    const shown=new Set();
     if(!sameClock||returning){
-      if(this.clearShop()&&returning)this.notify('재접속했어요. 상점과 보유 골드를 확인해 주세요.',false);
-    }else if(this.shopPending.size){
+      this.hasReceipts=d.receipts===1;
+      if(this.clearInputs()&&returning)this.notify('재접속했어요. 배치와 보유 골드를 확인해 주세요.',false);
+    }else if(this.inputs.size){
       for(const event of [...(fx?.earlier||[]),fx]){
         if(event?.receipt!==undefined){
           this.hasReceipts=true;
-          this.clearShop(event.receipt);
-        }else if(event?.key==='roll')this.clearShop();
+          if(this.inputs.get(event.receipt)?.cmd)shown.add(event.receipt);
+          this.clearInputs(event.receipt);
+        }else if(event?.key==='roll'&&!this.hasReceipts)this.clearInputs();
       }
       // Also reconcile against a full snapshot after a missed receipt.
       for(const [slot,order] of this.shopPending){
-        if(slot!=='roll'&&d.g.players[d.me].shop[slot]!==order.unit)this.clearShop(order.receipt);
+        if(slot!=='roll'&&d.g.players[d.me].shop[slot]!==order.unit)this.clearInputs(order.receipt);
       }
     }
+    this.rebase();
     if(pending){
       const same=pending.epoch===d.epoch&&pending.round===d.g?.round&&pending.phase===d.g?.phase;
       if(!same||!available(d.g,d.me,pending.cmd)){
@@ -255,7 +291,7 @@ export class Session {
         if(same&&!fx&&pending.phase==='prep')fx={key:pending.cmd.type};
       }
     }
-    this.change(!d.g?'lobby':first?'start':'state',fx);
+    this.change(!d.g?'lobby':first?'start':'state',fx,shown);
     if(returning&&this.pendingChoice)this.room.send('host',this.pendingChoice);
   }
   sync(fx,privateOnly=false){
@@ -274,7 +310,7 @@ export class Session {
   publish({all,effects}){
     if(this.room&&this.mode==='host'){
       const members=this.members.map(({name,active,seat})=>({name,active,seat}));
-      const packet={op:'state',members,epoch:this.epoch,timeline:this.timeline,rate:this.rate,total:this.total,elapsed:this.elapsed(),
+      const packet={op:'state',receipts:1,members,epoch:this.epoch,timeline:this.timeline,rate:this.rate,total:this.total,elapsed:this.elapsed(),
         roundTime:this.roundTime,fill:this.fill};
       this.members.forEach((m,i)=>{
         if(!m.active||!all&&!effects.has(i))return;
@@ -337,14 +373,16 @@ export class Session {
   command(cmd){
     if(this.mode==='host'||!this.match||this.paused)return;
     if(this.mode==='guest'){
-      const shop=this.room.relay&&this.match.phase==='prep'&&['buy','roll'].includes(cmd.type);
+      const online=this.room.relay&&this.match.phase==='prep';
+      const shop=online&&['buy','roll'].includes(cmd.type);
+      const predict=online&&this.hasReceipts&&immediate.has(cmd.type);
       const slot=cmd.type==='roll'?'roll':cmd.i;
       if(shop){
         if(this.shopPending.has(slot))return;
         if(this.shopPending.has('roll'))return this.notify('새 카드가 도착하면 골라 주세요.',false);
       }
       if(this.match.phase==='prep'){
-        let p=this.match.players[this.me];
+        let p=this.view.players[this.me];
         // A reroll after rapid purchases expects the purchased slots to
         // be empty. Refuse the reroll if any of those purchases failed.
         if(shop&&slot==='roll'&&this.shopPending.size)
@@ -353,19 +391,34 @@ export class Session {
         if(expected!==undefined)cmd={...cmd,expected};
       }
       const packet={op:'act',round:this.match.round,phase:this.match.phase,epoch:this.epoch,cmd};
-      if(shop){
+      let next;
+      if(predict){
+        next=this.copyView(this.view);
+        const error=action(next,this.me,cmd);
+        if(error)return this.notify(error);
+      }
+      if(shop||predict){
         const receipt=packet.receipt=++this.nextReceipt;
-        const unit=this.match.players[this.me].shop[slot];
         const timer=setTimeout(()=>{
-          if(this.clearShop(receipt))this.notify('응답이 늦어요. 영입 결과와 골드를 확인해 주세요.',false);
+          if(this.rollback(receipt))this.notify('응답이 늦어요. 배치와 보유 골드를 확인해 주세요.',false);
         },11000);
-        this.shopPending.set(slot,{receipt,unit,timer});
-        this.onShopPending?.();
+        const order={receipt,timer,cmd:predict?cmd:null};
+        this.inputs.set(receipt,order);
+        if(shop){
+          order.slot=slot;
+          order.unit=this.match.players[this.me].shop[slot];
+          this.shopPending.set(slot,order);
+        }
       }
       if(available(this.match,this.me,cmd))this.pendingChoice=packet;
       if(!this.room.send('host',packet)&&this.pendingChoice!==packet){
-        if(shop)this.clearShop(packet.receipt);
+        if(packet.receipt)this.clearInputs(packet.receipt);
         this.notify('방장에게 다시 연결하고 있습니다.');
+      }else if(this.inputs.has(packet.receipt)){
+        if(next){
+          this.projection=next;
+          this.change('preview',cmd.type);
+        }else if(shop)this.onShopPending?.();
       }
     }else {
       const e=this.perform(0,cmd);if(e)this.notify(e);
@@ -452,7 +505,8 @@ export class Session {
   }
   destroy(){
     this.closed=true;clearInterval(this.tick);clearInterval(this.backup);
-    this.clearShop();
+    this.clearInputs();
+    this.projection=null;
     if(this.mode==='host'){
       if(this.room?.failure==='network'||this.hostResume)releaseHost(this);else clearHost(this);
     }

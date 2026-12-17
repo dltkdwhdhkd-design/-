@@ -36,7 +36,7 @@ const priority={
 };
 
 function matchup(s){
-  const g=s.match,me=s.me,self=g.players[me];
+  const g=s.view??s.match,me=s.me,self=g.players[me];
   const duel=g.pairs.find(p=>p.a===me||(!p.ghost&&p.b===me));
   const rival=duel&&(duel.a===me?duel.b:duel.a);
   const pve=g.pve||rival===-1;
@@ -205,7 +205,7 @@ export function strategy(session){
       all('[data-at]').forEach(b=>b.classList.toggle('tc-inspect',Number(b.dataset.at)===local));
     };
     function refresh(){
-      const now=session.match;
+      const now=session.view??session.match;
       if(!now||now.phase!=='prep')return;
       const {self,enemy,name}=matchup(session);
       const key=JSON.stringify([name,self.board,self.perks,self.hp,self.tactic,self.ready,enemy?.board,enemy?.perks,enemy?.hp,enemy?.tactic]);

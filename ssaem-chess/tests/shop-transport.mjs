@@ -35,6 +35,17 @@ try{
   assert.equal(calls[1].msgs[0].data[1].cmd.i,0);
   assert(r.delay<=70);
 
+  // Compacted snapshots and full snapshots must both let the session
+  // remove receipts before deciding whether to finish rapid polling.
+  const pending=new Set([1,2]);
+  r.room.awaitingInput=()=>pending.size>0;
+  r.room.onData=(_,d)=>pending.delete(d.fx.receipt);
+  const windowEnd=r.interactiveUntil;
+  r.read({seq:13,from:'host',data:[tab,{op:'state',g:{players:[]},rev:'a',fx:{receipt:1}}]});
+  assert.equal(r.interactiveUntil,windowEnd);
+  r.read({seq:14,from:'host',data:[tab,{op:'delta',base:'a',rev:'b',changes:[],fx:{receipt:2}}]});
+  assert.equal(r.interactiveUntil,0);
+
   // Never preempt an unconfirmed write. A 5 s timeout used to reset the
   // tab and erase both the write and the second click waiting behind it.
   const g=link(),sends=[];
@@ -70,8 +81,8 @@ try{
   assert.deepEqual(sends.at(-1).msgs,[]);
 }finally{globalThis.fetch=oldFetch}
 
-// The wallet only changes once the host approves. Rejects must free the
-// right buttons, even if a different purchase succeeds in the same batch.
+// The private view can get ahead of the host. Simulate a stale balance to
+// force a rejection alongside another successful purchase in one batch.
 const {host,peers:[guest],teardown,errors}=classroom(['연습1','연습2']);
 try{
   const q=[],send=guest.room.send;
@@ -82,13 +93,18 @@ try{
   const roll=()=>guest.command({type:'roll'});
   host.match=create(['연습1','연습2'],568,false,false);
   host.setClock(60);
-  const p=host.match.players[0];p.gold=3;
+  const p=host.match.players[0];p.gold=6;
   host.sync();
+  p.gold=3;
   click(0);click(0);click(1);
   assert.equal(q.length,2);
   assert.equal(guest.shopPending.size,2);
-  assert.equal(guest.match.players[guest.me].gold,3);
+  assert.equal(guest.match.players[guest.me].gold,6);
+  assert.equal(guest.view.players[guest.me].gold,0);
   drain();
+  assert.equal(guest.view,guest.match);
+  assert.equal(guest.view.players[guest.me].gold,0);
+  assert.equal(guest.view.players[guest.me].shop[1],p.shop[1]);
   assert.equal(guest.shopPending.size,0);
   assert.match(errors.pop(),/3골드/);
   assert.equal(p.gold,0);
@@ -102,7 +118,9 @@ try{
   assert.equal(p.gold,3);
   assert(p.shop.every(Number.isInteger));
   assert.deepEqual(errors,[]);
-  p.bench.fill({id:18,star:3});host.sync();
+  // The host fills the bench after the last visible snapshot. Reject
+  // both this buy and the roll that depended on its now-empty slot.
+  p.bench.fill({id:18,star:3});
   click(2);roll();drain();
   assert.equal(errors.length,2);
   assert.equal(p.gold,3);

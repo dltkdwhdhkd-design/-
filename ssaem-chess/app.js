@@ -42,7 +42,7 @@ const report=new Report($('report'));
 let lastDamage=null,replayRound=0,records=[],fixture=null;
 const analysisBtn=()=>lastDamage?block('damage',lastDamage.round+'R 전투 분석','analyze'):'';
 let session=null,modal='',selected=-1,hand=null,lastPhase='',replay=null,watch=-1,silent=false,toastId=0,prevSeconds=0;
-const game=()=>session?.match;
+const game=()=>session?.view;
 const observing=()=>session?.mode==='host';
 const graphicsLabels={auto:'자동',light:'가벼운 3D',low:'저사양 모드',high:'고화질 3D'};
 let graphics='auto',graphicsFor=null;
@@ -356,7 +356,7 @@ function lobby(){
   $('modal').scrollTop=scroll;
   if(host)$('fill').onchange=e=>{s.fill=e.target.checked;s.sync()};
 }
-function changed(kind,fx){
+function changed(kind,fx,shown){
   if(kind==='leave'){
     const s=session,code=s?.code,failed=s?.rejection||s?.room?.failure==='network';
     leave(failed?'':fx);
@@ -364,8 +364,20 @@ function changed(kind,fx){
     return;
   }
   if(!game())return lobby();
+  if(kind==='preview'){
+    selected=-1;
+    sound.ui(fx);
+    render();
+    return;
+  }
+  let refresh=false;
   if(fx)for(const effect of [...(fx.earlier||[]),fx]){
     const fx=effect;
+    // A late acknowledgement must not deselect the next piece or play
+    // the input sound twice. Only the host confirms a promotion.
+    const previewed=shown?.has(fx.receipt);
+    if(previewed&&!fx.up)continue;
+    if(!previewed)refresh=true;
     const gear=fx.key==='equip'||fx.key==='unequip';
     sound.ui(fx.key==='income'||fx.fused?'perk':fx.key);
     if(fx.fused){
@@ -374,12 +386,12 @@ function changed(kind,fx){
       if(result?.parts)notify(T[fx.wearer].name+' · '+result.name+' 완성!',false);
       if(modal==='bag')$('modal').scrollTop=0;
     }
-    if(!gear)selected=-1;
+    if(!gear&&!previewed)selected=-1;
     if(fx.up)notify('★'.repeat(fx.up)+' '+T[fx.id].name+' 승급!',false);
     if((fx.key==='income'||fx.key==='perk')&&modal===fx.key)closeModal();
     if(gear&&modal==='bag')openBag(bagTarget);
   }
-  render(!!fx);
+  render(refresh);
   trackTab();
   if(session.mode==='solo')storePractice(session,records);
 }
@@ -479,9 +491,10 @@ function recap(round){
 }
 // A response can arrive between pointerdown and click. Keep the button for
 // every unchanged offer, even when the student's gold or upgrade hints change.
-function shopRows(id,rows){
+function patchRows(id,rows){
   const el=$(id);
   el._markup=null;
+  while(el.children.length>rows.length)el.lastElementChild.remove();
   rows.forEach((markup,i)=>{
     const old=el.children[i];
     if(old?._row===markup)return;
@@ -525,12 +538,12 @@ function updateShop(){
   const xp=XP[p.level],empty=p.shop.every(id=>id==null);
   const key=p.level+'/'+p.board.map(u=>u?.id).join(',');
   if(key!==hintKey){hintKey=key;hints.clear()}
-  shopRows('wallet',['<div class="level"><b>Lv. '+Number(p.level)+' &nbsp;<small>'+(xp?Number(p.xp)+' / '+xp:'MAX')+'</small></b><div class="track"><i style="width:'+(xp?100*p.xp/xp:100)+'%"></i></div></div>',
+  patchRows('wallet',['<div class="level"><b>Lv. '+Number(p.level)+' &nbsp;<small>'+(xp?Number(p.xp)+' / '+xp:'MAX')+'</small></b><div class="track"><i style="width:'+(xp?100*p.xp/xp:100)+'%"></i></div></div>',
     '<div class="budget">'+btn('funds','<strong><i class="coin"></i>'+Number(p.gold)+'</strong>','funds','title="다음 라운드 수입 보기" aria-label="보유 '+Number(p.gold)+'골드 · 수입 보기"')+
     btn('lock',icon(p.locked?'lock':'unlock'),p.locked?'held':'',(!p.locked&&empty?'disabled':dis)+' aria-pressed="'+p.locked+'" aria-label="상점 전체 잠금" title="'+(p.locked?'전체 잠금 해제':'한 라운드 동안 전체 잠금')+'"')+'</div>',
     btn('xp',icon('xp')+'경험치 '+price(4),'xp',dis+(xp?'':' disabled')+' title="경험치 4 구매"'),
     btn('roll',icon('roll')+'새로고침 '+(p.freeRolls?'<em>무료</em>':price(2)),'',dis)]);
-  shopRows('cards',p.shop.map((id,i)=>{
+  patchRows('cards',p.shop.map((id,i)=>{
     if(id==null)return '<div class="empty"><img src="art/crest.svg" alt="영입 완료"></div>';
     const t=T[id],num=owned.filter(u=>u.id===id&&u.star===1).length,up=num===2,poor=p.gold<3;
     if(!num&&!hints.has(id))hints.set(id,shopHint(p,id));
@@ -760,10 +773,10 @@ function render(ownAction=false){
     html('wallet','');html('cards','');
     return refreshBoard();
   }
-  html('bench',p.bench.map((u,i)=>btn('seat',u?'<img src="'+artUrl(u.id,u.star)+'" alt="'+T[u.id].name+'"><span class="stars">'+'★'.repeat(u.star)+'</span><span class="sname">'+T[u.id].name+'</span>'+badge(u.item,u.item2,u.item3):i+1,
-    'seat '+(u?'used':''),'data-slot="'+(i+28)+'" aria-label="대기석 '+(i+1)+(u?' '+T[u.id].name:'')+'" style="'+(u?colors(T[u.id]):'')+'"')).join(''));
+  patchRows('bench',p.bench.map((u,i)=>btn('seat',u?'<img src="'+artUrl(u.id,u.star)+'" alt="'+T[u.id].name+'"><span class="stars">'+'★'.repeat(u.star)+'</span><span class="sname">'+T[u.id].name+'</span>'+badge(u.item,u.item2,u.item3):i+1,
+    'seat '+(u?'used':''),'data-slot="'+(i+28)+'" aria-label="대기석 '+(i+1)+(u?' '+T[u.id].name:'')+'" style="'+(u?colors(T[u.id]):'')+'"')));
   html('vs',planBar(s));
-  refreshBoard();updateShop();
+  refreshBoard(hand?.hover);updateShop();
 }
 const bar=$('bar');
 bar.style.transformOrigin='left';

@@ -129,11 +129,13 @@ export class Relay {
       }
       if(body?.op==='state'){
         this.snapshot=body.rev?body:null;
-        if(body.fx)this.interactiveUntil=0;
         this.confirmed=true;this.ready();
       }
     }
     if(body&&typeof body==='object')this.room.onData(from,body);
+    // A purchase reply can arrive while a later move or reroll still
+    // needs a response. Keep the existing short poll window until then.
+    if(!this.host&&body?.op==='state'&&body.fx&&!this.room.awaitingInput?.())this.interactiveUntil=0;
   }
   async post(op,msgs=[],closing=false){
     const {id,key,rid,after}=this;
