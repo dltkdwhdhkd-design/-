@@ -1633,9 +1633,53 @@ function finalBlow(c,p,d,s){
   }
   c.restore();
 }
+const gearColors={sweep:'#ffa95a',split:'#68e1ff',discharge:'#b1a1ff',echoHit:'#ef93ff'};
+// Only one ground effect per sweep or discharge. Bolts use their actual flight time.
+function gearFX(c,e,d,a,b,s){
+  const col=gearColors[e.kind],x=b.x,y=b.cy;
+  if(!col||d>=(e.flight||0)+.32)return;
+  c.save();
+  if(e.flight){
+    const t=clamp(d/e.flight),trail=max(0,t-.4),bend=(x<a.x?-1:1)*s*.34;
+    const X=lerp(a.x,x,t)+bend*sin(t*Math.PI),Y=lerp(a.cy,y,t)-s*.28*sin(t*Math.PI);
+    const tx=lerp(a.x,x,trail)+bend*sin(trail*Math.PI),ty=lerp(a.cy,y,trail)-s*.28*sin(trail*Math.PI);
+    c.globalAlpha*=clamp(1-(d-e.flight)*6);
+    path(c,[tx,ty,X,Y],col,null,s*.052);
+    path(c,[tx,ty,X,Y],cream,null,s*.016);
+    glow(c,X,Y,s*.20,col,.8);
+    if(e.kind==='echoHit')star(c,X,Y,s*.14,4,cream,col,s*.025);
+    else{
+      c.translate(X,Y);c.rotate(Math.atan2(Y-ty,X-tx));
+      path(c,[s*.12,0,-s*.07,-s*.063,-s*.035,0,-s*.07,s*.063],col,cream,s*.014,true);
+    }
+  }else{
+    const t=clamp(d/.32),r=s*(.28+.85*ease(t));
+    c.globalAlpha*=(1-t)*.96;
+    c.translate(x,y);c.scale(1,.63);
+    if(e.kind==='sweep'){
+      c.rotate(t*3);
+      for(let j=0;j<2;j++){
+        c.rotate(Math.PI);
+        c.beginPath();c.arc(0,0,r,-1.42,1.06);
+        c.arc(0,0,r*.87,1.06,-1.42,true);c.closePath();
+        paint(c,cream,col,s*.014);
+      }
+    }else{
+      const pts=[];
+      for(let j=0;j<=36;j++){
+        const angle=j*tau/36,radius=r*(1+.12*sin(j*2.97+t*11));
+        pts.push(radius*cos(angle),radius*sin(angle));
+      }
+      path(c,pts,col,null,s*.081,true);
+      path(c,pts,cream,null,s*.022,true);
+    }
+  }
+  c.restore();
+}
 const notices={crane:'스킬 방어',silence:'침묵',slow:'공속 감소',resist:'제어 방어',cleanse:'정화',leap:'기습'};
 function pop(c,e,d,m,s,labels){
   const a=m[e.from],b=m[e.to];if(!b||!a)return;
+  if(e.type==='gear')return gearFX(c,e,d,a,b,s);
   const x=b.x,y=b.cy;
   if(e.type==='counter'&&d<.38){
     c.save();
@@ -1672,10 +1716,11 @@ function pop(c,e,d,m,s,labels){
   if(amt<1){
     c.save();c.globalAlpha*=featured?1:e.skill?.89:.72;
     if(e.type==='hit'){
-      strikeFX(c,a,b,e,d,s*(featured?1:e.skill?.89:.69));
+      if(gearColors[e.kind])glow(c,x,y,s*.32,gearColors[e.kind],1-amt);
+      else strikeFX(c,a,b,e,d,s*(featured?1:e.skill?.89:.69));
       c.globalAlpha*=1-amt;
       if(b.u.painted&&!e.skill&&!block&&e.id!==17)paintSplash(c,x,y,s*.29*ease(amt),amt);
-      if(!e.skill&&!e.crit&&!block)burst(c,x,y,e.id,amt,s*.78,false,false);
+      if(!e.skill&&!e.crit&&!block&&!gearColors[e.kind])burst(c,x,y,e.id,amt,s*.78,false,false);
       if(e.blocked&&b.u.shield===0)shattered(c,x,y,s,amt);
     }else if(dodge){
       c.globalAlpha*=1-amt;
@@ -1694,7 +1739,7 @@ function pop(c,e,d,m,s,labels){
   }
   const amount=dodge?0:Math.round(e.type==='hit'?hpLoss(e):e.value);
   const label=dodge?'회피':block?'방어':(e.type==='heal'?'+':e.type==='shield'?'◇':'−')+amount+(e.crit?'!':'');
-  const color=dodge||block?silver:support?col:e.crit?gold:e.reaction?'#91f5ff':b.foe?'#fff9e1':'#ff9082';
+  const color=dodge||block?silver:support?col:gearColors[e.kind]||(e.crit?gold:e.reaction?'#91f5ff':b.foe?'#fff9e1':'#ff9082');
   const size=(featured?1.32:boosted?1.01:.94)*min(20,max(11,s*.222))*(1+.16*sin(amt*Math.PI));
   const side=b.x>a.x?1:-1;
   labels.push({

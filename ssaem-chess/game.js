@@ -215,9 +215,11 @@ function collect(g,t){
 }
 
 function gearFit(item,unit) {
-  const {recommend,upgrade,role,style,job}=T[unit.id];
+  const {recommend,upgrade,role,style,job,range}=T[unit.id];
   if (item===upgrade) return 10;
   // Scores above the three recommended base items also mark worthwhile crafts.
+  if (item==='fork') return style==='평타형' ? 9 : job==='hybrid' ? 7 : 2;
+  if (item==='resonance') return job==='tank'||job==='support'||job==='rangedSkill' ? 8 : isFront(unit)||job==='hybrid' ? 7 : 2;
   if (item==='fortress'||item==='rescue') return job==='tank' ? 8 : isFront(unit) ? 7 : 2;
   if (item==='ace'||item==='swift'||item==='siphon') return style==='평타형' ? 8 : job==='hybrid' ? 7 : 2;
   if (item==='tempo') return job==='hybrid' ? 8 : style==='평타형' ? 7 : 2;
@@ -228,6 +230,9 @@ function gearFit(item,unit) {
   const rank=recommend.indexOf(item);
   if (rank>=0) return 6-rank;
   // Fallbacks stay below all three personal recommendations.
+  if (item==='sweep'||item==='split') return (item==='sweep')===(range===1) ? (style==='평타형'?3:2) : 1;
+  if (item==='coil') return job==='tank' ? 3 : isFront(unit) ? 2 : 0;
+  if (item==='echo') return style==='스킬형'||role==='지원' ? 3 : 1;
   if (['flask','ruler','bell','quill','marker','watch','lens','ribbon'].includes(item))
     return style==='평타형' ? 3 : role==='돌격'||job==='hybrid' ? 2 : 1;
   if (item==='prism') return style==='스킬형' ? 3 : role==='사격'||role==='돌격' ? 2 : 0;

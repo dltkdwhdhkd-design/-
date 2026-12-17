@@ -3,6 +3,7 @@ import {monster} from './arena.js';
 import {icon} from './icons.js';
 import {enemyOrder} from './tactics.js';
 
+const gearHits={sweep:'회전 타격',split:'추가 사격',echoHit:'메아리',discharge:'방전'};
 const names=['왼쪽','중앙','오른쪽'],plans={focus:'집중 공격',flank:'후방 침투',charge:'돌격',cover:'호위'};
 const tactic=t=>t?names[t.lane]+' '+plans[t.plan]:'기본 전투';
 const info=u=>u.id<0?MONSTERS[u.id]:T[u.id];
@@ -92,7 +93,7 @@ export class Report{
       if(e.type==='hit'){
         const dealt=Math.max(0,e.hpBefore-e.hpAfter);a.damage+=dealt;
         if(e.covered!=null)this.blocks++;
-        const kind=e.covered!=null?'호위':e.skill?info(this.units[e.from]).skill:e.crit?'치명타':'평타';
+        const kind=gearHits[e.kind]||(e.covered!=null?'호위':e.skill?info(this.units[e.from]).skill:e.crit?'치명타':'평타');
         log(e,kind+' → '+target,dealt?'−'+count(dealt):'막음',e.skill||e.crit?'keyhit':'');
       }else if(e.type==='death'){
         b.hp=0;log(e,target+' 격파','퇴장','keyhit');

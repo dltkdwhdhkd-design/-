@@ -25,7 +25,7 @@ function inventory(p){
   return gear.sort();
 }
 assert.deepEqual(GEAR_KEYS,['item','item2','item3']);
-assert.equal(new Set(ids).size,20);
+assert.equal(new Set(ids).size,24);
 const draws=new Set();
 for(let seed=1;seed<=72;seed++){
   const g=create(['가','나'],seed,false,true);
@@ -41,7 +41,7 @@ assert.deepEqual([...draws].sort(),ids.slice().sort());
 }
 
 // A single item is always in the first slot. Test every ordered pair,
-// including both orders of the ten recipes.
+// including both orders of the twelve recipes.
 let pairs=0;
 for(const a of ids)for(const b of ids){
   if(a===b)continue;
@@ -84,7 +84,7 @@ for(const a of ids)for(const b of ids){
   ok(g,{type:'sell',i:28});
   assert.deepEqual(p.items.slice().sort(),original);
 }
-assert.equal(pairs,20);
+assert.equal(pairs,24);
 // Every ordering of three different items, from the first empty slot to
 // replacement, compaction, a bench transfer and sale. No position is special.
 let permutations=0,fusions=0;
@@ -126,8 +126,8 @@ for(const a of ids)for(const b of ids)for(const c of ids){
   ok(g,{type:'sell',i:28});
   assert.deepEqual(p.items.slice().sort(),original);
 }
-assert.equal(permutations,6840);
-assert.equal(fusions,1080); // 10 recipes × 18 other items × 6 orderings
+assert.equal(permutations,12144);
+assert.equal(fusions,1584); // 12 recipes × 22 other items × 6 orderings
 {
   const g=newGame(),p=g.players[0];
   p.board[3]={id:3,star:2,item:'quill',item2:'marker',item3:'flask'};
@@ -315,4 +315,4 @@ for(const third of ids){
     else delete globalThis.localStorage;
   }
 }
-console.log('장비 20종의 6,840가지 배치, 이중 승급, 회전판, 몬스터 보상, 선생님 19명 AI 장비 검증 완료');
+console.log('장비 24종의 12,144가지 배치, 이중 승급, 회전판, 몬스터 보상, 선생님 19명 AI 장비 검증 완료');

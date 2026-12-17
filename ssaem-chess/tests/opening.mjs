@@ -30,7 +30,7 @@ const round=g=>{ startBattle(g); finishBattle(g); nextRound(g); };
 
 assert.equal(TRAITS.length,19);
 assert.deepEqual(traits(T.map(t=>({id:t.id,item:'lunch'}))),TRAITS.map(t=>t.max));
-assert.equal(ITEMS.length,20);
+assert.equal(ITEMS.length,24);
 assert.equal(INCOME_BUFFS.length,3);
 for(const t of ITEMS) assert.equal(itemById(t.id),t);
 for(const b of INCOME_BUFFS) assert.equal(buffById(b.id),b);
@@ -407,4 +407,4 @@ for(let season=0;season<30;season++){
   assert.equal(g.players[g.winner].rank,1);
   rounds+=g.round;
 }
-console.log('회전판, 상점 잠금, 수입 3종, 장비 20종, 8인 세션, 봇 30시즌 검증 완료. 평균 라운드',rounds/30);
+console.log('회전판, 상점 잠금, 수입 3종, 장비 24종, 8인 세션, 봇 30시즌 검증 완료. 평균 라운드',rounds/30);

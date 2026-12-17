@@ -4,8 +4,8 @@ import {create} from '../game.js';
 import {damageSummary,practice,analysisView,mountLab} from '../damage.js';
 import {Session} from '../session.js';
 
-assert.equal(ITEMS.length,20);
-assert.equal(ALL_ITEMS.length,30);
+assert.equal(ITEMS.length,24);
+assert.equal(ALL_ITEMS.length,36);
 assert.equal(T.filter(t=>t.style).length,12);
 assert.equal(GEAR_KEYS.length,3);
 let contacts=0,scenarios=0;

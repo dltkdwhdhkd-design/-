@@ -19,7 +19,7 @@ const recipes={
   fortress:['lunch','cover'],ace:['marker','lens'],swift:['watch','quill'],
   spectrum:['ink','note'],council:['badge','flag'],rescue:['mat','kit'],
   siphon:['ruler','flask'],tempo:['bell','ribbon'],halo:['charm','prism'],
-  scholar:['flash','memo']
+  scholar:['flash','memo'],fork:['sweep','split'],resonance:['coil','echo']
 };
 const pairs=new Map();
 for(const [id,[a,b]] of Object.entries(recipes)){
@@ -27,9 +27,9 @@ for(const [id,[a,b]] of Object.entries(recipes)){
   pairs.set(a+'+'+b,id);
   pairs.set(b+'+'+a,id);
 }
-assert.equal(ITEMS.length,20);
-assert.equal(ADVANCED_ITEMS.length,10);
-assert.equal(new Set(ALL_ITEMS.map(x=>x.id)).size,30);
+assert.equal(ITEMS.length,24);
+assert.equal(ADVANCED_ITEMS.length,12);
+assert.equal(new Set(ALL_ITEMS.map(x=>x.id)).size,36);
 assert.deepEqual(ADVANCED_ITEMS.flatMap(x=>x.parts).sort(),ITEMS.map(x=>x.id).sort());
 
 // Try every ordered pair through the actual equip command. Never trust a
@@ -51,7 +51,7 @@ for(const {id:a} of ALL_ITEMS)for(const {id:b} of ALL_ITEMS){
   assert.deepEqual(p.items,['mat']);
   assert.equal(p.gold,0);
 }
-assert.equal(upgrades,20);
+assert.equal(upgrades,24);
 
 // No fourth slot is needed. A match upgrades its own slot in either order,
 // on the board and on the bench, leaving even a full loadout intact.
@@ -260,4 +260,4 @@ const events=(f,kind,owner=0)=>f.events.filter(e=>e.from===owner&&e.type===kind)
   assert.equal(previewBoard(p)[3].mpGain,T[1].mpGain+5);
   assert.equal(r.frames.find(x=>x.t>=cast.t+cast.delay-.0001).units[0].mp,15);
 }
-console.log('장비 30종 900쌍, 지정 조합 10개 양방향 자동 승급, 3칸, 회전판, 중복 요청, 저장·복원, 선생님 19명 AI 및 신규 장비 5종 실전 효과 검증 완료');
+console.log('장비 36종 1,296쌍, 지정 조합 12개 양방향 자동 승급, 3칸, 회전판, 중복 요청, 저장·복원, 선생님 19명 AI 및 신규 장비 5종 실전 효과 검증 완료');

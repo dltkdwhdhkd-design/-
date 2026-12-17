@@ -1,4 +1,4 @@
-import {T,ALL_ITEMS,GEAR_KEYS,MONSTERS,itemById,equipment,combineResult,partnerFor,recipeFor,fight,teacherAtStar} from './battle.js';
+import {T,ALL_ITEMS,GEAR_KEYS,MONSTERS,itemById,equipment,combineResult,partnerFor,gearDescription,recipeFor,fight,teacherAtStar} from './battle.js';
 import {icon} from './icons.js';
 const info=id=>id<0?MONSTERS[id]:T[id];
 const num=x=>Math.round(x).toLocaleString('ko-KR');
@@ -13,7 +13,7 @@ export function damageSummary(replay,side,round,spectating=false){
   const units=replay.frames[0].units.map(u=>({
     side:u.side,id:u.id,star:u.star,gear:equipment(u),basic:0,skill:0,casts:0,attacks:0,received:0,healing:0,total:0,
     absorbed:0,guards:0,stuns:0,mana:0,haste:0,healed:0,
-    silence:0,slow:0,cleanse:0,resist:0,ambush:0,counter:0
+    silence:0,slow:0,cleanse:0,resist:0,ambush:0,counter:0,gearDamage:0
   }));
   // One recipient can be affected repeatedly. Count board pieces, not teacher IDs.
   const recipients=units.map(()=>({haste:new Set(),heal:new Set()}));
@@ -23,6 +23,7 @@ export function damageSummary(replay,side,round,spectating=false){
       const loss=Math.max(0,e.hpBefore-e.hpAfter);
       a[e.skill?'skill':'basic']+=loss;a.total+=loss;b.received+=loss;
       if(e.kind==='counter'||e.kind==='ambush')a[e.kind]+=loss;
+      if(e.kind==='split'||e.kind==='sweep'||e.kind==='echoHit'||e.kind==='discharge')a.gearDamage+=loss;
       if(e.covered!=null)b.guards++;
       // Credit only shield HP actually spent, to the unit that granted each layer.
       if(e.blockedBy)for(const [source,amount] of e.blockedBy)units[source].absorbed+=amount;
@@ -58,7 +59,7 @@ export function practice(id,star,gear,targets=3,exercise=false){
   const a={board:Array(28).fill(null)},b={practice:true,exercise,board:Array(28).fill(null)};
   a.board[3]=card;
   for(const i of targets===3?[2,3,4]:[3])b.board[i]={id:5,star:1};
-  const avg={basic:0,skill:0,casts:0,attacks:0,total:0};
+  const avg={basic:0,skill:0,casts:0,attacks:0,total:0,gearDamage:0};
   for(let k=0;k<trials;k++){
     const row=damageSummary(fight(a,b,701+k),0).teams[0][0];
     for(const field in avg)avg[field]+=row[field];
@@ -101,6 +102,7 @@ export function analysisView(last){
       if(u.resist)add('제어 방어',u.resist,'회');
       if(u.ambush)add('기습 피해',u.ambush);
       if(u.counter)add('반격 피해',u.counter);
+      if(u.gearDamage)add('장비 추가 피해',u.gearDamage);
       if(u.guards)add('호위',u.guards,'회');
       if(t.job==='tank')add('받은 피해',u.received);
       const details=[t.job!=='tank'&&'받은 피해 '+num(u.received),u.id>=0&&'평타 '+num(u.attacks)+'회',u.id>=0&&'스킬 '+num(u.casts)+'회'].filter(Boolean);
@@ -140,13 +142,13 @@ export function mountLab(root,id,star,u,pos,gear){
       }).join('');
       return `<label><div>${icon(selected?.icon||'star')}장비 ${i+1}<select aria-label="장비 ${i+1}" data-pick="g${i}">
         ${opt('','장착 안 함',slots[i])}<optgroup label="상위 장비">${options(upgrades)}</optgroup><optgroup label="기본 장비">${options(basicItems)}</optgroup></select></div>
-        <span>${selected?.parts?`<b title="${selected.parts.map(id=>itemById(id).name).join(', ')}">${selected.parts.map(id=>itemById(id).name).join(' + ')}</b>`:selected?`<b>+ ${partnerFor(selected.id).name} → ${recipeFor(selected.id).name}</b>`:''}${selected?.desc||'비교할 장비를 골라 보세요.'}</span></label>`;
+        <span>${selected?.parts?`<b title="${selected.parts.map(id=>itemById(id).name).join(', ')}">${selected.parts.map(id=>itemById(id).name).join(' + ')}</b>`:selected?`<b>+ ${partnerFor(selected.id).name} → ${recipeFor(selected.id).name}</b>`:''}${selected?gearDescription(selected,t):'비교할 장비를 골라 보세요.'}</span></label>`;
     };
     const row=(r,i)=>{
       const change=Math.round(100*(r.total/Math.max(1,base.total)-1));
       return `<article class="${i===1?'dm-focus':''}"><header><b>${[slots.some(Boolean)?'기본':(t.style==='평타형'?'스킬':'평타'),matches?'추천':'선택',label][i]}</b><div>${loadout(choices[i])}</div>
         <strong>${num(r.total)}${choices[i].some(Boolean)?`<em>${change>0?'+':''}${change}%</em>`:''}</strong></header>
-        ${bar(r,top)}<small>평타 ${count(r.attacks)}회 · ${t.skill} ${count(r.casts)}회</small></article>`;
+        ${bar(r,top)}<small>평타 ${count(r.attacks)}회 · ${t.skill} ${count(r.casts)}회${r.gearDamage?' · 장비 추가 피해 '+num(r.gearDamage)+' 포함':''}</small></article>`;
     };
     root.innerHTML=`<nav aria-label="딜러 선택">${dealers.map(v=>`<button data-teacher="${v.id}" aria-pressed="${v.id===id}">${portrait(v.id,v.id===id?star:1)}<span>${v.name}<small>${v.shortRole}</small></span></button>`).join('')}</nav>
       <div class="dm-picks"><strong>${t.name} · ${t.skill}</strong><select data-pick="star" aria-label="별 등급">${[1,2,3].map(n=>opt(n,'★'.repeat(n),star)).join('')}</select><select data-pick="targets" aria-label="표적 수">${[1,3].map(n=>opt(n,'표적 '+n+'개',targets)).join('')}</select></div>

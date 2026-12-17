@@ -2,6 +2,12 @@
 const traits = ['book','math','language','science','history','music','engineering','beat','sport','scroll','translate','social','savings','spectrum','cube','interpret','gallery','debate','concert']
 const ring = (x,y,r) => 'M'+(x-r)+' '+y+'a'+r+' '+r+' 0 1 0 '+(r*2)+' 0a'+r+' '+r+' 0 1 0 '+(-r*2)+' 0Z'
 const paths = {
+  sweep:'M4 20 12 4l8 16M12 4V2M3 10q9 10 18 0M5 14l-2-4 4-1'+ring(12,5,2),
+  split:'M12 21V3m-4 4 4-4 4 4M12 19 3 9v5m0-5h5M12 19l9-10v5m0-5h-5',
+  coil:'M9 3h6v3H9ZM9 18h6v3H9ZM6 7l12-2M6 11l12-2M6 15l12-2M6 19l12-2M12 2v1m0 18v1',
+  crystal:'M12 2 5 9l7 13 7-13ZM5 9h14M12 2v20M2 8v5m20-5v5',
+  fork:'M12 21V10M4 5q0 9 8 12 8-3 8-12M2 8l2-3 3 2m10 0 3-2 2 3M12 2l-3 4 3 4 3-4Z',
+  resonance:'M13 3 7 13h5l-1 8 6-11h-5ZM6 6q-7 6 0 12m12-12q7 6 0 12',
   flask:'M8 2h8v4H8ZM9 6v2l-3 3v9q0 2 2 2h8q2 0 2-2v-9l-3-3V6M6 12h12M9 17h6m-3-3v6',
   ruler:'M2 16 16 2l6 6L8 22ZM6 12l3 3m0-6 2 2m1-5 3 3',
   mat:'M6 3h13q2 0 2 2v14q0 2-2 2H6a3 3 0 0 1 0-6h15M3 18V6a3 3 0 0 1 3-3M7 18h11M9 6v6m6-6v6',
