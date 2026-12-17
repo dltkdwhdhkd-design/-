@@ -1732,7 +1732,7 @@ function scoutingTitle(p){
     return gear.name+' · '+gear.desc;
   })].join('\n');
 }
-function present(c,p,m,t,g,art,still,legacy){
+function present(c,p,m,t,g,art,still,legacy,student){
   const {u,id,x,foot,high,dead,action,impact,lift}=p;
   if(dead>=1)return;
   // A short worker delay is normal. Keep the previous 3D frame across
@@ -1740,7 +1740,11 @@ function present(c,p,m,t,g,art,still,legacy){
   // for the rest of this fight instead of alternating camera angles.
   const tile=p.live;
   const stalled=tile&&g.battle&&(t-tile.t>.38||t-tile.t>.14&&performance.now()-tile.sent>185);
-  const backup=(legacy||!tile||stalled||p.useSheet)&&reel(p,t,still);
+  // A new 3D atlas starts empty. Use the small portrait while it warms,
+  // instead of downloading every fallback animation on every student PC.
+  // Keep real sheet mode immediate and recover if combat poses are late.
+  const missing=!tile&&(!student||g.battle&&t>=.2);
+  const backup=(legacy||missing||stalled||p.useSheet)&&reel(p,t,still);
   if(backup){
     // A cold first draw includes shader compilation. Give the worker a
     // chance to send a current pose before measuring sustained overload.
@@ -1907,7 +1911,11 @@ export class Arena {
     this.update=now=>{
       this.run=requestAnimationFrame(this.update);
       // Only limit drawing. Replay actions and sound follow the session clock.
-      const prepStep=this.still?240:this.light?80:38;
+      // Light 3D only produces five idle poses per second. Avoid repainting
+      // identical poses between updates while the student shops. Selection,
+      // placement and promotion still get the normal interactive cadence.
+      const idle=this.student&&this.light&&!this.replay&&this.selected<0&&this.hover<0&&now>=this.activeUntil;
+      const prepStep=this.still?240:idle?(this.wave||this.live.mode==='fallback'?120:199):this.light?80:38;
       const fightStep=this.light?32:15;
       const finished=this.light&&this.replay&&this.clock>=this.replay.duration+.5;
       const step=finished?250:this.replay?fightStep:prepStep;
@@ -1937,7 +1945,10 @@ export class Arena {
       this.old[i]=u&&{id:u.id,star:u.star};
     });
     // Room updates can arrive faster than idle frames. Keep local input immediate.
-    if(redraw)this.start();
+    if(redraw){
+      this.activeUntil=now+1000;
+      this.start();
+    }
   }
   play(replay,side=0){
     this.scouts=null;this.canvas.title='';
@@ -1946,7 +1957,9 @@ export class Arena {
     this.sheetActors=new Set();
     this.live?.resetTiles?.();
     this.cheerAt=replay.frames.at(-1).t;
-    for(const u of replay.frames[0].units)warmAttack(u.id);
+    if(!this.student||this.live.mode==='fallback'){
+      for(const u of replay.frames[0].units)warmAttack(u.id);
+    }
     this.aims=replay.frames[0].units.map(()=>[]);
     for(const e of replay.events)if(e.type==='attack'||e.type==='skill'){
       this.aims[e.from].push(e);
@@ -2083,8 +2096,8 @@ export class Arena {
     points.sort((a,b)=>a.foot-b.foot);
     if(!battle)this.scouts=points;
     for(const p of points){
-      if(!battle&&p.id>=0)warmAttack(p.id);
-      present(c,p,m,t,g,this.art,this.still,this.live.mode==='fallback');
+      if(!battle&&!this.student&&p.id>=0)warmAttack(p.id);
+      present(c,p,m,t,g,this.art,this.still,this.live.mode==='fallback',this.student);
       if(p.sheet)this.sheetActors.add(p.key);
     }
     for(const p of points)if(p.status)for(const id in p.status)indicator(c,p,+id,g.unit,t,p.status[id]);

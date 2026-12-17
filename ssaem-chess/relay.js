@@ -5,7 +5,7 @@ const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toStr
 const time=()=>performance.now();
 const valid=s=>typeof s==='string'&&/^[a-f0-9]{32}$/.test(s);
 const bytes=new TextEncoder();
-const BATCH=24; // Same send and receive limit as the classroom relay.
+const BATCH=24; // Write limit and minimum size of a full reply on older relays.
 // Diff only the already-redacted state of a single seat and tab. Lobby,
 // reconnect, phase, membership and clock changes get a fresh snapshot.
 // Build this chain at dispatch, AFTER superseded queue entries are removed.
@@ -75,6 +75,12 @@ export class Relay {
       }
     }
     this.out.push({to,data,uid:token(),size});
+    if(!this.host&&body?.op==='act'){
+      // Pre-empt a read, never a write. The next sync reads from the
+      // unchanged cursor AND submits the action in the same request.
+      this.interactiveUntil=time()+1500;
+      this.idleRead?.();
+    }
     this.schedule(0);
     return true;
   }
@@ -123,6 +129,7 @@ export class Relay {
       }
       if(body?.op==='state'){
         this.snapshot=body.rev?body:null;
+        if(body.fx)this.interactiveUntil=0;
         this.confirmed=true;this.ready();
       }
     }
@@ -132,6 +139,8 @@ export class Relay {
     const {id,key,rid,after}=this;
     const payload=JSON.stringify({op,id,key,rid,code:this.room.code,after,msgs});
     const ctrl=new AbortController();
+    const idle=!this.host&&op==='sync'&&!msgs.length&&!closing;
+    if(idle)this.idleRead=()=>{this.interrupted=true;ctrl.abort()};
     const timer=setTimeout(()=>ctrl.abort(),5000);
     try{
       const res=await fetch(endpoint,{method:'POST',body:payload,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:ctrl.signal,keepalive:closing});
@@ -139,7 +148,10 @@ export class Relay {
       const result=await res.json();
       if(typeof result.ok!=='boolean'||result.error==='busy')throw Error('unavailable');
       return result;
-    }finally{clearTimeout(timer)}
+    }finally{
+      if(idle)this.idleRead=null;
+      clearTimeout(timer);
+    }
   }
   fail(message,reason='network'){
     this.room.failure=reason;
@@ -149,12 +161,15 @@ export class Relay {
   async pump(){
     if(this.done||this.busy)return;
     this.busy=true;
-    let delay=this.host?155:215;
+    const phase=this.room.phase?.();
+    let delay=this.host?(phase==='prep'?65:155):phase==='battle'?380:215;
     // A suspended tab may still reach the relay while the teacher has
     // already evicted its heartbeat. Re-register even after a clean HTTP
     // response. Old purchases/seat moves must not replay in a later round.
     let gap=Math.max(time()-this.good,Date.now()-this.lastReply);
-    if(!this.host&&this.rid&&!this.reopen&&(gap>12000||this.confirmed&&this.failures&&gap>3500)){
+    // One 5 s timeout is shorter than a seat's lifetime. Retry its exact
+    // UIDs before considering a new tab, keeping any queued clicks as well.
+    if(!this.host&&this.rid&&!this.reopen&&gap>12000){
       this.confirmed=false;this.snapshot=null;this.started=time();
       this.out=[];this.flight=[];this.tab=token();
       this.links.clear();
@@ -183,9 +198,11 @@ export class Relay {
         }
       }
       let reply;
+      this.interrupted=false;
       try{reply=await this.post(op,this.flight)}
       catch{
         if(this.done)return;
+        if(this.interrupted){delay=0;return}
         const lost=time()-this.good;
         if(lost>(this.rid?45000:16000))return this.fail('중계 서버와 연결할 수 없습니다. 인터넷 연결을 확인하고 다시 입장해 주세요.');
         if(lost>2400)this.room._status(this.rid?'disconnected':'retry','온라인 교실에 다시 연결하고 있습니다.');
@@ -215,7 +232,9 @@ export class Relay {
       }
       if(this.host||this.confirmed)this.ready();
       if(this.done)return;
-      for(const msg of reply.msgs)this.read(msg);
+      const readAll=()=>{for(const msg of reply.msgs)this.read(msg)};
+      if(this.host&&this.room.batch&&reply.msgs.length>1)this.room.batch(readAll);
+      else readAll();
       if(this.done)return;
       // After a background tab wakes, heartbeats for later seats may still
       // be queued behind the first batch. Drain it before expiring links.
@@ -230,6 +249,7 @@ export class Relay {
         this.started=this.pulse=time();this.room.onOpen('host');
       }
       if(!this.host&&!this.confirmed&&time()-this.started>26000)return this.fail('방장의 응답이 없습니다. 방을 열어 두었는지 확인해 주세요.');
+      if(!this.host&&time()<this.interactiveUntil)delay=65;
       delay=this.out.length||more?0:delay;
     }finally{
       this.busy=false;this.schedule(delay);

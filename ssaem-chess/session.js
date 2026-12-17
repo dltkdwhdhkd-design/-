@@ -38,6 +38,8 @@ export class Session {
     // Only students own slots. The host never has a player or draft index.
     this.members=[];this.me=mode==='solo'?0:-1;this.match=null;this.rate=1;this.roundTime=50;this.fill=true;
     this.code='';this.detail='';this.status='';this.epoch=0;this.paused=false;
+    this.shopPending=new Map();
+    this.nextReceipt=0;
     if(mode==='host')this.timeline=random();
     this.tick=setInterval(()=>this.advance(),120);
   }
@@ -91,7 +93,9 @@ export class Session {
         else if(key==='host')this.receive(data);
       }
     });
+    this.room.phase=()=>this.match?.phase;
     if(host){
+      this.room.batch=run=>this.batch(run);
       this.room.hostResume=this.hostResume;
       this.room.onSuspend=()=>{
         clearInterval(this.backup);clearInterval(this.tick);suspendHost(this);
@@ -166,11 +170,38 @@ export class Session {
       this.members[idx].seat=data.seat;
       this.sync();return;
     }
-    if(data.op==='act'&&this.match&&data.round===this.match.round&&data.epoch===this.epoch&&
-      data.phase===this.match.phase){
-      const error=this.perform(idx,data.cmd);
-      if(error)this.room.send(key,{op:'error',msg:error});
+    if(data.op==='act'){
+      const receipt=Number.isSafeInteger(data.receipt)?data.receipt:undefined;
+      if(!this.match||data.round!==this.match.round||data.epoch!==this.epoch||data.phase!==this.match.phase){
+        if(receipt)this.room.send(key,{op:'error',msg:'준비 시간이 끝나 상점 요청을 처리하지 못했어요.',receipt});
+        return;
+      }
+      const error=this.perform(idx,data.cmd,receipt);
+      if(error)this.room.send(key,{op:'error',msg:error,receipt});
     }
+  }
+  // Apply commands in mailbox order. Only the final, per-seat view needs
+  // serialization and a local checkpoint. Preserve each private receipt.
+  batch(run){
+    if(this.match&&this.match.phase!=='prep')return run();
+    this.collecting={all:false,effects:new Map()};
+    try{return run()}finally{this.flush()}
+  }
+  flush(){
+    const batch=this.collecting;
+    this.collecting=null;
+    if(batch&&(batch.all||batch.effects.size))this.publish(batch);
+  }
+  clearShop(receipt){
+    let dirty=false;
+    for(const [slot,pending] of this.shopPending){
+      if(receipt!==undefined&&pending.receipt!==receipt)continue;
+      clearTimeout(pending.timer);
+      this.shopPending.delete(slot);
+      dirty=true;
+    }
+    if(dirty&&!this.closed)this.onShopPending?.();
+    return dirty;
   }
   receive(d){
     if(d.op==='reject'||d.op==='closed'){
@@ -179,7 +210,12 @@ export class Session {
       this.rejection=d.op==='reject';
       this.change('leave',msg);return;
     }
-    if(d.op==='error'){if(!this.match)this.change('lobby');this.notify(String(d.msg).slice(0,90));return}
+    if(d.op==='error'){
+      if(!this.match)this.change('lobby');
+      // Older hosts omit receipt IDs even for a failed shop action.
+      if(d.receipt!==undefined||!this.hasReceipts)this.clearShop(d.receipt);
+      this.notify(String(d.msg).slice(0,90));return
+    }
     if(d.op!=='state'||!Array.isArray(d.members)||!d.members[d.me])return;
     // Delayed updates must not rewind playback or the preparation timer.
     // A restored host starts a fresh clock from the saved checkpoint.
@@ -196,6 +232,20 @@ export class Session {
     const pending=this.pendingChoice,returning=this.rejoining;
     this.rejoining=false;
     let fx=d.fx;
+    if(!sameClock||returning){
+      if(this.clearShop()&&returning)this.notify('재접속했어요. 상점과 보유 골드를 확인해 주세요.',false);
+    }else if(this.shopPending.size){
+      for(const event of [...(fx?.earlier||[]),fx]){
+        if(event?.receipt!==undefined){
+          this.hasReceipts=true;
+          this.clearShop(event.receipt);
+        }else if(event?.key==='roll')this.clearShop();
+      }
+      // Also reconcile against a full snapshot after a missed receipt.
+      for(const [slot,order] of this.shopPending){
+        if(slot!=='roll'&&d.g.players[d.me].shop[slot]!==order.unit)this.clearShop(order.receipt);
+      }
+    }
     if(pending){
       const same=pending.epoch===d.epoch&&pending.round===d.g?.round&&pending.phase===d.g?.phase;
       if(!same||!available(d.g,d.me,pending.cmd)){
@@ -209,12 +259,25 @@ export class Session {
     if(returning&&this.pendingChoice)this.room.send('host',this.pendingChoice);
   }
   sync(fx,privateOnly=false){
+    const batch=this.collecting||{all:false,effects:new Map()};
+    if(!privateOnly)batch.all=true;
+    if(fx){
+      const prev=batch.effects.get(fx.i);
+      if(prev){
+        const {earlier=[],...last}=prev;
+        fx={...fx,earlier:[...earlier,last]};
+      }
+      batch.effects.set(fx.i,fx);
+    }
+    if(!this.collecting)this.publish(batch);
+  }
+  publish({all,effects}){
     if(this.room&&this.mode==='host'){
       const members=this.members.map(({name,active,seat})=>({name,active,seat}));
       const packet={op:'state',members,epoch:this.epoch,timeline:this.timeline,rate:this.rate,total:this.total,elapsed:this.elapsed(),
         roundTime:this.roundTime,fill:this.fill};
       this.members.forEach((m,i)=>{
-        if(!m.active||privateOnly&&i!==fx.i)return;
+        if(!m.active||!all&&!effects.has(i))return;
         let g=null;
         if(this.match){
           const {players,round,phase,winner,pve,pairs,carousel,draft,startHp}=this.match;
@@ -229,11 +292,11 @@ export class Session {
             return pub;
           })};
         }
-        this.room.send(m.key,{...packet,me:i,pin:m.pin,g,fx:fx?.i===i?fx:null});
+        this.room.send(m.key,{...packet,me:i,pin:m.pin,g,fx:effects.get(i)||null});
       });
     }
     if(this.mode==='host')saveHost(this);
-    this.change(this.match?'state':'lobby',fx?.i===this.me?fx:null);
+    this.change(this.match?'state':'lobby',effects.get(this.me)||null);
   }
   start(){
     if(this.mode==='guest')return;
@@ -274,18 +337,41 @@ export class Session {
   command(cmd){
     if(this.mode==='host'||!this.match||this.paused)return;
     if(this.mode==='guest'){
+      const shop=this.room.relay&&this.match.phase==='prep'&&['buy','roll'].includes(cmd.type);
+      const slot=cmd.type==='roll'?'roll':cmd.i;
+      if(shop){
+        if(this.shopPending.has(slot))return;
+        if(this.shopPending.has('roll'))return this.notify('새 카드가 도착하면 골라 주세요.',false);
+      }
       if(this.match.phase==='prep'){
-        const expected=actionTarget(this.match.players[this.me],cmd);
+        let p=this.match.players[this.me];
+        // A reroll after rapid purchases expects the purchased slots to
+        // be empty. Refuse the reroll if any of those purchases failed.
+        if(shop&&slot==='roll'&&this.shopPending.size)
+          p={...p,shop:p.shop.map((unit,i)=>this.shopPending.has(i)?null:unit)};
+        const expected=actionTarget(p,cmd);
         if(expected!==undefined)cmd={...cmd,expected};
       }
       const packet={op:'act',round:this.match.round,phase:this.match.phase,epoch:this.epoch,cmd};
+      if(shop){
+        const receipt=packet.receipt=++this.nextReceipt;
+        const unit=this.match.players[this.me].shop[slot];
+        const timer=setTimeout(()=>{
+          if(this.clearShop(receipt))this.notify('응답이 늦어요. 영입 결과와 골드를 확인해 주세요.',false);
+        },11000);
+        this.shopPending.set(slot,{receipt,unit,timer});
+        this.onShopPending?.();
+      }
       if(available(this.match,this.me,cmd))this.pendingChoice=packet;
-      if(!this.room.send('host',packet)&&this.pendingChoice!==packet)this.notify('방장에게 다시 연결하고 있습니다.');
+      if(!this.room.send('host',packet)&&this.pendingChoice!==packet){
+        if(shop)this.clearShop(packet.receipt);
+        this.notify('방장에게 다시 연결하고 있습니다.');
+      }
     }else {
       const e=this.perform(0,cmd);if(e)this.notify(e);
     }
   }
-  perform(i,cmd){
+  perform(i,cmd,receipt){
     const g=this.match,p=g.players[i];
     if(!['prep','carousel'].includes(g.phase)||this.elapsed()>=this.total)return '선택 시간이 끝났습니다.';
     const opening=g.phase==='carousel';
@@ -300,6 +386,7 @@ export class Session {
     const err=action(g,i,cmd,this.elapsed());
     if(err)return err;
     const fx={i,key:up?'star'+up:cmd.type,id,up,slot};
+    if(receipt!==undefined)fx.receipt=receipt;
     if(fusion){fx.fused=fusion.result.id;fx.wearer=target.id}
     if(opening)return this.sync();
     this.sync(fx,before!==null&&before===JSON.stringify(publicRow(p)));
@@ -308,6 +395,7 @@ export class Session {
   begin(){
     const g=this.match;
     if(g.phase!=='prep')return;
+    this.flush();
     const pairs=startBattle(g);
     // The host can switch to any pairing. Eliminated players see the first.
     const watching=g.players.some(p=>!p.bot&&p.hp<=0);
@@ -364,6 +452,7 @@ export class Session {
   }
   destroy(){
     this.closed=true;clearInterval(this.tick);clearInterval(this.backup);
+    this.clearShop();
     if(this.mode==='host'){
       if(this.room?.failure==='network'||this.hostResume)releaseHost(this);else clearHost(this);
     }

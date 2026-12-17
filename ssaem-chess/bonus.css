@@ -254,3 +254,14 @@
  .kit-choice:not(.same) .kit-copy{grid-column:1/-1}
  .recipe-parts{gap:.32em}.recipe-parts .seal{font-size:.86em}
 }
+
+/* Keep the current price and portrait in place until the host confirms. */
+#cards [data-do=buy]>*{pointer-events:none}
+#market [data-waiting]{cursor:progress;border-color:var(--mint)}
+#cards .card[data-waiting]::after,#wallet button[data-waiting]::after{
+  content:"영입 중";position:absolute;inset:0;display:grid;place-items:center;
+  color:#eafff4;background:#032721d9;font-size:clamp(12px,1em,16px);
+  font-weight:800;z-index:3;pointer-events:none;border-radius:inherit
+}
+#wallet button[data-waiting]{position:relative}
+#wallet button[data-waiting]::after{content:"갱신 중";background:#0d3939}

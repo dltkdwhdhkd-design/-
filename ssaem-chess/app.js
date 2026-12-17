@@ -52,6 +52,7 @@ try{
 }catch{}
 function applyGraphics(){
   graphicsFor=session;
+  arena.student=session?.mode==='guest';
   const mode=graphics;
   arena.light=mode!=='high';
   arena.live.configure(arena.light,mode==='low',mode==='auto');
@@ -256,6 +257,7 @@ function takeChair(){
 function guestLogin(name,code,seat=null,ticket=null,pin=''){
   try{sessionStorage.setItem('chess:name',name)}catch{}
   session=new Session('guest',changed,notify);
+  session.onShopPending=paintOrders;
   session.connect(name,code,50,seat,ticket,pin);
   lobby();
 }
@@ -362,7 +364,8 @@ function changed(kind,fx){
     return;
   }
   if(!game())return lobby();
-  if(fx){
+  if(fx)for(const effect of [...(fx.earlier||[]),fx]){
+    const fx=effect;
     const gear=fx.key==='equip'||fx.key==='unequip';
     sound.ui(fx.key==='income'||fx.fused?'perk':fx.key);
     if(fx.fused){
@@ -474,24 +477,71 @@ function recap(round){
   show('recap','경기 기록','<div class="round-picker">'+btn('recap','‹','','aria-label="이전 라운드" data-id="'+records[j-1]?.round+'" '+(!j?'disabled':''))+'<select id="roundPicker" aria-label="전투 라운드">'+options+'</select>'+btn('recap','›','','aria-label="다음 라운드" data-id="'+records[j+1]?.round+'" '+(j===records.length-1?'disabled':''))+'<span>'+tacticText+' · 남은 체력 '+Number(hp)+'</span></div>'+analysisView(summary)+block('close','최종 순위로'),'wide');
   $('roundPicker').onchange=e=>recap(+e.target.value);
 }
+// A response can arrive between pointerdown and click. Keep the button for
+// every unchanged offer, even when the student's gold or upgrade hints change.
+function shopRows(id,rows){
+  const el=$(id);
+  el._markup=null;
+  rows.forEach((markup,i)=>{
+    const old=el.children[i];
+    if(old?._row===markup)return;
+    const template=document.createElement('template');
+    template.innerHTML=markup;
+    const next=template.content.firstElementChild;
+    if(!old)el.append(next);
+    else if(id==='cards'&&next.dataset.unit&&old.dataset.unit===next.dataset.unit){
+      old.className=next.className;
+      const card=old.firstElementChild,updated=next.firstElementChild;
+      card.className=updated.className;
+      card.disabled=updated.disabled;
+      card.title=updated.title;
+      const before=card.querySelector('.upgrade'),after=updated.querySelector('.upgrade');
+      if(before&&after)before.replaceWith(after);
+      else if(before)before.remove();
+      else if(after)card.append(after);
+      if(old.lastElementChild.outerHTML!==next.lastElementChild.outerHTML)
+        old.lastElementChild.replaceWith(next.lastElementChild);
+    }else old.replaceWith(next);
+    el.children[i]._row=markup;
+  });
+}
+function paintOrders(){
+  const pending=session.shopPending;
+  for(const card of $('cards').querySelectorAll('[data-do=buy]')){
+    const waiting=pending.has(+card.dataset.id);
+    card.toggleAttribute('data-waiting',waiting);
+    if(waiting)card.setAttribute('aria-busy','true');
+    else card.removeAttribute('aria-busy');
+  }
+  const roll=$('wallet').querySelector('[data-do=roll]');
+  if(roll){
+    roll.toggleAttribute('data-waiting',pending.has('roll'));
+    roll.setAttribute('aria-busy',String(pending.has('roll')));
+  }
+}
+let hintKey='',hints=new Map();
 function updateShop(){
   const p=player(),active=canMove(),dis=active?'':'disabled',owned=p.board.concat(p.bench).filter(Boolean);
   const xp=XP[p.level],empty=p.shop.every(id=>id==null);
-  html('wallet','<div class="level"><b>Lv. '+Number(p.level)+' &nbsp;<small>'+(xp?Number(p.xp)+' / '+xp:'MAX')+'</small></b><div class="track"><i style="width:'+(xp?100*p.xp/xp:100)+'%"></i></div></div>'+
+  const key=p.level+'/'+p.board.map(u=>u?.id).join(',');
+  if(key!==hintKey){hintKey=key;hints.clear()}
+  shopRows('wallet',['<div class="level"><b>Lv. '+Number(p.level)+' &nbsp;<small>'+(xp?Number(p.xp)+' / '+xp:'MAX')+'</small></b><div class="track"><i style="width:'+(xp?100*p.xp/xp:100)+'%"></i></div></div>',
     '<div class="budget">'+btn('funds','<strong><i class="coin"></i>'+Number(p.gold)+'</strong>','funds','title="다음 라운드 수입 보기" aria-label="보유 '+Number(p.gold)+'골드 · 수입 보기"')+
-    btn('lock',icon(p.locked?'lock':'unlock'),p.locked?'held':'',(!p.locked&&empty?'disabled':dis)+' aria-pressed="'+p.locked+'" aria-label="상점 전체 잠금" title="'+(p.locked?'전체 잠금 해제':'한 라운드 동안 전체 잠금')+'"')+'</div>'+
-    btn('xp',icon('xp')+'경험치 '+price(4),'xp',dis+(xp?'':' disabled')+' title="경험치 4 구매"')+
-    btn('roll',icon('roll')+'새로고침 '+(p.freeRolls?'<em>무료</em>':price(2)),'',dis));
-  html('cards',p.shop.map((id,i)=>{
+    btn('lock',icon(p.locked?'lock':'unlock'),p.locked?'held':'',(!p.locked&&empty?'disabled':dis)+' aria-pressed="'+p.locked+'" aria-label="상점 전체 잠금" title="'+(p.locked?'전체 잠금 해제':'한 라운드 동안 전체 잠금')+'"')+'</div>',
+    btn('xp',icon('xp')+'경험치 '+price(4),'xp',dis+(xp?'':' disabled')+' title="경험치 4 구매"'),
+    btn('roll',icon('roll')+'새로고침 '+(p.freeRolls?'<em>무료</em>':price(2)),'',dis)]);
+  shopRows('cards',p.shop.map((id,i)=>{
     if(id==null)return '<div class="empty"><img src="art/crest.svg" alt="영입 완료"></div>';
     const t=T[id],num=owned.filter(u=>u.id===id&&u.star===1).length,up=num===2,poor=p.gold<3;
-    const hint=!num&&shopHint(p,id);
+    if(!num&&!hints.has(id))hints.set(id,shopHint(p,id));
+    const hint=!num&&hints.get(id);
     const locked=p.locks[i],label=t.name+' '+(locked?'잠금 해제':'개별 잠금');
-    return '<div class="offer'+(locked?' pinned':'')+'">'+btn('buy','<img src="'+artUrl(id)+'" alt=""><span class="subj">'+t.subject+'</span>'+
+    return '<div data-unit="'+id+'" class="offer'+(locked?' pinned':'')+'">'+btn('buy','<img src="'+artUrl(id)+'" alt=""><span class="subj">'+t.subject+'</span>'+
       '<span class="cname">'+t.name+'<small class="shooter" data-build="'+(t.style||t.supportType||t.job)+'">'+t.shortRole+'</small></span>'+price(3)+(num?'<span class="upgrade">'+(up?'승급':'보유')+'</span>':hint?'<span class="upgrade synergy-hint">조합 +'+hint.count+'</span>':''),
       'card '+(up?'match ':'')+(poor?'poor':''),'data-id="'+i+'" style="'+colors(t)+'" title="'+t.roleName+' · '+t.specialty+'\n'+t.roleTip+'\n'+t.skill+' · '+t.desc+(hint?'\n'+hint.text:'')+'" '+dis)+
       btn('lock',icon(locked?'lock':'unlock'),'pin','data-id="'+i+'" aria-label="'+label+'" aria-pressed="'+locked+'" title="'+label+' · 구매 또는 해제할 때까지 유지" '+dis)+'</div>';
-  }).join(''));
+  }));
+  paintOrders();
 }
 function refreshBoard(hover=-1){
   const g=game(),p=player();
@@ -717,9 +767,14 @@ function render(ownAction=false){
 }
 const bar=$('bar');
 bar.style.transformOrigin='left';
-function frame(){
+let lastPrepFrame=-Infinity;
+function frame(now){
   requestAnimationFrame(frame);
   const g=game();if(!g||g.phase==='end'||document.hidden)return;
+  if(session.mode==='guest'&&g.phase==='prep'){
+    if(now-lastPrepFrame<60)return;
+    lastPrepFrame=now;
+  }
   const t=session.elapsed(),remain=Math.max(0,session.total-t);
   let sec=Math.ceil(remain/session.rateForPhase());
   if(g.phase==='battle'&&replay){
