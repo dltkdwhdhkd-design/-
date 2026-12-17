@@ -82,6 +82,8 @@ function geometry(w,h,battle=false,scout=false){
 function field(g,dpr,battle){
   const {w,h,dx,dy,ox,oy}=g, k=min(dx,dy);
   const elem=document.createElement('canvas');
+  // A restored 2D context has an empty backing store, even at the same size.
+  elem.addEventListener?.('contextlost',()=>{elem.lost=true});
   elem.width=Math.round(w*dpr);elem.height=Math.round(h*dpr);
   const c=elem.getContext('2d');
   c.scale(dpr,dpr);c.lineJoin='round';c.lineCap='round';
@@ -1888,6 +1890,18 @@ export class Arena {
     canvas.addEventListener('pointerleave',()=>{canvas.title=''});
     this.live=new Live3D();
     this.c=canvas.getContext('2d',{alpha:false});
+    canvas.addEventListener('contextlost',()=>{
+      this.contextLost=true;
+      this.cache=null;
+      masks.clear();
+      this.live.fail();
+      this.light=true;
+    });
+    canvas.addEventListener('contextrestored',()=>{
+      this.contextLost=false;
+      this.g=this.cache=null;
+      this.last=0;
+    });
     this.still=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     this.clock=0;this.run=0;this.last=0;this.light=false;
     this.update=now=>{
@@ -1984,17 +1998,21 @@ export class Arena {
     return -1;
   }
   paint(now){
+    if(this.contextLost||this.c.isContextLost?.()===true)return;
     const r=this.canvas.getBoundingClientRect(), {width:w,height:h}=r;
     if(w<20||h<20)return;
-    const battle=!!this.replay, dpr=min(this.light?1:2,window.devicePixelRatio||1);
+    const battle=!!this.replay, dpr=min(this.light?1:2,window.devicePixelRatio||1,
+      Math.sqrt((this.light?1200000:2400000)/(w*h)),4096/w,4096/h);
     const scout=!battle&&this.scouting;
     if(!this.g||this.g.w!==w||this.g.h!==h||this.dpr!==dpr||this.g.battle!==battle||this.g.scout!==scout||this.g.light!==this.light){
       this.g=geometry(w,h,battle,scout);this.dpr=dpr;this.g.light=this.light;
-      this.canvas.width=Math.round(w*dpr);this.canvas.height=Math.round(h*dpr);
+      const width=Math.round(w*dpr),height=Math.round(h*dpr);
+      if(this.canvas.width!==width)this.canvas.width=width;
+      if(this.canvas.height!==height)this.canvas.height=height;
       this.cache=[];
     }
     const c=this.c,g=this.g;
-    if(!this.cache[+battle])this.cache[+battle]=field(g,dpr,battle);
+    if(!this.cache[+battle]||this.cache[+battle].lost)this.cache[+battle]=field(g,dpr,battle);
     c.setTransform(1,0,0,1,0,0);c.drawImage(this.cache[+battle],0,0);
     c.setTransform(dpr,0,0,dpr,0,0);c.lineJoin='round';c.lineCap='round';
     let t=battle?this.clock:this.still?0:now/1000;

@@ -44,4 +44,34 @@ import {Live3D} from '../live3d.js';
     assert.equal(coords.size,points.length);
   }
 }
-console.log('Stable drop targets and distinct 3D tiles after renderer fallback OK');
+// Simulate losing the board and the separately cached background mid-round.
+{
+  globalThis.window={devicePixelRatio:2};
+  const ctx=new Proxy({isContextLost:()=>false},{get:(o,k)=>o[k]??(()=>ctx)});
+  const canvas=()=>Object.assign(new EventTarget(),{
+    getContext:()=>ctx,getBoundingClientRect:()=>({width:1600,height:900})
+  });
+  globalThis.document={createElement:canvas};
+  const board=new Arena(canvas(),()=>null);
+  board.start=()=>{};
+  board.prep(Array(28).fill(null));
+  board.paint(1);
+  assert(board.canvas.width*board.canvas.height<2410000);
+  const bg=board.cache[0];
+  bg.dispatchEvent(new Event('contextlost'));
+  board.paint(2);
+  assert.notEqual(board.cache[0],bg);
+  const replay=board.replay={duration:10};
+  board.canvas.dispatchEvent(new Event('contextlost'));
+  board.seek(4);
+  board.paint(3);
+  assert.equal(board.cache,null);
+  board.canvas.dispatchEvent(new Event('contextrestored'));
+  assert.equal(board.replay,replay);
+  assert.equal(board.clock,4);
+  assert.equal(board.live.mode,'fallback');
+  board.replay=null;
+  board.paint(4);
+  assert(board.cache[0]);
+}
+console.log('Stable drop targets, distinct 3D tiles and canvas recovery OK');

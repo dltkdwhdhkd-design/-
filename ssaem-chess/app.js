@@ -52,7 +52,7 @@ try{
 }catch{}
 function applyGraphics(){
   graphicsFor=session;
-  const mode=session.mode==='guest'?graphics:'high';
+  const mode=graphics;
   arena.light=mode!=='high';
   arena.live.configure(arena.light,mode==='low',mode==='auto');
   arena.sheetActors?.clear();
@@ -64,7 +64,7 @@ function screenSettings(){
     '<p class="note">현재 화면 · '+graphicsLabels[current]+'</p>'+
     Object.entries(graphicsLabels).map(([mode,label])=>
       btn('quality',label+(mode===graphics?' ✓':''),'block'+(mode===graphics?' gold':''),'data-mode="'+mode+'"')).join('')+
-    '<p class="note">자동은 가벼운 3D로 시작합니다. 렉이 계속되면 미리 그린 전투 동작을 쓰는 저사양 모드로 전환합니다. 이 설정은 이 기기의 학생 화면에만 적용됩니다.</p>'+
+    '<p class="note">자동은 가벼운 3D로 시작합니다. 렉이 계속되면 미리 그린 전투 동작을 쓰는 저사양 모드로 전환합니다. 이 기기의 연습, 대전, 관전에 모두 적용됩니다.</p>'+
     block('close','경기 계속하기'));
 }
 // The board can follow a team, but the host has no player slot or input rights.
@@ -400,7 +400,7 @@ function menu(){
     '<p class="note">'+(room?'메뉴를 열어도 교실 대전은 계속 진행됩니다.':'잠시 멈췄어요. 돌아가면 경기가 이어집니다.')+'</p>'+
     recoveryInfo(session)+(observing()?block('manage','라운드 종료 · 경기 종료'):'')+block('close',icon('play')+'경기 계속하기','gold')+block('book',icon('book')+'선생님 · 조합표')+
     (!observing()&&game()?.phase==='prep'&&player().hp?block('planner','조합 설계'):'')+analysisBtn()+block('lab','장비별 피해 비교')+block('help',icon('help')+'게임 방법')+block('mixer',icon('music')+'소리 설정')+
-    (session.mode==='guest'?block('graphics','화면 설정 · '+graphicsLabels[graphics]):'')+
+    block('graphics','화면 설정 · '+graphicsLabels[graphics])+
     (document.fullscreenEnabled?block('full',icon('full')+'전체 화면 전환'):'')+
     block('exit',icon('exit')+(observing()?'방 닫기':room?'나가기':'저장하고 나가기'),'red'));paintSound();
 }
@@ -865,8 +865,8 @@ document.addEventListener('click',async e=>{
     return;
   }
   if(a==='menu')return menu();
-  if(a==='graphics'&&session.mode==='guest')return screenSettings();
-  if(a==='quality'&&modal==='graphics'&&session.mode==='guest'&&Object.hasOwn(graphicsLabels,b.dataset.mode)){
+  if(a==='graphics')return screenSettings();
+  if(a==='quality'&&modal==='graphics'&&Object.hasOwn(graphicsLabels,b.dataset.mode)){
     graphics=b.dataset.mode;
     try{localStorage.setItem('chess:studentGraphics',graphics)}catch{}
     applyGraphics();closeModal();
