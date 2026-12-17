@@ -80,10 +80,53 @@ function shuffle(obj, list) {
   }
   return list;
 }
-function roll(p) {
-  p.shop = Array.from({ length: 5 }, (_,i) =>
-    p.locks[i] && p.shop[i] != null ? p.shop[i] : Math.floor(random(p) * T.length));
-  p.locked = false;
+export const COPIES_PER_TEAM = 6;
+
+// Only the host (or solo game) has all benches and shops. Derive stock
+// from the current holders so a merge, sale, elimination or restored save
+// needs no second, independently persisted ledger.
+export function remainingCopies(g) {
+  const stock = Array(T.length).fill(g.players.length * COPIES_PER_TEAM);
+  for (const p of g.players) {
+    if (p.hp <= 0 || p.rank) continue;
+    for (const row of [p.board, p.bench]) {
+      for (const u of row) if (u) stock[u.id] -= 3 ** (u.star - 1);
+    }
+    for (const id of p.shop) if (id != null) stock[id]--;
+  }
+  // The last wheel stays in the match for the round history. Only live,
+  // unclaimed offers reserve a card. A collected card is already on a team.
+  if (g.phase === 'carousel') {
+    for (const slot of g.carousel) if (slot.takenBy === -1) stock[slot.id]--;
+  }
+  // Old, unlimited games can already hold more than today's supply.
+  return stock.map(n => Math.max(0, n));
+}
+
+function drawTeacher(source, stock) {
+  const total = stock.reduce((sum,n) => sum+n, 0);
+  if (!total) return null;
+  let ticket = Math.floor(random(source) * total);
+  for (let id=0; id<stock.length; id++) {
+    if (ticket < stock[id]) {
+      stock[id]--;
+      return id;
+    }
+    ticket -= stock[id];
+  }
+}
+
+function refreshShops(g, players) {
+  // Return every unlocked offer before any seat draws the next round.
+  for (const p of players) {
+    p.shop = p.shop.map((id,i) => p.locks[i] ? id : null);
+  }
+  const stock = remainingCopies(g);
+  for (const p of players) {
+    for (let i=0; i<p.shop.length; i++) {
+      if (p.shop[i] == null) p.shop[i] = drawTeacher(p,stock);
+    }
+  }
 }
 function gainXP(p, amount) {
   p.xp += amount;
@@ -114,14 +157,14 @@ export function create(names, seed, fill = true, opening = false) {
     const p = {
       name, bot, hp: g.startHp, gold: 6, income: 6, level: 1, xp: 0,
       board: Array(B).fill(null), bench: Array(S).fill(null),
-      shop: [], locked: false, locks: Array(5).fill(false), streak: 0, perks: [], choices: [], ready: bot,
+      shop: Array(5).fill(null), locked: false, locks: Array(5).fill(false), streak: 0, perks: [], choices: [], ready: bot,
       items: [], pick: -1, incomeBuff: null, incomeChoices: [], freeRolls: 0,
       rank: 0, wins: 0, ghostRounds: 0, lastGhost: 0, last: null, rng: subSeed(g),
       plan: bot ? plans[i - names.length] : -1, style: i % 3, tactic:null, botRound:0
     };
-    roll(p);
     g.players.push(p);
   }
+  refreshShops(g,g.players);
   if (opening) openCarousel(g);
   else prepare(g);
   return g;
@@ -136,13 +179,22 @@ function put(p, i, unit) {
 function valid(i, n = N) { return Number.isInteger(i) && i >= 0 && i < n; }
 
 function openCarousel(g){
-  const teachers=shuffle(g,T.map(t=>t.id)),equip=shuffle(g,ITEMS.map(o=>o.id));
+  const equip=shuffle(g,ITEMS.map(o=>o.id));
   const order=shuffle(g,g.players.map((_,i)=>i).filter(i=>g.players[i].hp>0&&!g.players[i].rank));
-  // The last student always has at least two distinct teachers to choose
-  // from. Exhaust a complete set of equipment before repeating any item.
   const count=Math.max(9,order.length+1);
   while(equip.length<count)equip.push(...shuffle(g,ITEMS.map(o=>o.id)));
-  g.carousel=teachers.slice(0,count).map((id,i)=>({id,item:equip[i],takenBy:-1}));
+  const stock=remainingCopies(g),teachers=[];
+  // Offer distinct teachers unless fewer different names remain than slots.
+  let distinct=stock.slice();
+  while(teachers.length<count){
+    if(!distinct.some(Boolean))distinct=stock.slice();
+    const id=drawTeacher(g,distinct);
+    if(id==null)return prepare(g);
+    distinct[id]=0;
+    stock[id]--;
+    teachers.push(id);
+  }
+  g.carousel=teachers.map((id,i)=>({id,item:equip[i],takenBy:-1}));
   if(g.round!==1)order.sort((a,b)=>g.players[a].hp-g.players[b].hp);
   for(const p of g.players)p.pick=-1;
   g.phase='carousel';g.draft={order};
@@ -407,7 +459,7 @@ export function action(g, index, a, elapsed = g.draft?.start) {
         if (p.gold < 2) return '새로고침에는 2골드가 필요해요.';
         p.gold -= 2;
       }
-      roll(p);
+      refreshShops(g,[p]);
       return;
     case 'lock':
       if (a.i === undefined) {
@@ -821,6 +873,8 @@ export function nextRound(g) {
   g.round++;
   g.pve = PVE.includes(g.round);
   g.pairs = [];
+  refreshShops(g, g.players.filter(p => p.hp > 0 && !p.rank &&
+    (!p.locked || p.shop.every(id => id == null))));
   for (const p of g.players) {
     p.tactic=null;
     if (p.hp <= 0 || p.rank) continue;
@@ -829,7 +883,6 @@ export function nextRound(g) {
     p.gold += p.income;
     p.freeRolls = p.incomeBuff === 'coupon' ? 1 : 0;
     gainXP(p, 2);
-    if (!p.locked || p.shop.every(id=>id==null)) roll(p);
     p.locked = false;
     p.ready = p.bot;
     if (TRAINING.includes(g.round)) {
