@@ -50,7 +50,7 @@ assert.deepEqual(hits(6).slice(3,8),[58,79,79,79,58]);
 {
   assert.equal(stats(12,'swift').rate,1.30);
   // After the spell, only the first two charged punches gain the 70% bonus.
-  assert.deepEqual(hits(12,'swift').slice(7,11),[169,121,99,71]);
+  assert.deepEqual(hits(12,'swift').slice(7,11),[174,124,102,73]);
   assert.equal(stats(11,'spectrum').mp,stats(11).mp+24);
   assert.equal(practice(11,'spectrum').find(e=>e.type==='hit'&&e.skill).value,Math.round(210*1.36));
 }

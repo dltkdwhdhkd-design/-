@@ -31,24 +31,35 @@ assert.equal(previewBoard(single)[3].rate,1);
 assert.equal(previewBoard(sameSubject)[3].rate,1);
 assert.equal(previewBoard(pair)[3].rate,1.4);
 assert.equal(previewBoard(pair)[26].rate,1.4);
-assert.deepEqual(stats(single),[10,717]);
-assert.deepEqual(stats(pair),[13,919]);
-assert.deepEqual(stats(side(1,t.recommend,1)),[15,1256]);
+assert.deepEqual(stats(single),[10,738]);
+assert.deepEqual(stats(pair),[13,946]);
+assert.deepEqual(stats(side(1,t.recommend,1)),[15,1295]);
+
+// Verify the actual unassisted shield and shock, not just the guide's description.
+for(const [star,hp,atk,armor,shock,shield] of [
+  [1,800,73,34,95,170],[2,1440,131,38,150,265],[3,2592,237,42,235,410]
+]){
+  const unit=previewBoard(side(star))[3];
+  assert.deepEqual([unit.maxHp,unit.atk,unit.armor,unit.mp],[hp,atk,armor,10+3*(star-1)]);
+  const {events}=fight(side(star),dummy,701);
+  assert.equal(events.find(e=>e.type==='hit'&&e.skill).value,shock);
+  assert.equal(events.find(e=>e.type==='shield').value,shield);
+}
 
 // Start with enough mana to inspect five strikes after the first release.
 // The skill charges four basics. Ribbon applies only to the first two.
 for(const ribbon of [false,true]){
   const r=fight(side(1,ribbon?['note','ribbon']:['note']),dummy,701);
   const shield=r.events.find(e=>e.type==='shield');
-  assert.equal(shield.value,150);
+  assert.equal(shield.value,170);
   assert.equal(shield.duration,4);
   const shock=r.events.find(e=>e.type==='hit'&&e.skill);
   assert.equal(shock.t,shield.t);
-  assert.equal(shock.value,80);
+  assert.equal(shock.value,95);
   assert(!shock.reaction);
   const a=hits(r);
-  assert.deepEqual(a.filter(e=>e.t<shield.t).map(e=>e.value),[55,76,55,76,55]);
-  assert.deepEqual(a.filter(e=>e.t>shield.t).map(e=>e.value),ribbon?[164,117,99,71,76]:[99,71,99,71,76]);
+  assert.deepEqual(a.filter(e=>e.t<shield.t).map(e=>e.value),[56,79,56,79,56]);
+  assert.deepEqual(a.filter(e=>e.t>shield.t).map(e=>e.value),ribbon?[169,120,102,73,79]:[102,73,102,73,79]);
   for(const [n,e] of a.entries())assert.equal(!!e.reaction,n%2===1);
 }
 
@@ -100,7 +111,7 @@ console.log('이상조의 운동 역학, 교대 공격, 작용 반작용, 연계
 {
   const {practice}=await import('../damage.js');
   const solo=practice(12,1,[],1),pe=practice(12,1,[],1,true);
-  assert.deepEqual([solo.attacks,solo.basic,pe.attacks,pe.basic],[10,717,13,919]);
+  assert.deepEqual([solo.attacks,solo.basic,pe.attacks,pe.basic],[10,738,13,946]);
   assert.equal(practice(12,1,[],1).attacks,10);
-  assert.equal(practice(12,1,t.recommend,1,true).basic,1256);
+  assert.equal(practice(12,1,t.recommend,1,true).basic,1295);
 }
