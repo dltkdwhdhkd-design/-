@@ -95,7 +95,7 @@ for(const [id,t] of T.entries()) {
       break;
     case 4:
       assert.notEqual(cast.to,attack.to);
-      hits(Math.round(replay.frames[0].units[cast.to].hp*.32+450)); break;
+      hits(Math.round(replay.frames[0].units[cast.to].hp*.32+560)); break;
     case 5: assert.deepEqual(values('shield'),[540]); break;
     case 6: hits(480); assert(after[cast.to].broken); break;
     case 7: assert.deepEqual(values('heal'),[330]); break;

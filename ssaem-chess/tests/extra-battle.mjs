@@ -26,7 +26,7 @@ assert.deepEqual(T.slice(14).map(t=>t.style),['','스킬형','','하이브리드
 // The server, renderer and scorecard agree on when each new attack lands.
 for(const [j,[frames,hit,castFrames,launch,flight,effect,values]] of [
   [18,9,38,16,0, 'shield',[475]],
-  [20,10,44,19,18,'hit',[460,460]],
+  [20,10,44,19,18,'hit',[525,525]],
   [18,8,40,16,14,'heal',[215]],
   [16,7,36,15,10,'hit',[242,242]],
   [16,7,36,17,0, 'hit',[390]],
@@ -53,7 +53,7 @@ for(const [j,[frames,hit,castFrames,launch,flight,effect,values]] of [
 
   const group=match([15]),[arc]=from(group,'skill');
   assert.equal(arc.aim,arc.targets[0]);
-  assert.equal(from(match([15],dummy),'hit').find(e=>e.skill).value,690);
+  assert.equal(from(match([15],dummy),'hit').find(e=>e.skill).value,788);
 
   const cranes=match([16,10,10]),[letter]=from(cranes,'skill');
   assert.deepEqual(letter.targets,[2,1]);

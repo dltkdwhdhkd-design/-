@@ -7,8 +7,8 @@ const baseline=[
   [590,54,{heal:360,haste:30}],
   [800,48,{hit:230,stun:1.5}],
   [610,60,{haste:40}],
-  [480,77,{hit:150}],
-  [510,46,{hit:1700}], // 200 + 30% of an untouched 5,000 HP dummy
+  [480,80,{hit:180}],
+  [510,46,{hit:1720}], // 220 + 30% of an untouched 5,000 HP dummy
   [910,50,{shield:240}],
   [790,76,{hit:190}],
   [570,54,{heal:180}],
@@ -51,10 +51,12 @@ for(const teacher of T){
     for(const type of Object.keys(effects)){
       const event=events.find(e=>e.id===id&&e.type===type&&(type!=='hit'||e.skill));
       assert(event,`${name} ${star}★ missing ${type}`);
+      if(id===3)assert.equal(event.value,[180,230,300][star-1]);
       if(id===4){
         assert.equal(event.hpBefore,5000);
-        assert.equal(event.value,[1700,1850,2050][star-1]);
+        assert.equal(event.value,[1720,1910,2160][star-1]);
       }
+      if(id===15)assert.equal(event.value,[205,330,525][star-1]);
       if(type==='heal')assert(event.hpAfter<frames[0].units[event.to].maxHp,`${name} ${star}★ heal may be capped`);
       values[type]=event.value;
     }
