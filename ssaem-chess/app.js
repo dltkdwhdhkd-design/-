@@ -4,7 +4,7 @@ import {readPractice,storePractice,resumePractice} from './practice.js';
 import {finale} from './finale.js';
 import {mountLab,damageSummary,analysisView} from './damage.js';
 import {Report} from './report.js';
-import {T,PERKS,TRAITS,traits,fight,TACTIC_SECONDS,skillDescription,fusionFor,equipment} from './battle.js';
+import {T,PERKS,TRAITS,traits,jointLesson,fight,TACTIC_SECONDS,skillDescription,fusionFor,equipment} from './battle.js';
 import {MAX_PLAYERS,startingHp,teamHp,extraDamage,drawDamage,XP,sellPrice,itemById} from './game.js';
 import {listGuests,forgetGuest} from './guest-backup.js';
 import {listHosts,claimHost,attachHost} from './host-backup.js';
@@ -429,6 +429,7 @@ function formation(p){
   return '<div class="phead"><span>'+icon('team')+(observing()?'관전 조합':'내 조합')+'</span><em>출전 '+p.board.filter(Boolean).length+' / '+p.level+'</em></div>'+
   (!observing()&&p.hp&&game().phase==='prep'?block('planner',icon('link')+'조합 설계','plan-open'):'')+
   (list.length?list.map(({n,i,tr})=>btn('synergy','<i style="--c:'+(n>=2?'#ffce6e':T[tr.ids[0]].light)+'">'+icon(i)+'</i><b>'+tr.name+'</b><small>'+n+' / '+nextTier(i,n)+'</small>','trait '+(n>=2?'on':''),'data-id="'+i+'" title="'+esc(tr.desc)+'"')).join(''):intro)+
+  (jointLesson(count)?'<p class="note">국어·수학 추가 효과 발동</p>':'')+
   (p.perks.length?'<div class="training">'+p.perks.map(id=>{const k=PERKS.findIndex(p=>p.id===id);return btn('training',icon(perkIcons[k])+PERKS[k].name,'','data-id="'+k+'"')}).join('')+'</div>':'')+
   analysisBtn()+(observing()?'':fundsChip(p))+'<button data-do="synergies" class="block">'+icon('book')+'조합표</button>';
 }

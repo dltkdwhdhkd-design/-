@@ -89,7 +89,7 @@ for(const [j,[frames,hit,castFrames,launch,flight,effect,values]] of [
 // a department and only distinct subjects advance a cross-subject lesson.
 const all=T.map(t=>t.id);
 assert.deepEqual(counts(...all,...all),TRAITS.map(t=>t.max));
-assert.deepEqual(TRAITS.slice(0,6).map(t=>t.tiers),[[2],[2,4],[2,3,5],[2,3],[2],[2,3]]);
+assert.deepEqual(TRAITS.slice(0,6).map(t=>t.tiers),[[2],[2,4],[2,3,4,5],[2,3],[2],[2,3]]);
 for(const [i,t] of TRAITS.entries()){
   assert.equal(counts(t.ids[0],t.ids[0])[i],1);
   assert.equal(t.need,t.tiers[0]);

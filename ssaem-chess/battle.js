@@ -61,10 +61,13 @@ export const T = [
     color,light,dark,hp,atk,armor,mana,range,speed,attackFrames,hitFrame,skillFrames,castFrame};
 });
 
+export const jointLesson=counts=>counts[0]>=2&&counts[1]>=2;
+const wordProblem='국어 2명과 수학 2명 이상을 함께 출전시키면 이진우·황민지 공격력 +10%, 장예원 회복량·남정삼 보호막·민정은과 황석중의 스킬 피해 +15%.';
+const languageBonus={4:[4,7,10],5:[6,9,12]};
 export const TRAITS = [
-  ['국어과','전투 시작 시 아군 전체 마나 +24',[6,7]],
-  ['수학과','수학 2명 / 4명 · 황민지는 평타 치명타 확률 +28 / 48%p, 민정은·황석중은 스킬 피해 +24 / 40%, 남정삼은 스킬 보호막 +24 / 40%',[3,4,14,15],[2,4]],
-  ['외국어','아군 전체 공격 속도 증가 · 2명 +8%, 3명 +16%, 5명 +28%',[8,9,13,16,18],[2,3,5]],
+  ['국어과','전투 시작 시 아군 전체 마나 +24. '+wordProblem,[6,7]],
+  ['수학과','수학 2명 / 4명 · 황민지는 평타 치명타 확률 +28 / 48%p, 민정은·황석중은 스킬 피해 +24 / 40%, 남정삼은 스킬 보호막 +24 / 40%. '+wordProblem,[3,4,14,15],[2,4]],
+  ['외국어',`아군 전체 공격 속도는 2명 +8%, 3~4명 +16%, 5명 +28%. 외국어 선생님은 각자 1·2·3성 순으로 4명일 때 공격력과 스킬 피해·회복량 +${languageBonus[4].join('·')}%, 5명일 때 +${languageBonus[5].join('·')}%. 김혜진은 대신 방어력 +${languageBonus[4].join('·')} 또는 +${languageBonus[5].join('·')}.`,[8,9,13,16,18],[2,3,4,5]],
   ['과학·기술','아군 전체의 스킬 피해·회복량·보호막 증가 · 2명 +15%, 3명 +30%',[11,12,0],[2,3]],
   ['사회·역사','아군 전체 최대 체력 +12%',[5,10]],
   ['예체능','적을 처치하면 생존 아군 전체가 각자 최대 체력의 일부를 회복합니다. 2명 4%, 3명 7% · 전투당 첫 3회까지',[1,2,17],[2,3]],
@@ -78,7 +81,7 @@ export const TRAITS = [
   ['색채와 빛','전투 시작 시 과학·미술 선생님의 마나 +32',[11,12,17]],
   ['입체 도형','수학·미술 선생님이 앞 두 줄에서 시작하면 방어력 +16. 뒤 두 줄에서 시작하면 황민지는 공격력 +12%, 민정은·황석중은 스킬 피해 +20%, 남정삼은 스킬 보호막 +20%, 조홍범은 공격력과 스킬 피해 각각 +8%',[3,4,14,15,17]],
   ['동시통역','영어·일본어 선생님은 기본 공격마다 마나를 6 더 얻습니다.',[8,9,18,13,16]],
-  ['미술관 탐방','평타로 깎은 적 체력의 22%만큼 변하다는 자신을, 조홍범은 체력 비율이 가장 낮은 아군 한 명을 회복합니다.',[17,10]],
+  ['미술관 탐방','변하다와 조홍범의 공격 속도 +30%. 평타로 깎은 적 체력의 22%만큼 변하다는 자신을, 조홍범은 체력 비율이 가장 낮은 아군 한 명을 회복합니다.',[17,10]],
   ['토론 수업','국어·사회 선생님은 피해를 받고 체력이 55% 이하가 되면 5초간 최대 체력의 16%만큼 보호막을 얻습니다. 각자 전투당 1회',[6,7,5]],
   ['합동 공연','조홍범의 스킬 피해 +20%. 김태규의 합창 지휘가 올려 주는 공격 속도는 성급별로 40·45·50%에서 48·53·58%로 증가합니다.',[2,17]],
 ].map(([name,desc,ids,tiers=[2]],i)=>({name,desc,ids,tiers,need:tiers[0],max:tiers[tiers.length-1],
@@ -420,10 +423,14 @@ function spawn(s,side,p,card,uid) {
   const math=data.subject==='수학'&&b[1]>=2;
   const stem=combo(6),basic=data.style==='평타형',support=data.role==='지원';
   const classic=combo(9),translation=combo(10),world=combo(11);
+  const joint=jointLesson(b)&&(combo(0)||math);
+  const language=b[2]>=4&&combo(2)?languageBonus[b[2]][star-1]:0;
+  const foreignPower=id===9?0:language/100;
   const citizen=world&&id===8 ? .08 : 0;
   const mathPower=math&&!basic ? (b[1]>=4 ? .40 : .24) : 0;
   const mathCrit=math&&basic ? (b[1]>=4 ? .48 : .28) : 0;
   const skillBonus=citizen+mathPower+(stem&&!basic ? .20 : 0)+(geometry.power||0)
+    +foreignPower+(joint&&!basic ? .15 : 0)
     +(classic&&support ? .20 : 0)+(translation&&support ? .18 : 0)+(combo(18)&&id===17 ? .20 : 0);
   const maxHp=s.practice?5000:roundStat((data.rawHp??data.hp)*(1+(b[4]>=2 ? .12 : 0)+(classic&&!support ? .20 : 0)+(has('health') ? 0.18 : 0)+(bonus.hp||0)));
   const maxMp=s.practice?0:Math.ceil(data.mana*(combo(7) ? .75 : 1));
@@ -433,12 +440,14 @@ function spawn(s,side,p,card,uid) {
     lane:laneOf(p%7),depth:row(p),
     mp:Math.min(maxMp, (data.startMp||0)+(b[0]>=2?24:0)+(has('start')?32:0)+(bonus.start||0)+(combo(13)?32:0)),
     mpGain:(data.mpGain||0)+(has('focus')?5:0)+(bonus.focus||0)+(combo(15)?6:0),
-    atk:data.atk*(1+citizen+(stem&&basic ? .16 : 0)+(has('power') ? 0.22 : 0)+(bonus.atk||0)+(geometry.atk||0)),
-    armor:s.practice?30:data.armor+(classic&&!support?10:0)+(has('armor')?22:0)+(bonus.armor||0)+(geometry.armor||0),
+    atk:data.atk*(1+citizen+(stem&&basic ? .16 : 0)+(has('power') ? 0.22 : 0)+(bonus.atk||0)+(geometry.atk||0)
+      +foreignPower+(joint&&basic ? .10 : 0)),
+    armor:s.practice?30:data.armor+(classic&&!support?10:0)+(has('armor')?22:0)+(bonus.armor||0)+(geometry.armor||0)+(id===9?language:0),
     crit:Math.min(1,mathCrit+(translation&&!support ? .25 : 0)+(has('crit') ? 0.27 : 0)+(bonus.crit||0)),
     critDamage:1.8,
     power:1+(b[3]>=3 ? .30 : b[3]>=2 ? .15 : 0)+(has('magic') ? 0.25 : 0)+(bonus.magic||0)+skillBonus,
-    rate:1+(b[2]>=5 ? .28 : b[2]>=3 ? .16 : b[2]>=2 ? .08 : 0)+(combo(8) ? 0.4 : 0)+(has('haste') ? 0.2 : 0)+(bonus.speed||0),
+    rate:1+(b[2]>=5 ? .28 : b[2]>=3 ? .16 : b[2]>=2 ? .08 : 0)+(combo(8) ? 0.4 : 0)+(has('haste') ? 0.2 : 0)+(bonus.speed||0)
+      +(combo(16) ? .30 : 0),
     lifesteal:(has('lifesteal') ? .38 : 0)+(combo(16)&&id===10 ? .22 : 0)+(bonus.drain||0),
     gallery:combo(16)&&id===17,debate:combo(17),concert:combo(18),
     songBonus:id===2?data.base+(combo(18)?8:0):0,

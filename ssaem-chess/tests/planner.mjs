@@ -18,7 +18,16 @@ assert.deepEqual(changes(p,one(17),0).gain,[14]);
 assert(preview(p,1,24).includes('뒤 두 줄에서 공격력·스킬 피해 +8%'));
 assert.match(preview(p,1,0),/방어력 \+16/);
 assert.match(preview(p,1,0),/약화/);
-assert.equal(nextTier(1,2),4);assert.equal(nextTier(2,3),5);
+assert.equal(nextTier(1,2),4);assert.equal(nextTier(2,3),4);
+assert.equal(nextTier(2,4),5);
+{
+  const q={...p,level:4,board:[6,7,14].map(one),bench:[one(3)],shop:[]};
+  assert.match(preview(q,0,24),/국어·수학 추가 효과 발동/);
+  q.board.push(one(3));q.bench=[one(0)];
+  assert.match(preview(q,0,0),/국어·수학 추가 효과 해제/);
+  q.board=[8,9,13].map(one);
+  assert.deepEqual(changes(q,one(16),24).gain,[2]);
+}
 assert.equal(nextTier(2,5),5);
 for(const t of T){
   const page=guide('unit',t.id,3);

@@ -39,6 +39,32 @@ for(const [n,power] of [1,1,1.15,1.3].entries()){
 assert.equal(stats(6,7,8)[2].mp,24);
 assert.equal(stats(5,10,1)[2].maxHp,Math.round(T[1].hp*1.12));
 
+// Repeated names do not unlock the joint lesson or the fourth language slot.
+for(const ids of [[6,6,3,14],[6,7,3,3]]){
+  for(const u of stats(...ids)){
+    near(u.atk,u.data.atk);
+    near(u.power,u.id===14?1.24:1);
+  }
+}
+for(const u of stats(6,7,3,4,14,15,1)){
+  near(u.atk,u.data.atk*([6,3].includes(u.id)?1.10:1));
+  near(u.power,[4,14,15].includes(u.id)?1.55:u.id===7?1.15:1);
+}
+for(const [ids,values] of [
+  [[8,9,13,8],[0,0,0]],[[8,9,13,16],[4,7,10]],[[8,9,13,16,18],[6,9,12]]
+]){
+  const board=[...ids,1].map((id,i)=>({id,star:i%3+1}));
+  for(const u of previewBoard({board})){
+    const extra=values[u.star-1];
+    const multiplier=[9,1].includes(u.id)?1:1+extra/100;
+    near(u.atk,u.data.atk*multiplier);
+    near(u.power,multiplier);
+    assert.equal(u.armor,u.data.armor+(u.id===9?extra:0));
+  }
+}
+assert.deepEqual(stats(10,17,5).map(u=>u.rate),[1.30,1.30,1]);
+assert.deepEqual(stats(10,10,5).map(u=>u.rate),[1,1,1]);
+
 // Subject fusions use the recipient's combat role.
 for(const math of [3,4,14,15])for(const science of [11,12]){
   const [a,b,guest]=stats(math,science,9);

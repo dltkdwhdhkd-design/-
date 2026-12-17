@@ -1,6 +1,6 @@
 // Preview one legal change at a time. Never change a board or spend money
 // while the player is comparing candidates.
-import {T,TRAITS,traits,itemById,geometryEffect} from './battle.js';
+import {T,TRAITS,traits,jointLesson,itemById,geometryEffect} from './battle.js';
 import {icon} from './icons.js';
 
 export const nextTier=(index,n)=>TRAITS[index].tiers.find(v=>n<v)??TRAITS[index].max;
@@ -70,7 +70,8 @@ export function preview(p,choice,slot){
     (gain.length?'<h4>발동 · 강화</h4><ul>'+info(gain,old,counts)+'</ul>':'')+
     (loss.length?'<h4 class="weaken">해제 · 약화</h4><ul>'+info(loss,old,counts)+'</ul>':'')+
     (noChange?'<p class="note">조합 단계는 그대로예요. 같은 선생님을 두 명 세워도 한 명으로 셉니다.</p>':'')+
-    '<p class="retained">출전 후 조합 '+active.length+'개 &nbsp; '+active.map(i=>TRAITS[i].name).join(' · ')+'</p>')+
+    '<p class="retained">출전 후 조합 '+active.length+'개 &nbsp; '+active.map(i=>TRAITS[i].name).join(' · ')+
+    (jointLesson(counts)?'<br>국어·수학 추가 효과 발동':jointLesson(old)?'<br>국어·수학 추가 효과 해제':'')+'</p>')+
     '<button class="block gold" data-do="confirmPlan" data-id="'+k+'" data-target="'+o.slot+'" data-unit="'+u.id+'" '+(frozen||shop&&!canBuy?'disabled':'')+'>'+action+'</button>'+
     '<small>'+(shop?'영입 후 대기석에서 출전시켜야 조합이 바뀝니다.':'선택한 칸으로 이동합니다. 기존 선생님은 대기석으로 돌아옵니다.')+'</small></div></section>';
 }
