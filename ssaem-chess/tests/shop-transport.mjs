@@ -46,6 +46,15 @@ try{
   r.read({seq:14,from:'host',data:[tab,{op:'delta',base:'a',rev:'b',changes:[],fx:{receipt:2}}]});
   assert.equal(r.interactiveUntil,0);
 
+  const fast=link();
+  fast.send('host',{op:'act',cmd:{type:'roll'}});
+  await fast.pump();
+  assert.equal(fast.delay,0);
+  await fast.pump();
+  assert.equal(fast.delay,20);
+  await fast.pump();
+  assert.equal(fast.delay,65);
+
   // Never preempt an unconfirmed write. A 5 s timeout used to reset the
   // tab and erase both the write and the second click waiting behind it.
   const g=link(),sends=[];

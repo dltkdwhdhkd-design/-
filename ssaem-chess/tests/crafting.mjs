@@ -241,8 +241,8 @@ const events=(f,kind,owner=0)=>f.events.filter(e=>e.from===owner&&e.type===kind)
 {
   const r=lab(upgraded(1,'siphon'),target(6));
   const heal=events(r,'heal')[0],hit=events(r,'hit').find(e=>e.t===heal.t);
-  assert.equal(hit.value,Math.round(T[1].atk/(1+T[6].armor*.005)));
-  assert.equal(heal.value,Math.round(hit.value*.25));
+  assert.equal(hit.value,Math.round(T[1].atk/(1+T[6].armor*.002)));
+  assert.equal(heal.value,Math.round(hit.value*.40));
 }
 {
   const hits=events(lab(upgraded(11,'halo')),'hit');
@@ -257,7 +257,7 @@ const events=(f,kind,owner=0)=>f.events.filter(e=>e.from===owner&&e.type===kind)
 }
 {
   const p=upgraded(1,'scholar'),r=lab(p),cast=events(r,'skill')[0];
-  assert.equal(previewBoard(p)[3].mpGain,T[1].mpGain+5);
-  assert.equal(r.frames.find(x=>x.t>=cast.t+cast.delay-.0001).units[0].mp,15);
+  assert.equal(previewBoard(p)[3].mpGain,T[1].mpGain+9);
+  assert.equal(r.frames.find(x=>x.t>=cast.t+cast.delay-.0001).units[0].mp,22);
 }
 console.log('장비 36종 1,296쌍, 지정 조합 12개 양방향 자동 승급, 3칸, 회전판, 중복 요청, 저장·복원, 선생님 19명 AI 및 신규 장비 5종 실전 효과 검증 완료');

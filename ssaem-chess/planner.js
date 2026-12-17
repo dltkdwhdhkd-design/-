@@ -1,6 +1,6 @@
 // Preview one legal change at a time. Never change a board or spend money
 // while the player is comparing candidates.
-import {T,TRAITS,traits,jointLesson,itemById,geometryEffect} from './battle.js';
+import {T,TRAITS,traits,classBonuses,jointLesson,itemById,geometryEffect} from './battle.js';
 import {icon} from './icons.js';
 
 export const nextTier=(index,n)=>TRAITS[index].tiers.find(v=>n<v)??TRAITS[index].max;
@@ -59,7 +59,11 @@ export function preview(p,choice,slot){
   const target=(o.slot<14?'앞':'뒤')+' 두 줄';
   const geo=active.includes(14)&&TRAITS[14].ids.includes(u.id);
   const pos=geo?'입체 도형 · '+target+'에서 '+geometryEffect(t,o.slot).text:'추천 위치는 '+(t.range===1?'앞 두 줄':'뒤 두 줄');
-  const noChange=!gain.length&&!loss.length;
+  const projected=p.board.slice();
+  projected[o.slot]=u;
+  const before=classBonuses(p.board,old),after=classBonuses(projected,counts);
+  const added=after.filter(c=>!before.includes(c)),removed=before.filter(c=>!after.includes(c));
+  const noChange=!gain.length&&!loss.length&&!added.length&&!removed.length;
   return '<section class="planner"><div class="plan-pick"><h3>출전 후보 <small>대기석 · 상점</small></h3>'+
     '<div class="candidates">'+pool.map(({u:v,k:j})=>face(v,(j<9?'대기 '+stars(v):'상점 '+(j-8)),k===j,'data-do="candidate" data-id="'+j+'"')).join('')+'</div>'+
     '<h3>출전할 자리 <small>현재 '+p.board.filter(Boolean).length+' / '+p.level+'명</small></h3><div class="candidates">'+
@@ -69,6 +73,8 @@ export function preview(p,choice,slot){
     (promotes?'<p class="note">사면 자동 승급합니다. 승급 후 실제 출전 명단을 다시 확인하세요.</p>':
     (gain.length?'<h4>발동 · 강화</h4><ul>'+info(gain,old,counts)+'</ul>':'')+
     (loss.length?'<h4 class="weaken">해제 · 약화</h4><ul>'+info(loss,old,counts)+'</ul>':'')+
+    added.map(c=>'<p class="note">'+c.name+' · '+c.members.map(i=>T[i].name).join('·')+' 보호막 '+Math.round(c.shield*100)+'% 발동</p>').join('')+
+    removed.map(c=>'<p class="note">'+c.name+' · 추가 보호막 해제</p>').join('')+
     (noChange?'<p class="note">조합 단계는 그대로예요. 같은 선생님을 두 명 세워도 한 명으로 셉니다.</p>':'')+
     '<p class="retained">출전 후 조합 '+active.length+'개 &nbsp; '+active.map(i=>TRAITS[i].name).join(' · ')+
     (jointLesson(counts)?'<br>국어·수학 추가 효과 발동':jointLesson(old)?'<br>국어·수학 추가 효과 해제':'')+'</p>')+

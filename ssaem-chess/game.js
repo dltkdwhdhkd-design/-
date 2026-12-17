@@ -1,5 +1,5 @@
 // Classroom league. The host is the only writer. All state is JSON serializable.
-import { T, unitValue, TRAITS, PERKS, ITEMS, ADVANCED_ITEMS, GEAR_KEYS, itemById, fusionFor, equipment, traits, fight, monsterBoard, previewBoard, planFlank } from './battle.js';
+import { T, LESSONS, partnerFor, unitValue, TRAITS, PERKS, ITEMS, ADVANCED_ITEMS, GEAR_KEYS, itemById, fusionFor, equipment, traits, fight, monsterBoard, previewBoard, planFlank } from './battle.js';
 
 export { ITEMS, itemById };
 import {owner,openTurn,pursue,CAROUSEL_TIME,isCarouselRound} from './orbit.js';
@@ -139,7 +139,7 @@ function gainXP(p, amount) {
 
 // Headless balance simulations may start directly in preparation. Every live
 // session starts with the shared draft, including local practice against bots.
-export function create(names, seed, fill = true, opening = false) {
+export function create(names, seed, fill = true, opening = false, previousLesson = null) {
   if (!Array.isArray(names) || !names.length || names.length > MAX_PLAYERS)
     throw new RangeError(`참가 인원은 1~${MAX_PLAYERS}명입니다.`);
   const count = fill || names.length === 1 ? Math.max(8,names.length) : names.length;
@@ -148,6 +148,10 @@ export function create(names, seed, fill = true, opening = false) {
     round: 1, pve: true, phase: 'prep', winner: -1, pairs: [], players: [], startHp:startingHp(count),
     meetings: Array.from({ length: count }, () => Array(count).fill(0))
   };
+  // Pick once without consuming a shop, combat or draft draw. A legacy
+  // checkpoint with no lesson keeps its original rules.
+  const rules=previousLesson?LESSONS.filter(rule=>rule.id!==previousLesson):LESSONS;
+  const lesson=opening?rules[g.seed%rules.length].id:null;
   const plans = shuffle(g, PLANS.map((_, i) => i));
   const bots = BOT_NAMES.slice();
   for (let i = 0; i < count; i++) {
@@ -155,7 +159,7 @@ export function create(names, seed, fill = true, opening = false) {
     let name = bot ? bots.shift() : String(names[i]).trim().slice(0, 16) || '참가자 ' + (i + 1);
     if (bot) while (names.includes(name) || g.players.some(q => name === q.name)) name += '봇';
     const p = {
-      name, bot, hp: g.startHp, gold: 6, income: 6, level: 1, xp: 0,
+      name, bot, lesson, hp: g.startHp, gold: 6, income: 6, level: 1, xp: 0,
       board: Array(B).fill(null), bench: Array(S).fill(null),
       shop: Array(5).fill(null), locked: false, locks: Array(5).fill(false), streak: 0, perks: [], choices: [], ready: bot,
       items: [], pick: -1, incomeBuff: null, incomeChoices: [], freeRolls: 0,
@@ -246,15 +250,38 @@ function gearFit(item,unit) {
   return role === '사격' ? 2 : 1;
 }
 
+function ownedGear(p){
+  return new Set([...p.items,...p.board.concat(p.bench).filter(Boolean).flatMap(equipment)]);
+}
 function autoPick(g,index) {
   const p = g.players[index], plan = PLANS[p.plan] || [];
+  const owned=ownedGear(p);
+  const pairBonus=[...owned].some(id=>itemById(id)?.parts)?1.5:3.5;
   let high = -1, chosen = -1;
   g.carousel.forEach((slot,i)=>{
     if (slot.takenBy !== -1) return;
-    const score = (plan.includes(slot.id) ? 3 : 0) + gearFit(slot.item,slot) + random(p);
+    const match=owned.has(partnerFor(slot.item)?.id);
+    const score = (plan.includes(slot.id) ? 3 : 0) + gearFit(slot.item,slot) + (match?pairBonus:0) + random(p);
     if (score > high) { high = score; chosen = i; }
   });
   return chosen;
+}
+
+function claimReward(p,id){
+  if(!p.rewardChoices?.includes(id))return '고를 수 없는 보상입니다.';
+  p.items.push(id);
+  p.last.item=id;
+  delete p.rewardChoices;
+}
+
+// Guests can immediately reflect the cost but cannot draw from private stock.
+export function payForRoll(p){
+  if (p.locked || p.locks.every(Boolean)) return '새로고침할 칸의 잠금을 풀어 주세요.';
+  if (p.freeRolls > 0) p.freeRolls--;
+  else {
+    if (p.gold < 2) return '새로고침에는 2골드가 필요해요.';
+    p.gold -= 2;
+  }
 }
 
 function selectIncome(p,id) {
@@ -457,15 +484,13 @@ export function action(g, index, a, elapsed = g.draft?.start) {
       put(p, to, u);
       return;
     }
-    case 'roll':
-      if (p.locked || p.locks.every(Boolean)) return '새로고침할 칸의 잠금을 풀어 주세요.';
-      if (p.freeRolls > 0) p.freeRolls--;
-      else {
-        if (p.gold < 2) return '새로고침에는 2골드가 필요해요.';
-        p.gold -= 2;
-      }
+    case 'roll': {
+      const error=payForRoll(p);
+      if(error)return error;
       refreshShops(g,[p]);
       return;
+    }
+    case 'reward': return claimReward(p,a.id);
     case 'lock':
       if (a.i === undefined) {
         if (!p.locked && p.shop.every(id=>id==null)) return '잠글 선생님이 없습니다.';
@@ -535,10 +560,11 @@ function arrange(p, plan) {
   p.bench.fill(null);
   // Each classroom has a recognizable formation. Avoid forcing every
   // formation down the middle where lane scouting would be redundant.
-  const cols = p.plan%3===0 ? [1,2,0,3,4,5,6] :
+  const cols = p.lesson==='space' ? [0,2,4,6,3,1,5] :
+    p.lesson==='pair' ? [0,1,5,6,3,2,4] : p.plan%3===0 ? [1,2,0,3,4,5,6] :
     p.plan%3===2 ? [5,4,6,3,2,1,0] : [3,4,2,5,1,6,0];
   for (const u of team) {
-    const rows = isFront(u) ? [0, 1] : T[u.id].range > 3 ? [3, 2] : [2, 3];
+    const rows = isFront(u) ? (p.lesson==='second'?[1,0]:[0,1]) : T[u.id].range > 3 ? [3, 2] : [2, 3];
     for (const row of rows) {
       const col = cols.find(c => !p.board[row * 7 + c]);
       if (col != null) { p.board[row * 7 + col] = u; break; }
@@ -721,6 +747,7 @@ function matching(g, live) {
 
 function finalizePlayer(g,i){
   const p=g.players[i];
+  if(p.rewardChoices?.length)claimReward(p,p.rewardChoices[0]);
   if(p.incomeChoices.length)selectIncome(p,'grant');
   if(p.bot&&p.botRound!==g.round){
     shopBot(g,i);
@@ -847,12 +874,22 @@ export function finishBattle(g) {
     if (g.carousel && g.pve && win === 1) {
       // Draw from equipment not yet owned, so the five monster rewards offer
       // different ways to equip the team without an extra shop currency.
-      const owned = new Set([...pa.items,...pa.board.concat(pa.bench).filter(Boolean).flatMap(equipment)]);
+      const owned = ownedGear(pa);
       const pool = ITEMS.filter(item=>!owned.has(item.id));
       const choices = pool.length ? pool : ITEMS;
       const item = choices[Math.floor(random(pa)*choices.length)].id;
-      pa.items.push(item);
-      pa.last.item = item;
+      if((g.round===6||g.round===11)&&choices.length>=2){
+        // The second option is sampled without replacement. Put a matching
+        // piece first for timeouts and bots. Neither gets a second grant.
+        const other=choices.filter(o=>o.id!==item);
+        const alt=other[Math.floor(random(pa)*other.length)].id;
+        const pairs=id=>owned.has(partnerFor(id).id);
+        pa.rewardChoices=pairs(alt)&&!pairs(item)?[alt,item]:[item,alt];
+        if(pa.bot)claimReward(pa,pa.rewardChoices[0]);
+      }else{
+        pa.items.push(item);
+        pa.last.item = item;
+      }
     }
     if (b >= 0 && !ghost) settle(pb, a, win ? -win : 0, bDamage, aDamage, false, false, survivors, cost);
   }
@@ -887,6 +924,7 @@ export function nextRound(g) {
     if (p.last) p.last.paid = true;
     p.gold += p.income;
     p.freeRolls = p.incomeBuff === 'coupon' ? 1 : 0;
+    if(p.lesson==='market'&&[4,8,12].includes(g.round))p.freeRolls+=2;
     gainXP(p, 2);
     p.locked = false;
     p.ready = p.bot;

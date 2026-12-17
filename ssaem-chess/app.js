@@ -4,7 +4,7 @@ import {readPractice,storePractice,resumePractice} from './practice.js';
 import {finale} from './finale.js';
 import {mountLab,damageSummary,analysisView} from './damage.js';
 import {Report} from './report.js';
-import {T,PERKS,TRAITS,traits,jointLesson,fight,TACTIC_SECONDS,skillDescription,fusionFor,equipment} from './battle.js';
+import {T,PERKS,TRAITS,classBonuses,lessonFor,lessonApplies,partnerFor,recipeFor,traits,jointLesson,fight,TACTIC_SECONDS,skillDescription,fusionFor,equipment} from './battle.js';
 import {MAX_PLAYERS,startingHp,teamHp,extraDamage,drawDamage,XP,sellPrice,itemById} from './game.js';
 import {listGuests,forgetGuest} from './guest-backup.js';
 import {listHosts,claimHost,attachHost} from './host-backup.js';
@@ -75,7 +75,7 @@ const canMove=()=>!observing()&&game()?.phase==='prep'&&player()?.hp>0&&!player(
 const unitAt=i=>i<28?player()?.board[i]:player()?.bench[i-28];
 let unmount=null,bagTarget=-1,planChoice=-1;
 const recipeBook={open:false,bag:''};
-const forced=new Set(['perk','income','carousel','end']);
+const forced=new Set(['perk','income','reward','carousel','end']);
 function openLab(id,star,u,pos,gear){
   show('lab','장비별 피해 비교','<section class="damage-lab"></section>','wide');
   unmount=mountLab($('modal').querySelector('.damage-lab'),id,star,u,pos,gear);
@@ -388,7 +388,7 @@ function changed(kind,fx,shown){
     }
     if(!gear&&!previewed)selected=-1;
     if(fx.up)notify('★'.repeat(fx.up)+' '+T[fx.id].name+' 승급!',false);
-    if((fx.key==='income'||fx.key==='perk')&&modal===fx.key)closeModal();
+    if((fx.key==='income'||fx.key==='perk'||fx.key==='reward')&&modal===fx.key)closeModal();
     if(gear&&modal==='bag')openBag(bagTarget);
   }
   render(refresh);
@@ -419,6 +419,22 @@ function menu(){
     (document.fullscreenEnabled?block('full',icon('full')+'전체 화면 전환'):'')+
     block('exit',icon('exit')+(observing()?'방 닫기':room?'나가기':'저장하고 나가기'),'red'));paintSound();
 }
+function lessonText(p,showCount=false){
+  const lesson=lessonFor(p.lesson);
+  if(!lesson)return '';
+  const count=showCount&&lesson.id!=='market'?p.board.filter((u,i)=>u&&lessonApplies(p.lesson,p.board,i)).length:null;
+  return '<div class="today"><b>'+icon('book')+lesson.name+(count==null?'':' · '+count+'명 적용')+'</b>'+lesson.desc+'</div>';
+}
+function pickReward(p){
+  const owned=new Set([...p.items,...p.board.concat(p.bench).flatMap(equipment)]);
+  const cards=p.rewardChoices.map(id=>{
+    const item=itemById(id),other=partnerFor(id),match=owned.has(other.id);
+    const tip=(match?'↑ 보유 중인 ':'')+other.name+' + '+item.name+' → '+recipeFor(id).name;
+    return btn('reward','<i class="seal">'+icon(item.icon)+'</i><h3>'+item.name+'</h3><p>'+item.desc+
+      '</p><small>'+tip+'</small>',match?'can-make':'','data-id="'+id+'"');
+  }).join('');
+  show('reward','몬스터 보상 선택','<p class="note">가방에 넣을 장비 하나를 고르세요. 이어서 연수를 선택합니다. <em id="picktime"></em></p><div class="perks reward-options">'+cards+'</div><p class="tiny">시간이 끝나면 첫 번째 보상을 받습니다.</p>','wide',true);
+}
 function pick(){
   const choices=player().choices.map(id=>{
     const i=PERKS.findIndex(v=>v.id===id),perk=PERKS[i];
@@ -442,8 +458,10 @@ function formation(p){
   html('mtraits',icon('team')+'조합 '+n);
   const intro=observing()?'<div class="tip note">아직 출전한 선생님이 없습니다.</div>':'<div class="tip note"><b>첫 영입</b>하단 상점에서 3골드로 선생님을 뽑으세요.<b>출전 준비</b>대기석의 선생님을 누르고 칠판 아래쪽 칸을 누르세요.<b>추천 배치</b>탱커와 근접 딜러는 앞줄에, 원거리 딜러와 지원가는 뒷줄에 세워 보세요.</div>';
   return '<div class="phead"><span>'+icon('team')+(observing()?'관전 조합':'내 조합')+'</span><em>출전 '+p.board.filter(Boolean).length+' / '+p.level+'</em></div>'+
+  lessonText(p,true)+
   (!observing()&&p.hp&&game().phase==='prep'?block('planner',icon('link')+'조합 설계','plan-open'):'')+
   (list.length?list.map(({n,i,tr})=>btn('synergy','<i style="--c:'+(n>=2?'#ffce6e':T[tr.ids[0]].light)+'">'+icon(i)+'</i><b>'+tr.name+'</b><small>'+n+' / '+nextTier(i,n)+'</small>','trait '+(n>=2?'on':''),'data-id="'+i+'" title="'+esc(tr.desc)+'"')).join(''):intro)+
+  classBonuses(p.board,count).map(c=>'<p class="note">'+c.name+' · '+c.members.map(i=>T[i].name).join('·')+' 보호막 '+Math.round(c.shield*100)+'%</p>').join('')+
   (jointLesson(count)?'<p class="note">국어·수학 추가 효과 발동</p>':'')+
   (p.perks.length?'<div class="training">'+p.perks.map(id=>{const k=PERKS.findIndex(p=>p.id===id);return btn('training',icon(perkIcons[k])+PERKS[k].name,'','data-id="'+k+'"')}).join('')+'</div>':'')+
   analysisBtn()+(observing()?'':fundsChip(p))+'<button data-do="synergies" class="block">'+icon('book')+'조합표</button>';
@@ -519,7 +537,9 @@ function patchRows(id,rows){
   });
 }
 function paintOrders(){
-  const pending=session.shopPending;
+  const pending=session.shopPending,rolling=pending.has('roll');
+  $('cards').classList.toggle('rolling',rolling);
+  $('cards').setAttribute('aria-busy',String(rolling));
   for(const card of $('cards').querySelectorAll('[data-do=buy]')){
     const waiting=pending.has(+card.dataset.id);
     card.toggleAttribute('data-waiting',waiting);
@@ -542,7 +562,7 @@ function updateShop(){
     '<div class="budget">'+btn('funds','<strong><i class="coin"></i>'+Number(p.gold)+'</strong>','funds','title="다음 라운드 수입 보기" aria-label="보유 '+Number(p.gold)+'골드 · 수입 보기"')+
     btn('lock',icon(p.locked?'lock':'unlock'),p.locked?'held':'',(!p.locked&&empty?'disabled':dis)+' aria-pressed="'+p.locked+'" aria-label="상점 전체 잠금" title="'+(p.locked?'전체 잠금 해제':'한 라운드 동안 전체 잠금')+'"')+'</div>',
     btn('xp',icon('xp')+'경험치 '+price(4),'xp',dis+(xp?'':' disabled')+' title="경험치 4 구매"'),
-    btn('roll',icon('roll')+'새로고침 '+(p.freeRolls?'<em>무료</em>':price(2)),'',dis)]);
+    btn('roll',icon('roll')+'새로고침 '+(p.freeRolls?'<em>무료'+(p.freeRolls>1?' ×'+p.freeRolls:'')+'</em>':price(2)),'',dis)]);
   patchRows('cards',p.shop.map((id,i)=>{
     if(id==null)return '<div class="empty"><img src="art/crest.svg" alt="영입 완료"></div>';
     const t=T[id],num=owned.filter(u=>u.id===id&&u.star===1).length,up=num===2,poor=p.gold<3;
@@ -577,7 +597,7 @@ function refreshBoard(hover=-1){
   if(open){
     const t=T[u.id];
     html('unitinfo','<div class="line"><img class="avatar" src="'+artUrl(t.id)+'" style="'+colors(t)+'" alt=""><div><b>'+t.name+' <em>'+'★'.repeat(u.star)+'</em></b><div class="tiny">'+t.subject+' · '+t.shortRole+' · 사거리 '+t.range+'</div></div>'+
-      btn('sell','판매 '+price(sellPrice(u)),'sell')+btn('cancel',icon('close'),'','aria-label="선택 해제"')+'</div><p><em>'+t.skill+'</em> &nbsp;'+skillDescription(t,u.star)+'</p>'+unitEquipment(u,selected,p));
+      btn('sell','판매 '+price(sellPrice(u)),'sell')+btn('cancel',icon('close'),'','aria-label="선택 해제"')+'</div><p><em>'+t.skill+'</em> &nbsp;'+skillDescription(t,u.star)+'</p>'+(lessonApplies(p.lesson,p.board,selected)?'<div class="mint">'+lessonFor(p.lesson).name+' 적용 중</div>':'')+unitEquipment(u,selected,p));
   }
   const full=p.board.filter(Boolean).length>=p.level;
   $('hint').textContent=!p.hp?'탈락 · 다른 팀의 경기를 관전합니다.':p.ready?'준비 완료 · 다른 참가자를 기다립니다.':selected>=0?'':!p.board.some(Boolean)?(p.bench.some(Boolean)?'대기석에서 선생님을 골라 주세요.':'아래 상점에서 선생님을 영입하세요.'):!full&&p.bench.some(Boolean)?'출전할 수 있는 자리가 남았어요.':'';
@@ -716,7 +736,8 @@ function render(ownAction=false){
     }else if(pre){
       replay=null;sound.ui('round');
       if(!host){
-        if(p.incomeChoices.length&&p.hp>0)show('income','수입 혜택 선택',incomeSelection(p),'wide',true);
+        if(p.incomeChoices.length&&p.hp>0)show('income','수입 혜택 선택',lessonText(p)+incomeSelection(p),'wide',true);
+        else if(p.rewardChoices?.length&&p.hp>0)pickReward(p);
         else if(p.choices.length&&p.hp>0)pick();
         if(g.round>1&&p.hp&&!p.choices.length)notify('+'+p.income+' 골드'+(p.last?.bonusGold?' (보너스 '+p.last.bonusGold+' 포함)':'')+'  ·  경험치 +2',false);
       }
@@ -738,13 +759,19 @@ function render(ownAction=false){
       const breakdown=!g.pve&&r.win&&amount&&r.cost
         ? '<p class="loot">'+(r.win>0?'아군':'상대')+' '+Number(r.survivors)+'명 생존 · '+Number(r.cost)+'골드</p>'+
           '<p class="loot">기본 '+base+' + 생존 비용 피해 '+(amount-base)+' = '+Number(amount)+'</p>':'';
-      html('outcome','<h2>'+verdict+'</h2><p>'+info+'</p>'+breakdown+(bonus?'<p class="loot"><i class="coin"></i> '+bonus+'</p>':'')+(loot?'<p class="loot">'+icon(loot.icon)+' '+loot.name+' 획득</p>':''));sound.ui(r.win===1?'win':r.win===-1?'lose':'draw');
+      html('outcome','<h2>'+verdict+'</h2><p>'+info+'</p>'+breakdown+(bonus?'<p class="loot"><i class="coin"></i> '+bonus+'</p>':'')+(watch===s.me&&p.rewardChoices?.length?'<p class="loot">다음 준비 시간에 장비 2개 중 하나 선택</p>':'')+(loot?'<p class="loot">'+icon(loot.icon)+' '+loot.name+' 획득</p>':''));sound.ui(r.win===1?'win':r.win===-1?'lose':'draw');
     }else if(g.phase==='end'){
       if(replay&&g.endReason!=='host')finishRecord();
       endScreen();return;
     }
   }
   if(g.phase==='carousel'){if(!changed)unmount?.refresh?.();return}
+  // A reconnect or a batched acknowledgement can advance the reward step.
+  if(pre&&!host&&!changed&&p.hp&&(modal==='reward'||!modal)){
+    if(modal==='reward'&&!p.rewardChoices?.length)closeModal();
+    if(!modal&&p.rewardChoices?.length)pickReward(p);
+    else if(!modal&&p.choices.length)pick();
+  }
   if(g.phase==='end')return;
   if(pre||modal==='ranks')updateRanks();
   const fielded=p.board.filter(Boolean).length;
@@ -810,7 +837,7 @@ function frame(now){
   // Scaling avoids forcing a header layout before the board measures itself.
   bar.style.transform='scaleX('+(session.total?Math.min(1,remain/session.total):0)+')';
   bar.style.background=urgent?'#ff9078':g.phase==='battle'?'#e7ac56':'';
-  if(modal==='perk'||modal==='income')write('picktime',sec+'초');
+  if(modal==='perk'||modal==='income'||modal==='reward')write('picktime',sec+'초');
   if(modal==='bag'){
     write('bagtime',$('phase').textContent+' '+sec+'초');
     $('bagtime').classList.toggle('red',urgent);
@@ -947,7 +974,7 @@ document.addEventListener('click',async e=>{
   }
   if(a==='exit')return show('exit','경기를 나갈까요?','<p class="note">'+(session.mode==='host'?'방이 닫히고 참가자 전원의 경기가 끝납니다.':session.mode==='solo'?'이 브라우저에서 혼자 연습을 누르면 이어서 할 수 있어요.':'내 자리는 AI가 대신합니다.')+'</p>'+block('close','계속하기','gold')+block('leave','나가기','red'));
   if(a==='close')return dismiss();
-  if(a==='income')return session.command({type:a,i,id:b.dataset.id});
+  if(a==='income'||a==='reward')return session.command({type:a,i,id:b.dataset.id});
   if(a==='tactics'&&game()?.phase==='prep'){
     const a=strategy(session);show('tactics',a.title,a.body,a.width);unmount=a.mount?.($('modal'));return;
   }

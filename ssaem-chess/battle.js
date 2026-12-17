@@ -71,11 +71,11 @@ export const TRAITS = [
   ['과학·기술','아군 전체의 스킬 피해·회복량·보호막 증가 · 2명 +15%, 3명 +30%',[11,12,0],[2,3]],
   ['사회·역사','아군 전체 최대 체력 +12%',[5,10]],
   ['예체능','적을 처치하면 생존 아군 전체가 각자 최대 체력의 일부를 회복합니다. 2명 4%, 3명 7% · 전투당 첫 3회까지',[1,2,17],[2,3]],
-  ['이공계 특강','황민지·이상조는 공격력 +16%, 민정은·황석중·안정효는 스킬 피해 +20%, 남정삼은 스킬 보호막 +20%',[3,4,14,15,11,12]],
+  ['이공계 특강','황민지·이상조는 공격력 +16%, 민정은·황석중·안정효는 스킬 피해 +20%, 남정삼은 스킬 보호막 +20%. 수학 4명과 과학 2명이 모이면 남정삼과 이상조는 시작 8초간 최대 체력의 18%만큼 보호막을 얻습니다.',[3,4,14,15,11,12]],
   ['박자와 분수','수학·음악 선생님의 스킬 마나 소모량 −25%',[3,4,14,15,2]],
-  ['운동 역학','과학·체육 선생님의 공격 속도 +40%',[11,12,1]],
+  ['운동 역학','과학·체육 선생님의 공격 속도 +40%. 과학·기술 3명과 예체능 3명이 모이면 장유진과 이상조는 시작 8초간 최대 체력의 16%만큼 보호막을 얻습니다.',[11,12,1]],
   ['고전 읽기','이진우·변하다는 최대 체력 +20%, 방어력 +10. 장예원은 스킬 회복량 +20%',[6,7,10]],
-  ['번역 수업','이진우·야기우라는 평타 치명타 확률 +25%p. 장예원·최희경은 스킬 회복량 +18%',[6,7,13,16]],
+  ['번역 수업','이진우·야기우라는 평타 치명타 확률 +25%p. 장예원·최희경은 스킬 회복량 +18%. 국어·수학·외국어가 각각 2명 이상이면 이진우와 남정삼은 시작 8초간 최대 체력의 30%만큼 보호막을 얻습니다.',[6,7,13,16]],
   ['세계 시민','김혜진·강미정·정선민은 전투 시작 시 8초간 최대 체력의 18%만큼 보호막을 얻습니다. 외국어 5명이 함께 발동하면 보호막은 12%입니다. 배혜진은 공격력과 스킬 피해가 각각 8% 증가합니다.',[8,9,18,5]],
   ['살림 경제','기술가정·사회 선생님을 함께 출전시키면 다음 라운드 수입 +1골드',[0,5]],
   ['색채와 빛','전투 시작 시 과학·미술 선생님의 마나 +32',[11,12,17]],
@@ -161,16 +161,16 @@ export const ADVANCED_ITEMS=[
     {focus:5,barrier:.18,cheer:.18},['badge','flag']],
   ['rescue','방어','응급 보호대','받는 스킬 피해 28% 감소. 체력이 35% 이하로 떨어지면 5초간 최대 체력의 30%만큼 보호막 획득 (전투당 1회)','kit','#ff9999',
     {resist:.28,emergency:.30},['mat','kit']],
-  ['siphon','공격','흡수의 자','평타가 적 방어력의 50%를 무시하고 깎은 체력의 25%만큼 자신을 회복','ruler','#f9ba73',
-    {pierce:.50,drain:.25},['ruler','flask']],
+  ['siphon','공격','흡수의 자','평타가 적 방어력의 80%를 무시하고 깎은 체력의 40%만큼 자신을 회복','ruler','#f9ba73',
+    {pierce:.80,drain:.40},['ruler','flask']],
   ['tempo','속도','앙코르 리본','처음 6초간 공격 속도 +50%, 스킬을 쓴 뒤 평타 2회 피해 +80%','link','#ff92c7',
     {rush:.50,empower:.80},['bell','ribbon']],
   ['halo','스킬','무지개 부적','공격력과 스킬 피해·회복량·보호막 +18%, 체력이 60% 이상인 적에게 스킬 피해 +36%','spectrum','#c7a8ff',
     {atk:.18,magic:.18,opener:.36},['charm','prism']],
-  ['scholar','지원','암기왕 수첩','평타당 마나 +5, 스킬 사용 시 마나 15 회복','memo','#80d4ff',
-    {focus:5,refund:15},['flash','memo']],
-  ['fork','공격','분열의 교본','평타로 적을 최대 2명 더 공격합니다. 근접은 주 대상 옆의 적에게 공격력의 90%씩, 원거리는 사거리 안의 다른 적에게 60%씩 피해를 줍니다.','fork','#ffcb68',
-    {melee:{sweep:.90},ranged:{split:.60}},['sweep','split']],
+  ['scholar','지원','암기왕 수첩','평타당 마나 +9, 스킬 사용 시 마나 22 회복','memo','#80d4ff',
+    {focus:9,refund:22},['flash','memo']],
+  ['fork','공격','분열의 교본','평타로 적을 최대 2명 더 공격합니다. 근접은 주 대상 옆의 적에게 공격력의 145%씩, 원거리는 사거리 안의 다른 적에게 100%씩 피해를 줍니다.','fork','#ffcb68',
+    {melee:{sweep:1.45},ranged:{split:1}},['sweep','split']],
   ['resonance','반응','공명 코일','근접은 주 대상으로 평타를 3번 맞을 때마다 옆 칸의 적 전원에게 내 최대 체력의 8%만큼 스킬 피해를 줍니다. 원거리는 스킬을 쓸 때마다 체력 비율이 가장 낮은 적 한 명에게 140·210·336의 추가 스킬 피해를 줍니다.','resonance','#d697ff',
     {melee:{discharge:.08},ranged:{echoHit:140}},['coil','echo']]
 ].map(([id,family,name,desc,icon,color,stats,parts])=>({id,family,name,desc,icon,color,stats,parts}));
@@ -234,7 +234,7 @@ const combatProfiles={
   1:{style:'스킬형',atk:48,mpGain:20,startMp:12,skillBase:[310,455,695],growth:{stunSeconds:[.6,.7,.8]},
     passive:d=>`스매시로 ${d.base}의 피해를 주고 ${d.stunSeconds}초간 기절시킵니다.`},
   2:{skillBase:[40,45,50]},
-  3:{style:'평타형',atk:77,speed:.83,mana:90,mpGain:10,skillBase:[180,230,300],growth:{thirdPct:[70,75,80]},
+  3:{style:'평타형',atk:66,speed:1,mana:88,mpGain:8,skillBase:[180,230,300],growth:{thirdPct:[70,75,80]},
     passive:d=>`기본 공격 3회마다 해당 공격의 피해가 ${d.thirdPct}% 증가합니다.`},
   4:{style:'스킬형',atk:46,speed:.74,mana:84,mpGain:23,startMp:26,skillBase:[200,330,560],
     growth:{hpPct:[30,31,32],silenceSeconds:[.65,.8,.95],refundMp:[18,19,20]},
@@ -254,7 +254,7 @@ const combatProfiles={
   12:{style:'평타형',mpGain:12,startMp:10,skillBase:[95,150,235],
     growth:{shieldBase:[170,265,410],chargePct:[30,35,40],reactionPct:[40,45,50]},
     passive:d=>`기본 공격 2회마다 해당 공격의 피해가 ${d.reactionPct}% 증가합니다.`},
-  13:{style:'평타형',atk:67,speed:.82,mana:96,mpGain:9,skillBase:[150,170,195],growth:{finishPct:[60,75,90]},
+  13:{style:'평타형',atk:57,speed:.98,mana:96,mpGain:7,skillBase:[130,150,170],growth:{finishPct:[60,75,90]},
     passive:d=>`체력이 45% 이하인 적에게 기본 공격 피해가 ${d.finishPct}% 증가합니다. 전술 지시가 없을 때는 사거리 안에서 이 조건을 만족하는 적 중 체력 비율이 가장 낮은 적부터 공격합니다.`},
   14:{skillBase:[210,315,475]},
   15:{style:'스킬형',mpGain:24,startMp:28,skillBase:[205,307,460],growth:{singlePct:[40,45,50]},
@@ -414,10 +414,37 @@ function seedStream(seed) {
   };
 }
 
+// Same rule for every seat. Resolve from the home formation before mirroring.
+export const LESSONS=[
+  {id:'pair',name:'짝꿍 수업',desc:'같은 줄 좌우 중 딱 한쪽에만 아군이 있으면 시작 마나 +12'},
+  {id:'space',name:'자율 학습',desc:'같은 줄 좌우에 아군이 없으면 공격 속도 +12%'},
+  {id:'second',name:'안전 실습',desc:'앞에서 두 번째 줄은 시작 8초간 최대 체력의 14% 보호막'},
+  {id:'market',name:'교환 장터',desc:'4·8·12라운드마다 그 라운드에 쓸 무료 새로고침 2회 추가'}
+];
+export const lessonFor=id=>LESSONS.find(o=>o.id===id);
+export function lessonApplies(id,board,p){
+  if(!board[p])return false;
+  if(id==='second')return row(p)===1;
+  if(id!=='pair'&&id!=='space')return false;
+  const neighbors=Number(p%7>0&&!!board[p-1])+Number(p%7<6&&!!board[p+1]);
+  return neighbors===(id==='pair'?1:0);
+}
+// An extra breakpoint can activate without changing a department tier.
+// The planner, the preparation panel and both sides of combat share it.
+const classes=[
+  {name:'이공계 특강',members:[12,14],shield:.18,
+    active:(b,board)=>b[1]>=4&&board.some(c=>c?.id===11)&&board.some(c=>c?.id===12)},
+  {name:'운동 역학',members:[1,12],shield:.16,active:b=>b[3]>=3&&b[5]>=3},
+  {name:'번역 수업',members:[6,14],shield:.30,active:b=>jointLesson(b)&&b[2]>=2}
+];
+export function classBonuses(board,b=traits(board)){
+  return classes.filter(c=>c.active(b,board));
+}
 function team(player,practice=false) {
   const board=player.monster?monsterBoard(player.monster):player.board;
   if(practice)return {board,practice:true,b:traits([]),perks:new Set(),tactic:null};
-  return {board,b:traits(board),perks:new Set(player.perks||[]),tactic:player.tactic};
+  const b=traits(board);
+  return {board,b,classes:classBonuses(board,b),lesson:player.lesson,perks:new Set(player.perks||[]),tactic:player.tactic};
 }
 
 // Percentage bonuses can leave an exact half one floating-point step low
@@ -460,6 +487,7 @@ function spawn(s,side,p,card,uid) {
   const stem=combo(6),basic=data.style==='평타형',support=data.role==='지원';
   const classic=combo(9),translation=combo(10),world=combo(11);
   const joint=jointLesson(b)&&(combo(0)||math);
+  const lesson=lessonApplies(s.lesson,s.board,p)?s.lesson:null;
   const language=b[2]>=4&&combo(2)?languageBonus[b[2]][star-1]:0;
   const foreignPower=id===9?0:language/100;
   const citizen=world&&id===8 ? .08 : 0;
@@ -474,7 +502,7 @@ function spawn(s,side,p,card,uid) {
   return {
     uid,side,id,star,data,perks,gear,gear2,gear3,bonus,cell,origin:cell,moveEnd:0,step:STEP,hp:maxHp,maxHp,maxMp,
     lane:laneOf(p%7),depth:row(p),
-    mp:Math.min(maxMp, (data.startMp||0)+(b[0]>=2?24:0)+(has('start')?32:0)+(bonus.start||0)+(combo(13)?32:0)),
+    mp:Math.min(maxMp, (data.startMp||0)+(b[0]>=2?24:0)+(has('start')?32:0)+(bonus.start||0)+(combo(13)?32:0)+(lesson==='pair'?12:0)),
     mpGain:(data.mpGain||0)+(has('focus')?5:0)+(bonus.focus||0)+(combo(15)?6:0),
     atk:data.atk*(1+citizen+(stem&&basic ? .16 : 0)+(has('power') ? 0.22 : 0)+(bonus.atk||0)+(geometry.atk||0)
       +foreignPower+(joint&&basic ? .10 : 0)),
@@ -483,7 +511,8 @@ function spawn(s,side,p,card,uid) {
     critDamage:1.8,
     power:1+(b[3]>=3 ? .30 : b[3]>=2 ? .15 : 0)+(has('magic') ? 0.25 : 0)+(bonus.magic||0)+skillBonus,
     rate:1+(b[2]>=5 ? .28 : b[2]>=3 ? .16 : b[2]>=2 ? .08 : 0)+(combo(8) ? 0.4 : 0)+(has('haste') ? 0.2 : 0)+(bonus.speed||0)
-      +(combo(16) ? .30 : 0),
+      +(combo(16) ? .30 : 0)+(lesson==='space' ? .12 : 0),
+    classShield:(s.classes?.find(c=>c.members.includes(id))?.shield||0)+(lesson==='second' ? .14 : 0),
     lifesteal:(has('lifesteal') ? .38 : 0)+(combo(16)&&id===10 ? .22 : 0)+(bonus.drain||0),
     gallery:combo(16)&&id===17,debate:combo(17),concert:combo(18),
     songBonus:id===2?data.base+(combo(18)?8:0):0,
@@ -765,7 +794,7 @@ export function fight(a,b,seed=1,record=true) {
     if(skill&&!itemSpell&&u.id===4)amount+=u.data.hpPct/100*v.hp;
     if(skill&&v.bonus.resist)amount*=1-v.bonus.resist;
     if(skill&&v.crane)amount*=1-activeRate(v.crane);
-    const armor=v.armor*(1-broken)*(u.perks.has('pierce') ? 0.35 : 1)*(1-(u.bonus.pierce||0));
+    const armor=v.armor*(1-broken)*(u.perks.has('pierce') ? 0.35 : 1)*Math.max(0,1-(u.bonus.pierce||0));
     const raw=Math.max(1,roundStat(amount*(skill?1:100/(100+armor))));
     let loss=raw,blockedBy,counter=0;
     while(v.layers.length&&loss>0) {
@@ -1144,6 +1173,7 @@ export function fight(a,b,seed=1,record=true) {
   }
   for(const u of units) {
     u.baseAtk=u.atk;
+    if(u.classShield) barrier(u,u,u.maxHp*u.classShield,8);
     if(u.worldShield) barrier(u,u,u.maxHp*u.worldShield,8);
     if(u.perks.has('barrier')) barrier(u,u,u.maxHp*.21,10);
     if(u.bonus.barrier) barrier(u,u,u.maxHp*u.bonus.barrier,10);

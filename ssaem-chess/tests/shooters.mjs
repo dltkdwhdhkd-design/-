@@ -67,7 +67,7 @@ for(const {id} of ITEMS){
   for(const [n,e] of aa.entries())
     assert.equal(e.value,Math.round(T[3].atk*((n+1)%3===0?1.7:1)/1.3));
   const finisher=hits(fight({board:[{id:13,star:1}]},{monster:1},13));
-  assert.deepEqual(finisher.map(e=>e.value),[62,62,62,99]);
+  assert.deepEqual(finisher.map(e=>e.value),[53,53,53,84,84]);
   for(const id of [4,11]){
     const replay=sample(id);
     const hit=hits(replay).find(e=>e.skill);

@@ -17,7 +17,7 @@ function run(a,b=dummies(2,3,4)){
 }
 const hits=r=>r.events.filter(e=>e.from===0&&e.type==='hit');
 const gear=(r,kind)=>hits(r).filter(e=>e.kind===kind);
-for(const [id,item,kind,scale] of [[12,'sweep','sweep',.45],[12,'fork','sweep',.90],[3,'split','split',.30],[3,'fork','split',.60]]){
+for(const [id,item,kind,scale] of [[12,'sweep','sweep',.45],[12,'fork','sweep',1.45],[3,'split','split',.30],[3,'fork','split',1]]){
   const a=solo(id,item),r=run(a),baseline=run(solo(id));
   const extra=gear(r,kind),first=hits(r).slice(0,3);
   assert.equal(new Set(first.map(e=>e.to)).size,3);

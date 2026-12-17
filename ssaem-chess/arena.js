@@ -1979,34 +1979,9 @@ function lookup(list,t){
 
 export class Arena {
   constructor(canvas,art){
-    this.canvas=canvas;this.art=art;
-    canvas.addEventListener('pointermove',event=>{
-      if(event.pointerType==='touch'||event.buttons||this.replay||!this.scouts)return;
-      const rect=canvas.getBoundingClientRect(),x=event.clientX-rect.left,y=event.clientY-rect.top;
-      let title='';
-      for(let i=this.scouts.length-1;i>=0;i--){
-        const p=this.scouts[i];
-        if(abs(x-p.x)<p.rad*1.35&&y>p.foot-p.high&&y<p.foot+p.rad*.48){
-          title=scoutingTitle(p);break;
-        }
-      }
-      if(canvas.title!==title)canvas.title=title;
-    },{passive:true});
-    canvas.addEventListener('pointerleave',()=>{canvas.title=''});
     this.live=new Live3D();
-    this.c=canvas.getContext('2d',{alpha:false});
-    canvas.addEventListener('contextlost',()=>{
-      this.contextLost=true;
-      this.cache=null;
-      masks.clear();
-      this.live.fail();
-      this.light=true;
-    });
-    canvas.addEventListener('contextrestored',()=>{
-      this.contextLost=false;
-      this.g=this.cache=null;
-      this.last=0;
-    });
+    this.art=art;
+    this.bindCanvas(canvas,canvas.getContext('2d',{alpha:false}));
     this.still=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     this.clock=0;this.run=0;this.last=0;this.light=false;
     this.update=now=>{
@@ -2023,6 +1998,58 @@ export class Arena {
       if(document.hidden||now-this.last<step)return;
       this.last=now;this.paint(now);
     };
+  }
+  bindCanvas(canvas,context){
+    this.canvas=canvas;
+    this.c=context;
+    this.contextLost=false;
+    this.g=this.cache=null;
+    this.last=0;
+    canvas.addEventListener('pointermove',event=>{
+      if(event.pointerType==='touch'||event.buttons||this.replay||!this.scouts)return;
+      const rect=canvas.getBoundingClientRect(),x=event.clientX-rect.left,y=event.clientY-rect.top;
+      let title='';
+      for(let i=this.scouts.length-1;i>=0;i--){
+        const p=this.scouts[i];
+        if(abs(x-p.x)<p.rad*1.35&&y>p.foot-p.high&&y<p.foot+p.rad*.48){
+          title=scoutingTitle(p);break;
+        }
+      }
+      if(canvas.title!==title)canvas.title=title;
+    },{passive:true});
+    canvas.addEventListener('pointerleave',()=>{canvas.title=''});
+    canvas.addEventListener('contextlost',()=>{
+      if(this.canvas===canvas)this.loseBoard();
+    });
+    canvas.addEventListener('contextrestored',()=>{
+      if(this.canvas!==canvas)return;
+      this.contextLost=false;
+      this.g=this.cache=null;
+      this.last=0;
+    });
+  }
+  loseBoard(){
+    if(this.contextLost)return;
+    this.contextLost=true;
+    this.recoverAt=performance.now()+250;
+    this.cache=null;
+    masks.clear();
+    this.live.fail();
+    this.light=true;
+  }
+  recoverBoard(now){
+    // Some browsers never restore a lost 2D surface. Replace just the
+    // canvas. Document-level input, the room, replay and clock stay live.
+    this.loseBoard();
+    if(now<this.recoverAt||!this.canvas.isConnected)return false;
+    this.recoverAt=now+1500;
+    const fresh=this.canvas.cloneNode(false);
+    fresh.width=fresh.height=1;
+    const context=fresh.getContext('2d',{alpha:false,willReadFrequently:true});
+    if(!context||context.isContextLost?.())return false;
+    this.canvas.replaceWith(fresh);
+    this.bindCanvas(fresh,context);
+    return true;
   }
   prep(board,selectedSlot=-1,hoverSlot=-1,monsterRound=0,enemyBoard=null,tactic=null){
     const now=performance.now();
@@ -2092,7 +2119,7 @@ export class Arena {
     this.live.clear();
     cancelAnimationFrame(this.run);this.running=false;this.run=0;
     this.replay=null;this.cache=null;this.g=null;
-    this.c.clearRect(0,0,this.canvas.width,this.canvas.height);
+    this.c?.clearRect(0,0,this.canvas.width,this.canvas.height);
   }
   slot(clientX,clientY){
     const r=this.canvas.getBoundingClientRect();
@@ -2115,7 +2142,7 @@ export class Arena {
     return -1;
   }
   paint(now){
-    if(this.contextLost||this.c.isContextLost?.()===true)return;
+    if((!this.c||this.contextLost||this.c.isContextLost?.()===true)&&!this.recoverBoard(now))return;
     const r=this.canvas.getBoundingClientRect(), {width:w,height:h}=r;
     if(w<20||h<20)return;
     const battle=!!this.replay, dpr=min(this.light?1:2,window.devicePixelRatio||1,

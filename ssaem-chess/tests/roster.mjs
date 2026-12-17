@@ -105,7 +105,7 @@ for(const [id,t] of T.entries()) {
     case 10: hits(390); assert.deepEqual(basics.slice(0,4).map(e=>e.value),[151,204,204,257]); break;
     case 11: hits(403,403,403); break;
     case 12: hits(235,235,235); assert.deepEqual(values('shield'),[410]); break;
-    case 13: hits(195,195,195); assert.deepEqual(cast.targets,[attack.to,1,2]); break;
+    case 13: hits(170,170,170); assert.deepEqual(cast.targets,[attack.to,1,2]); break;
   }
 }
 

@@ -27,7 +27,7 @@ assert.deepEqual(jobs.support.map(id=>T[id].supportType),['healer','buffer','hea
   group.board[4]=unit(3);
   const {events}=fight(group,dummy,17);
   const mana=events.find(e=>e.type==='mana'&&e.from===0&&e.to===1);
-  assert(mana&&mana.value===10);
+  assert(mana&&mana.value===8);
   assert(events.some(e=>e.type==='skill'&&e.from===1&&e.t>=mana.t));
   assert(!events.some(e=>e.type==='heal'));
 }

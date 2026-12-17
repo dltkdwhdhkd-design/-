@@ -72,8 +72,8 @@ assert.equal(TACTIC_SECONDS,8);
   assert.equal(first(fight(deep('focus'),distant,17)).to,2);
   assert.equal(first(fight(deep('focus'),distant,17),1).to,2);
   // Place the opposing shooter in range to show focus and its counter.
-  const left=plan=>team([[3,1],[17,3]],plan);
-  const right=plan=>team([[3,5],[11,8]],plan);
+  const left=plan=>team([[3,1],[10,3]],plan);
+  const right=plan=>team([[3,5],[17,8]],plan);
   assert.equal(fight(left(),right(),17).winner,1);
   assert.equal(fight(left('focus'),right(),17).winner,0);
   assert.equal(fight(left('focus'),right('cover'),17).winner,1);

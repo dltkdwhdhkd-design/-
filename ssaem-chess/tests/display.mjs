@@ -73,5 +73,17 @@ import {Live3D} from '../live3d.js';
   board.replay=null;
   board.paint(4);
   assert(board.cache[0]);
+
+  // Failure path where the browser never emits contextrestored.
+  const old=board.canvas,fresh=canvas();
+  let attached=false;
+  Object.assign(old,{isConnected:true,cloneNode:()=>fresh,replaceWith(el){attached=el===fresh}});
+  old.dispatchEvent(new Event('contextlost'));
+  board.paint(board.recoverAt+1);
+  assert(attached&&board.canvas===fresh&&board.cache[0]);
+  assert.equal(board.clock,4);
+  const cache=board.cache;
+  old.dispatchEvent(new Event('contextrestored'));
+  assert.equal(board.cache,cache);
 }
 console.log('Stable drop targets, distinct 3D tiles and canvas recovery OK');

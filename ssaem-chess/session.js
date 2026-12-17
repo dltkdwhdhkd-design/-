@@ -4,22 +4,28 @@ import {Room} from './net.js';
 import {saveGuest,forgetGuest} from './guest-backup.js';
 import {saveHost,restoreHost,clearHost,releaseHost,suspendHost} from './host-backup.js';
 import {fight,fusionFor} from './battle.js';
-import {MAX_PLAYERS,create,action,actionTarget,startBattle,finishBattle,endMatch,nextRound,fastForward,advanceCarousel} from './game.js';
+import {MAX_PLAYERS,create,action,payForRoll,actionTarget,startBattle,finishBattle,endMatch,nextRound,fastForward,advanceCarousel} from './game.js';
 import {canCollect} from './orbit.js';
 
 const random=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 const returnCode=()=>String(random()%100000000).padStart(8,'0');
 const clock=()=>performance.now()/1000;
 const seats=Array.from({length:MAX_PLAYERS},(_,i)=>i);
-// These prep commands only touch the student's own visible fields. Rolls
-// and draft choices depend on hidden state and must come from the host.
-const immediate=new Set(['buy','move','sell','xp','lock']);
+// Only apply a reroll's cost locally. The shared pool, random draw and
+// every card identity stay on the host until the matching receipt arrives.
+const immediate=new Set(['buy','move','sell','xp','lock','roll']);
+function predictInput(g,me,cmd){
+  const p=g.players[me];
+  if(cmd.type!=='roll')return action(g,me,cmd);
+  if(!p.hp||p.rank||p.ready||cmd.expected!==actionTarget(p,cmd))return '상점 상태를 확인해 주세요.';
+  return payForRoll(p);
+}
 const freeSeat=(members,seat)=>seats.includes(seat)&&!members.some(m=>m.seat===seat);
 // Use the exact same projection to decide who needs an update and to
 // construct the public rows. A private shop purchase can also cause a merge.
 function publicRow(p){
-  const {name,hp,level,perks,board,rank,streak,ready,bot,last,wins,pick,incomeBuff}=p;
-  return {name,hp,level,perks,board,rank,streak,ready,bot,last,wins,pick,incomeBuff};
+  const {name,hp,level,perks,board,rank,streak,ready,bot,last,wins,pick,incomeBuff,lesson}=p;
+  return {name,hp,level,perks,board,rank,streak,ready,bot,last,wins,pick,incomeBuff,lesson};
 }
 // A brief reconnect can straddle a click. Retain only a choice that is
 // still open on the host. Never replay purchases, rolls or toggles.
@@ -29,6 +35,7 @@ function available(g,me,cmd){
   if(cmd.type==='pick')return Number.isInteger(cmd.i)&&canCollect(g,me)&&g.draft.goal<0&&g.carousel[cmd.i]?.takenBy===-1;
   if(g.phase!=='prep')return false;
   if(cmd.type==='income')return p.incomeChoices.includes(cmd.id);
+  if(cmd.type==='reward')return p.rewardChoices?.includes(cmd.id);
   if(cmd.type==='perk')return p.choices.includes(cmd.id);
   return false;
 }
@@ -211,7 +218,7 @@ export class Session {
       this.projection??=this.copyView(this.match);
       // A rejected earlier purchase can invalidate a dependent move.
       // action checks its original targets. Replay locally, never resend.
-      action(this.projection,this.me,cmd);
+      predictInput(this.projection,this.me,cmd);
     }
   }
   clearInputs(receipt){
@@ -323,7 +330,7 @@ export class Session {
             // Only permanent bots show their plan early. A disconnected
             // student keeps their private order while AI covers the seat.
             if(i===j||combat||(phase==='prep'&&p.bot&&j>=members.length))pub.tactic=p.tactic;
-            if(i===j)Object.assign(pub,{choices:p.choices,shop:p.shop,locked:p.locked,gold:p.gold,xp:p.xp,bench:p.bench,
+            if(i===j)Object.assign(pub,{choices:p.choices,rewardChoices:p.rewardChoices,shop:p.shop,locked:p.locked,gold:p.gold,xp:p.xp,bench:p.bench,
               income:p.income,locks:p.locks,items:p.items,incomeChoices:p.incomeChoices,freeRolls:p.freeRolls});
             return pub;
           })};
@@ -346,7 +353,7 @@ export class Session {
       this.members=active.sort((a,b)=>a.seat-b.seat);
     }else this.members=[{key:'self',name:'나',active:true,seat:0}];
     this.epoch++;
-    this.match=create(this.members.map(m=>m.name),random(),this.fill,true);
+    this.match=create(this.members.map(m=>m.name),random(),this.fill,true,this.match?.players[0]?.lesson);
     this.setClock(this.match.draft.until);
     this.sync();
   }
@@ -368,7 +375,7 @@ export class Session {
       this.setClock(this.match.draft.until);this.sync(fx);return;
     }
     const p=this.match.players.find(p=>(p.choices.length||p.incomeChoices.length)&&p.hp>0);
-    this.setClock(this.roundTime+(p?10:0));this.sync(fx);
+    this.setClock(this.roundTime+(p?10:0)+(this.match.players.some(u=>u.rewardChoices?.length&&u.hp>0)?5:0));this.sync(fx);
   }
   command(cmd){
     if(this.mode==='host'||!this.match||this.paused)return;
@@ -377,6 +384,7 @@ export class Session {
       const shop=online&&['buy','roll'].includes(cmd.type);
       const predict=online&&this.hasReceipts&&immediate.has(cmd.type);
       const slot=cmd.type==='roll'?'roll':cmd.i;
+      if(online&&cmd.type==='lock'&&this.shopPending.has('roll'))return this.notify('상점이 갱신된 뒤 잠글 수 있어요.',false);
       if(shop){
         if(this.shopPending.has(slot))return;
         if(this.shopPending.has('roll'))return this.notify('새 카드가 도착하면 골라 주세요.',false);
@@ -394,7 +402,7 @@ export class Session {
       let next;
       if(predict){
         next=this.copyView(this.view);
-        const error=action(next,this.me,cmd);
+        const error=predictInput(next,this.me,cmd);
         if(error)return this.notify(error);
       }
       if(shop||predict){

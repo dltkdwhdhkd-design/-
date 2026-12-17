@@ -1,4 +1,4 @@
-import {T,recipeFor,partnerFor,equipment} from './battle.js';
+import {T,recipeFor,partnerFor,equipment,lessonFor} from './battle.js';
 import {icon} from './icons.js';
 import {itemById} from './game.js';
 import {mascot,colors} from './mascot.js';
@@ -10,6 +10,7 @@ const place=(el,{x,y})=>{el.style.left=x*100+'%';el.style.top=y*100+'%'};
 const steps={ArrowUp:[0,-1],KeyW:[0,-1],ArrowDown:[0,1],KeyS:[0,1],ArrowLeft:[-1,0],KeyA:[-1,0],ArrowRight:[1,0],KeyD:[1,0]};
 export function mountWheel(session,sound,light=false){
   const wheel=$('wheel'),start=session.match,me=session.me,order=start.draft.order;
+  const lesson=lessonFor(start.players[0].lesson);
   const mine=order.indexOf(me),markers=new Map(),rows=new Map(),keys=new Set();
   const count=start.carousel.length,crowded=count>9;
   // Snapshot our personal gear before the pick, so the preview cannot count the prize itself.
@@ -32,6 +33,7 @@ export function mountWheel(session,sound,light=false){
       return '<button data-do="pair" data-id="'+i+'" class="'+(matches(item)?'pair-ready':'')+'" style="--c:'+t.color+';--d:'+t.dark+'" aria-label="'+t.name+' · '+t.shortRole+' · '+o.name+' · '+o.desc+' · '+recipeHint(item)+'">'+
         '<span class="drafthero"><img src="'+url(id,!crowded)+'" alt="">'+seal(o)+'</span><b>'+(matches(item)?'↑ ':'')+t.name+'</b></button>';
     }).join('')+'</div><section id="draftpanel"><div class="drafttitle"><h3>영입 순서</h3><em>'+(start.round===1?'첫 순서는 무작위':'남은 체력이 낮은 순')+'</em></div>'+
+    (lesson&&start.round===1?'<div class="today"><b>'+icon('book')+'오늘의 수업 · '+lesson.name+'</b>'+lesson.desc+'</div>':'')+
     '<div id="queue" role="list" aria-label="영입 순서"></div><div id="drafttip" role="status"></div><div id="pairinfo"></div></section>';
   const orbit=$('orbit'),tokens=Array.from(orbit.querySelectorAll('button')),queue=$('queue');
   // Keep up to 17 moving portraits off the layout path. The ring is square
@@ -134,7 +136,9 @@ export function mountWheel(session,sound,light=false){
       (own.converted||us&&d.converted?'대기석이 가득 차 장비와 3골드를 받았습니다.':T[own.id].name+' · '+itemById(own.item).name+' 영입 완료'):
       us?(d.goal>=0?'선생님에게 달려가는 중입니다.':'선생님을 누르거나 방향키로 이동 · '+CAROUSEL_TIME+'초 후 자동 영입'):
       (mine-d.turn)+'명 뒤 내 차례입니다. 미리 눌러 장비를 살펴보세요.';
-    if($('drafttip').textContent!==tip)$('drafttip').textContent=tip;
+    const ready=us&&!done&&d.goal<0?g.carousel.filter(x=>x.takenBy<0&&matches(x.item)):[];
+    const advice=ready.length?'↑ '+ready.map(x=>T[x.id].name+' → '+recipeFor(x.item).name).join(' · '):tip;
+    if($('drafttip').textContent!==advice)$('drafttip').textContent=advice;
     if((us||me<0)&&d.goal>=0)inspect(d.goal);
     else if(preview<0||g.carousel[preview].takenBy>=0&&g.players[me]?.pick!==preview){
       const best=g.carousel.findIndex(x=>x.takenBy<0&&matches(x.item));

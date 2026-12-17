@@ -265,3 +265,22 @@
 }
 #wallet button[data-waiting]{position:relative}
 #wallet button[data-waiting]::after{content:"갱신 중";background:#0d3939}
+
+/* Shared lesson and one-of-two equipment award */
+.today{color:#dcf0e9;background:#112e2e;border:1px solid #71daba45;padding:.6em .8em;border-radius:9px;margin:.4em 0;font-size:.94em;line-height:1.45;word-break:keep-all}
+.today b{display:flex;gap:.36em;align-items:center;color:#89ebc8}
+.today svg{width:1.05em;height:1.05em}
+#draftpanel .today{margin:0;font-size:.92em;flex-shrink:0}
+.reward-options button small{font-weight:600;line-height:1.45;color:#bdd4ce}
+.reward-options .can-make{border-color:var(--mint);box-shadow:inset 0 0 0 1px var(--mint)}
+.reward-options .can-make small{color:var(--mint)}
+#cards.rolling .offer:not(.pinned){opacity:.38;pointer-events:none}
+#cards.rolling{cursor:progress}
+@media(max-width:640px),(max-height:520px){
+  .reward-options button small{grid-column:1/-1}
+  .reward-options button{padding:.8em;gap:.55em}
+  .reward-options p{min-height:0;line-height:1.4}
+  .reward-options .seal{font-size:1.6em}
+  #draftpanel .today{font-size:11px;padding:.35em .55em}
+  #draftpanel .today b{display:inline;margin-right:.45em}
+}

@@ -38,6 +38,9 @@ for(const t of T.filter(t=>t.style)){
   const root={querySelector:()=>({focus(){}})};
   const destroy=mountLab(root,8,2,card,3);
   assert.equal(root.innerHTML.match(/data-teacher=/g).length,12);
+  assert.equal(root.innerHTML.match(/class="dm-track"/g).length,3);
+  assert.equal(root.innerHTML.match(/class="dm-timeline"/g).length,3);
+  assert(root.innerHTML.includes('title="평타 · ')&&root.innerHTML.includes('title="스킬 · '));
   for(const t of T)assert.equal(root.innerHTML.includes('data-teacher="'+t.id+'"'),!!t.style);
   const selects=()=>[...root.innerHTML.matchAll(/<select[^>]*data-pick="g\d"[^>]*>([\s\S]*?)<\/select>/g)].map(m=>m[1]);
   const selected=()=>selects().map(menu=>menu.match(/value="([^"]*)" selected/)[1]);

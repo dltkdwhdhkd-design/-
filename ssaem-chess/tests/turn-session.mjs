@@ -128,7 +128,7 @@ for(const n of [3,8]){
       assert.equal(g.round,round+1);
       for(const [i,p] of g.players.entries()){
         assert.equal(p.shop[0],locked[i]);
-        assert.equal(p.freeRolls,1);
+        assert.equal(p.freeRolls,p.lesson==='market'&&g.round===4?3:1);
         assert.equal(p.incomeBuff,'coupon');
         if(round===1&&p.items.length){
           // A paired item is public on the board. Only this player receives

@@ -119,3 +119,9 @@
   .dm-rows header{gap:.4em}
   .damage-lab nav{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
+.dm-key{display:flex;align-items:center;gap:1em;flex-wrap:wrap;margin:.8em 0 .4em;font-size:.88em;color:#c2d6d0}
+.dm-key b{color:var(--a)}
+.dm-key b:last-child{color:var(--b)}
+.dm-timeline{position:relative;margin:.75em .32em .4em;height:14px;border-inline:1px solid #cce4de55;background:repeating-linear-gradient(to right,#cce4de25 0 1px,transparent 1px 25%),linear-gradient(transparent 47%,#cce4de42 47% 54%,transparent 54%)}
+.dm-timeline i{position:absolute;top:50%;width:3px;height:10px;border-radius:2px;background:var(--a);transform:translate(-50%,-50%)}
+.dm-timeline i.skill{width:8px;height:8px;background:var(--b);transform:translate(-50%,-50%) rotate(45deg)}
