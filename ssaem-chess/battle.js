@@ -76,7 +76,7 @@ export const TRAITS = [
   ['운동 역학','과학·체육 선생님의 공격 속도 +40%',[11,12,1]],
   ['고전 읽기','이진우·변하다는 최대 체력 +20%, 방어력 +10. 장예원은 스킬 회복량 +20%',[6,7,10]],
   ['번역 수업','이진우·야기우라는 평타 치명타 확률 +25%p. 장예원·최희경은 스킬 회복량 +18%',[6,7,13,16]],
-  ['세계 시민','김혜진·강미정·정선민은 전투 시작 시 8초간 최대 체력의 18%만큼 보호막을 얻습니다. 배혜진은 공격력과 스킬 피해가 각각 8% 증가합니다.',[8,9,18,5]],
+  ['세계 시민','김혜진·강미정·정선민은 전투 시작 시 8초간 최대 체력의 18%만큼 보호막을 얻습니다. 외국어 5명이 함께 발동하면 보호막은 12%입니다. 배혜진은 공격력과 스킬 피해가 각각 8% 증가합니다.',[8,9,18,5]],
   ['살림 경제','기술가정·사회 선생님을 함께 출전시키면 다음 라운드 수입 +1골드',[0,5]],
   ['색채와 빛','전투 시작 시 과학·미술 선생님의 마나 +32',[11,12,17]],
   ['입체 도형','수학·미술 선생님이 앞 두 줄에서 시작하면 방어력 +16. 뒤 두 줄에서 시작하면 황민지는 공격력 +12%, 민정은·황석중은 스킬 피해 +20%, 남정삼은 스킬 보호막 +20%, 조홍범은 공격력과 스킬 피해 각각 +8%',[3,4,14,15,17]],
@@ -452,7 +452,7 @@ function spawn(s,side,p,card,uid) {
     gallery:combo(16)&&id===17,debate:combo(17),concert:combo(18),
     songBonus:id===2?data.base+(combo(18)?8:0):0,
     paint:null,broken:null,song:null,soup:null,echo:0,empowered:0,chargedHits:0,
-    rescued:false,stun:0,guard:world&&id!==8,shield:0,layers:[],
+    rescued:false,stun:0,worldShield:world&&id!==8?(b[2]===5 ? .12 : .18):0,shield:0,layers:[],
     casts:0,swings:0,target:null,active:null,attackReady:0,
   };
 }
@@ -964,7 +964,7 @@ export function fight(a,b,seed=1,record=true) {
 
   for(const u of units) {
     u.baseAtk=u.atk;
-    if(u.guard) barrier(u,u,u.maxHp*.18,8);
+    if(u.worldShield) barrier(u,u,u.maxHp*u.worldShield,8);
     if(u.perks.has('barrier')) barrier(u,u,u.maxHp*.21,10);
     if(u.bonus.barrier) barrier(u,u,u.maxHp*u.bonus.barrier,10);
     if(!sides[u.side].practice)wake(u,0);

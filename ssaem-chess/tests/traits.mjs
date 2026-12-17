@@ -96,6 +96,24 @@ for(const math of [3,4,14,15])for(const science of [11,12]){
   }
 }
 
+// World Citizen only changes at five distinct foreign-language teachers.
+// Keep the normal shields for a duplicate, and never grant one without Social Studies.
+for(const star of [1,2,3]){
+  const full=[8,9,13,16,18];
+  for(const [ids,pct] of [[full,0],[[5,...full],.12],[[5,8,9,13,18,13],.18],
+    [[5,6,8,10,13,18],.18],[[5,10,...full],.12]]){
+    const p=team(ids,star),r=fight(p,p,71);
+    for(const u of r.frames[0].units){
+      const expected=[5,9,18].includes(u.id)?Math.round(u.maxHp*pct):0;
+      assert.equal(u.shield,expected);
+      if(expected)assert(r.events.some(e=>e.type==='shield'&&e.t===0&&e.to===u.uid&&e.duration===8&&e.value===expected));
+    }
+  }
+  const ally=previewBoard(team(full,star))[0],world=previewBoard(team([5,...full],star))[1];
+  near(world.atk-ally.atk,.08*ally.data.atk);
+  near(world.power-ally.power,.08);
+}
+
 // Verify row 2/3 boundaries and real opening hits on both mirrored boards.
 for(const id of [3,4,14,15,17]){
   const t=team([id===17?3:17]);
