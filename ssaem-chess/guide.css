@@ -117,6 +117,9 @@
 
 /* Role filters and specializations */
 .role-filters{margin:-4px 0 .7em}
+.field-options{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;margin-top:6px}
+.role-filters .field-options button{color:#9aead0;min-height:32px}
+@media(max-width:620px){.field-options{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .job-options,.support-options{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px}
 .support-options{grid-template-columns:repeat(3,minmax(0,1fr));margin:6px 0 0 auto;max-width:24em}
 .role-filters button{min-height:36px;font-size:.89em;padding:.4em .12em;color:#d0e6e0;border-color:#cdefe72e;background:#031e2447}

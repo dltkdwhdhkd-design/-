@@ -485,7 +485,7 @@ export function action(g, index, a, elapsed = g.draft?.start) {
   }
 }
 
-const isFront = u => T[u.id].range === 1;
+const isFront = u => T[u.id].range === 1 && u.id!==10;
 function deploy(p) {
   if (p.board.some(Boolean)) return;
   let best = -1;
@@ -632,7 +632,7 @@ function shopBot(g, index) {
           n > existing[j] && TRAITS[j].tiers.includes(n));
         const score = (combine ? 10 : 0) + (starter ? 3 : 0) + (extra ? 2 : 0) +
           (plan.includes(id) ? 3 : 0) + (copies[id] ? 1 : 0) +
-          (missing && !field.some(isFront) && T[id].range === 1 ? 3 : 0) + random(p);
+          (missing && !field.some(isFront) && isFront({id}) ? 3 : 0) + random(p);
         if (score > top) { top = score; choice = i; }
       });
       if (choice === -1) break;

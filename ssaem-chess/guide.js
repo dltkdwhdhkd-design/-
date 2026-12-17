@@ -1,4 +1,4 @@
-import { T, TRAITS, ITEMS, ADVANCED_ITEMS, ROLE_NAMES, itemById, gearReason, teacherAtStar } from './battle.js';
+import { T, TRAITS, ITEMS, ADVANCED_ITEMS, ROLE_NAMES, fieldFilters, itemById, gearReason, teacherAtStar } from './battle.js';
 import { icon } from './icons.js';
 import { COPIES_PER_TEAM } from './game.js';
 
@@ -20,9 +20,9 @@ const roles = [
 const supports = [['support','지원가 전체'], ['healer','힐러'], ['buffer','버퍼']];
 const roleIcon = {tank:'shield', meleeBasic:'sword', meleeSkill:'wand', rangedBasic:'aim',
   rangedSkill:'wand', hybrid:'link', healer:'heart', buffer:'lightning'};
-const matches = (t,role) => role==='all' || t.job===role || t.supportType===role;
+const matches = (t,role) => role==='all' || t.job===role || t.supportType===role || fieldFilters[role]?.[1].includes(t.id);
 const isSupport = role => supports.some(([key])=>key===role);
-const roleLabel = role => ROLE_NAMES[role] || supports.find(([key])=>key===role)?.[1] || '전체';
+const roleLabel = role => ROLE_NAMES[role] || fieldFilters[role]?.[0] || supports.find(([key])=>key===role)?.[1] || '전체';
 let bookRole = 'all';
 
 function roleBadge(t,label) {
@@ -35,6 +35,7 @@ function book() {
     `<button data-role-filter="${key}" aria-controls="teacher-list" aria-label="${esc(key==='support' ? label : roleLabel(key))}">${label}</button>`).join('');
   return `<div class="role-filters">
     <div class="job-options" role="group" aria-label="전투 역할">${buttons(roles)}</div>
+    <div class="field-options" role="group" aria-label="전투 특기">${buttons(Object.entries(fieldFilters).map(([key,[title]])=>[key,title]))}</div>
     <div class="support-options" role="group" aria-label="지원가 주특기" hidden>${buttons(supports)}</div>
     <p role="status" aria-atomic="true"></p>
   </div>
@@ -73,7 +74,7 @@ function card(id) {
   return `<button data-do="unit" data-id="${id}" data-star="1" style="${colors(t)}" title="${esc(t.roleTip)}" aria-label="${esc([t.name,t.subjectLabel||t.subject,t.roleName,t.specialty].join(' · '))}">
     <span class="guide-portrait"><img src="${art(id)}.webp" alt="">${roleBadge(t,t.shortRole)}</span>
     <b>${esc(t.name)}</b>
-    <small>${esc(t.subject)} · ${esc(t.style ? t.specialty : t.roleName)}</small>
+    <small>${esc(t.subject)} · ${esc(t.roleName)}</small>
     <span class="card-tip">${esc(t.roleTip)}</span>
   </button>`;
 }
@@ -144,7 +145,7 @@ function profile(id, star) {
     <div class="identity">
       <div class="who">
         ${neighbor(-1)}
-        <div><h3>${esc(t.name)}</h3><p>${esc(t.subjectLabel||t.subject)} · ${esc(t.roleName)}</p></div>
+        <div><h3>${esc(t.name)}</h3><p>${esc(t.subjectLabel||t.subject)} · ${esc(t.roleName)} · ${esc(t.shortRole)}</p></div>
         ${neighbor(1)}
       </div>
       <nav class="tiers" aria-label="승급 단계">${[1,2,3].map(s=>
@@ -289,6 +290,8 @@ function instructions() {
     ['lightning', '이상조와 장유진으로 운동 역학을 완성하세요', '장유진과 함께 출전하면 이상조의 공격 속도가 40% 올라 두 번째 평타마다 터지는 전기 공격이 더 자주 나가요. 작용 반작용을 쓰면 다음 네 번의 평타가 더 강해져요.', '속기 깃펜으로 연타를 늘리고 채점 펜으로 피해를 높여 보세요. 보온 물병은 평타로 깎은 체력의 일부를 회복시켜요.'],
     ['beat', '장비별 피해 비교와 전투 분석', '딜러의 도감에서 별 단계를 고르고 장비별 피해 비교를 누르세요. 허수아비 셋을 12초씩 12번 공격한 평균으로 장비 효과를 비교해요. 표적 수를 하나로 바꿀 수도 있어요.', '다음 준비 시간에 전투 분석을 열면 직전 전투의 평타·스킬 피해, 보호막으로 막은 피해, 실제 회복량과 마나 지원량을 볼 수 있어요.'],
     ['people', '대기석에서 칠판으로', '상점에서 3골드로 영입한 선생님을 누르고 칠판 아래쪽 네 줄 중 한 칸을 누르세요. 직접 끌어다 놓아도 돼요. 다른 선생님이 있는 칸에 놓으면 자리를 바꿔요.', '앞줄에는 탱커와 근접 딜러를, 뒷줄에는 원거리 딜러와 지원가를 배치해 보세요.'],
+    ['sword', '암살자의 기습과 방어', '변하다는 우리 뒤 두 줄에서 시작하면 같은 쪽에 가까운 상대 뒷열의 원거리 딜러나 지원가에게 뛰어들어요. 후방 침투 전술을 따로 선택할 필요가 없어요.', '목표 옆에 탱커를 붙이면 탱커가 대신 공격받고 첫 타격의 추가 피해가 사라져요. 착지할 칸이나 목표가 없으면 걸어서 싸워요.'],
+    ['shield', '군중 제어를 막는 법', '기절하면 행동을 멈추고 침묵에 걸리면 이동과 평타만 가능해요. 조홍범은 적의 공격 속도를 낮춰요.', '남정삼의 결계는 기절·침묵·공격 속도 감소를 한 번 막고, 장예원은 이미 걸린 침묵과 공격 속도 감소를 풀어요.'],
     ['star', '같은 선생님 셋을 모으세요', '칠판과 대기석을 합쳐 1성 셋이 모이면 2성, 2성 셋이 모이면 3성이 돼요. 승급하면 기본 능력치와 스킬이 함께 강해져요.', '선생님 도감에서 별 단계를 눌러 공격력과 방어력, 마나, 스킬 효과가 어떻게 달라지는지 비교해 보세요.'],
     ['team', '조합은 칠판에서만', '체육과 음악을 함께 세우면 처음 세 번의 적 처치마다 아군 전체가 자기 최대 체력의 4%씩 회복해요. 같은 선생님을 여러 명 세워도 조합에는 한 명으로 계산해요.'],
     ['link', '교체 전에 조합을 비교하세요', '준비 중 내 조합에서 조합 설계를 열면 새로 발동할 효과와 사라지는 효과가 함께 보여요. 상점의 조합 +숫자는 기존 조합 단계를 잃지 않고 추가하거나 강화할 수 있는 효과의 수예요.', '입체 도형이 발동하면 앞줄의 남정삼은 방어력이, 뒷줄의 조홍범은 공격력과 스킬 피해가 올라요. 전술 설정에서 선생님을 누르면 적용된 능력치를 볼 수 있어요.'],
@@ -315,7 +318,7 @@ function instructions() {
 export function guide(type = 'book', id = 0, star = 1) {
   if(typeof document!=='undefined'&&!document.querySelector('link[data-folio]')){
     const style=document.createElement('link');
-    style.rel='stylesheet'; style.href='./guide.css?v=stars1'; style.dataset.folio='';
+    style.rel='stylesheet'; style.href='./guide.css?v=roles1'; style.dataset.folio='';
     document.head.append(style);
   }
   if (type === 'help') return {title:'게임 방법', body:instructions(), width:'medium'};

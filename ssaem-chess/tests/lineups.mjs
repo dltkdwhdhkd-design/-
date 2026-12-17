@@ -23,7 +23,7 @@ function team(ids){
   const front=sample(random()<.5?[3,2,4,1,5,0,6]:[2,4,6,0,1,5,3],4);
   const rear=sample(random()<.5?[17,16,18,15,19]:[17,15,19,14,20],5);
   for(const id of ids){
-    const slot=(T[id].range===1?front:rear).pop();
+    const slot=(T[id].range===1&&id!==10?front:rear).pop();
     assert(slot!==undefined);
     board[slot]={id,star};
   }

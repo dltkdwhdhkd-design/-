@@ -1,5 +1,5 @@
 // The game state stays in board coordinates. Presentation never changes a replay.
-import {reel, expose, warmAttack} from './film.js';
+import {reel, expose, warmAttack, warmSkill} from './film.js';
 import {Live3D} from './live3d.js';
 import {facingTracks,face} from './facing.js';
 import { T, MONSTERS, monsterBoard, itemById, equipment } from './battle.js';
@@ -520,7 +520,12 @@ function unitTag(c,p,g,prep,t,points,placed){
     if(u.boosted)text(c,'↑',x+w*.49,top,12,'#abeefa');
     if(u.broken)text(c,'↓',x-w*.49,top,12,'#ff7862');
   }
+  if(u.crane)oval(c,x,y-h*.44,p.rad*1.12,h*.56,'#f5b7ffb3',null,1.6);
   if(u.stunned)dizzy(c,x,y-h-3,p.rad,t);
+  else if(u.silenced||u.slowed||u.warded){
+    const label=[u.silenced&&'침묵',u.slowed&&'둔화',u.warded&&'결계'].filter(Boolean).join(' ');
+    text(c,label,x,y-h-6,11,u.warded?silver:u.silenced?'#e4bdff':'#ffcb81');
+  }
 }
 
 // All timing comes from the replay clock, including projectiles and cast cues.
@@ -1179,8 +1184,13 @@ function targetEffect(c,b,id,p,s,j){
       break;
   }
 }
-function spell(c,e,d,m,s,labels) {
-  const a=m[e.from],b=m[e.to];if(!a||!b||e.cancelAt<=e.t+d)return;
+function impactPoint(g,side,cell){
+  const i=side?55-cell:cell,r=Math.floor(i/7);
+  const x=g.ox+(i%7+.5*(r&1))*g.dx,foot=g.oy+(r+.195)*g.dy;
+  return {x,foot,cy:foot-.12*g.unit};
+}
+function spell(c,e,d,m,s,labels,g,side) {
+  const a=m[e.from],b=e.cell!=null?impactPoint(g,side,e.cell):m[e.to];if(!a||!b||e.cancelAt<=e.t+d)return;
   const id=a.id,col=ink(id),power=e.type==='skill',z=d-e.delay;
   s*=e.star===3?1.2:e.star===2?1.1:1;
   if(power&&z<0){
@@ -1194,10 +1204,10 @@ function spell(c,e,d,m,s,labels) {
   if(e.flight){
     for(let i=0;i<e.targets.length;i++){
       if(power&&i&&(id===11||id===15||id===17))break;
-      const bounce=id===8&&i>0;
+      const bounce=(id===8||id===3)&&i>0;
       const u=1+(z-e.flight-i*e.interval)/(bounce?e.interval:e.flight);
       if(u<0||u>=1)continue;
-      const source=bounce?m[e.targets[i-1]]:a,dest=m[e.targets[i]];
+      const source=bounce?m[e.targets[i-1]]:a,dest=e.cell!=null?b:m[e.targets[i]];
       if(power&&id===0)bowl(c,b,u,s);
       else if(source&&dest)projectile(c,source,dest,id,u,s,power,i,e.variant||0);
     }
@@ -1209,8 +1219,15 @@ function spell(c,e,d,m,s,labels) {
   if(f<1){
     c.save();c.globalAlpha*=1-f;
     release(c,a,b,id,f,s);
+    if(id===6&&e.targets.length>1){
+      for(const k of e.targets.slice(1)){
+        const other=m[k];
+        if(other)stroke(c,other.x,other.cy,other.x<a.x?-.65:.65,s*.94,s*.14,clamp(f*6),'#211628','#ff8768',true);
+      }
+    }
     c.restore();
   }
+  if(id===11&&e.cell!=null)return; // Actual occupants are recorded on each pulse.
   for(let i=0;i<e.targets.length;i++){
     const p=(age-i*e.interval)/.55,dest=m[e.targets[i]];
     if(p<0||p>=1||!dest||dest===a&&id===12)continue;
@@ -1252,9 +1269,9 @@ function attachStatuses(list,t,m){
     if(t<e.t)break;
     const age=t-e.t-e.delay-e.flight;
     if(age<0||age>=statusTime[e.id])continue;
-    const targets=e.id===10?[e.from]:e.targets;
+    const targets=e.id===10?[e.from]:e.id===6?[e.to]:e.targets;
     for(const uid of targets){
-      const b=m[uid];if(!b||b.dead>=0)continue;
+      const b=m[uid];if(!b||b.dead>=0||(e.id===9&&!b.u.stunned))continue;
       if(e.id===5||e.id===12||e.id===14){
         if(e.id!==12||uid===e.from){b.shieldKind=e.id;b.shieldAge=age}
       }else{
@@ -1315,7 +1332,8 @@ function stageFight(points,m,fx,g,still){
       if(d<.56)b.loss=(b.loss||0)+hpLoss(e)*clamp((.56-d)/.41);
       if(e.covered!=null&&d<.36)b.guard={ward:m[e.covered],d};
       if(d<.39&&(!b.struck||d<.06||e.crit))b.struck={e,d};
-    }else if(evaded(e)&&d<.4)b.struck={e,d};
+    }else if(e.type==='leap'&&d<e.duration&&m[e.from])m[e.from].jump=d/e.duration;
+    else if(evaded(e)&&d<.4)b.struck={e,d};
     else if(e.type==='heal'&&d<.26)b.healing=d;
   }
   for(const p of points){
@@ -1384,6 +1402,7 @@ function stageFight(points,m,fx,g,still){
     }else if(p.healing!=null){
       p.flash=.52*clamp(1-p.healing/.225);p.tint=mint;
     }
+    if(!still&&p.jump!=null&&p.dead<0)dy-=p.high*.68*4*p.jump*(1-p.jump);
     p.dx=dx;p.dy=dy;
   }
   for(const p of points){
@@ -1405,9 +1424,21 @@ function stageFight(points,m,fx,g,still){
 }
 // Draw under the actors. Surface only tiles named by a cast, and mark the
 // outer edge of a one-hex splash even if part of that area is unoccupied.
-function skillTiles(c,g,m,fx){
+function skillTiles(c,g,m,fx,side){
   const dx=g.dx,dy=g.dy;
   for(const [e,d] of fx){
+    if(e.type==='pool'&&d<(e.value===2 ? .32 : .6)){
+      const p=impactPoint(g,side,e.cell),y=p.foot-.195*dy;
+      c.save();
+      c.globalAlpha*=e.value===2?clamp(1-d/.32):1;
+      for(let i=0;i<7;i++){
+        const X=p.x+dx*[0,1,.5,-.5,-1,-.5,.5][i],Y=y+dy*[0,0,1,1,0,-1,-1][i];
+        if(Y<g.oy-1||Y>g.oy+7*dy+1||X<g.ox-1||X>g.w-g.ox+1)continue;
+        hex(c,X,Y,.94*dx,.94*dy,'#a8ee6ba1','#96ee473e',1.2);
+        oval(c,X+sin(i*4)*dx*.23,Y-dy*d*.4,dx*(.022+d*.04),dx*(.022+d*.04),'#ddff96',null,1);
+      }
+      c.restore();
+    }
     if(e.type!=='skill'||e.cancelAt<=d+e.t)continue;
     const a=m[e.from],land=e.delay+e.flight,age=d-land;
     if(e.id===18&&age>=0&&age<1){
@@ -1422,7 +1453,7 @@ function skillTiles(c,g,m,fx){
     const chain=(e.targets.length-1)*e.interval;
     if(!a||age>.23+chain)continue;
     const supportive=[0,2,5,7,14,16].includes(e.id),tone=supportive?'#6debbd':a.foe?'#ff8576':'#ffc777';
-    const center=[11,15,17].includes(e.id)?m[e.to]:[5,9,12].includes(e.id)?a:null;
+    const center=e.cell!=null?{base:impactPoint(g,side,e.cell)}:[11,15,17].includes(e.id)?m[e.to]:[5,9,12].includes(e.id)?a:null;
     const cast=clamp(d/Math.max(.01,land)),fade=clamp(1-(age-chain)/.23);
     const x=a.base.x,y=a.base.foot-dy*.195;
     c.save();c.globalAlpha*=fade;
@@ -1443,7 +1474,12 @@ function skillTiles(c,g,m,fx){
       }
       c.restore();
     }
+    if(e.id===3&&e.targets.length>1){
+      const last=m[e.targets.at(-1)];
+      if(last)path(c,[x,y,last.base.x,last.base.foot-dy*.195],'#96dfffad',null,2.5);
+    }
     for(const [j,k] of e.targets.entries()){
+      if(e.cell!=null)break;
       const b=m[k];if(!b||b.dead>=.2||b===a&&e.id===12)continue;
       const q=age-j*e.interval;
       if(q>.23)continue;
@@ -1597,9 +1633,28 @@ function finalBlow(c,p,d,s){
   }
   c.restore();
 }
+const notices={crane:'스킬 방어',silence:'침묵',slow:'공속 감소',resist:'제어 방어',cleanse:'정화',leap:'기습'};
 function pop(c,e,d,m,s,labels){
   const a=m[e.from],b=m[e.to];if(!b||!a)return;
   const x=b.x,y=b.cy;
+  if(e.type==='counter'&&d<.38){
+    c.save();
+    c.globalAlpha*=clamp((.38-d)/.2);
+    const k=clamp(d/e.flight),pathPoints=[a.x,a.cy];
+    for(let j=1;j<=9;j++){
+      const f=k*j/9;
+      pathPoints.push(lerp(a.x,x,f),lerp(a.cy,y,f)+(j<9?sin(40*d+4*j)*s*.077:0));
+    }
+    path(c,pathPoints,'#4dbfff',null,s*.074);
+    path(c,pathPoints,'#deffff',null,s*.026);
+    c.restore();
+  }
+  if(notices[e.type]&&d<.68){
+    labels.push({unit:b.key,family:'skill',label:e.guarded?'기습 방어':notices[e.type],
+      x,y:b.foot-b.high-11-d*13,size:min(14,max(10,s*.19)),color:e.type==='cleanse'||e.type==='resist'?mint:gold,
+      alpha:clamp((.68-d)*4),priority:6,maxW:max(64,s*1.46)});
+    return;
+  }
   const col=e.type==='heal'?mint:e.type==='shield'?silver:ink(e.id);
   if(e.type==='death'){
     if(d<1){
@@ -1610,7 +1665,8 @@ function pop(c,e,d,m,s,labels){
   }
   const dodge=evaded(e),block=intercepted(e),support=e.type==='heal'||e.type==='shield';
   if((!dodge&&!support&&e.type!=='hit')||d>=.72)return;
-  const featured=e.type==='hit'&&(e.crit||e.hpAfter===0);
+  const special=e.kind==='counter'?'반격 ':e.kind==='ambush'?'기습 ':'';
+  const featured=e.type==='hit'&&(e.crit||e.hpAfter===0||special);
   const boosted=e.skill||e.crit||featured;
   const p=clamp(d/.72),amt=clamp(d/.32);
   if(amt<1){
@@ -1642,7 +1698,7 @@ function pop(c,e,d,m,s,labels){
   const size=(featured?1.32:boosted?1.01:.94)*min(20,max(11,s*.222))*(1+.16*sin(amt*Math.PI));
   const side=b.x>a.x?1:-1;
   labels.push({
-    label,x:x+s*side*.27,y:y-s*(.21+.51*ease(p)),size,color,
+    label:special+label,x:x+s*side*.27,y:y-s*(.21+.51*ease(p)),size,color,
     alpha:clamp((1-p)*3),priority:(featured?8:e.crit?6:e.skill?4:support?1:2)-d,
     maxW:s*1.5,unit:b.key,family:e.type,dodge,block,heavy:e.crit&&!block
   });
@@ -1958,7 +2014,10 @@ export class Arena {
     this.live?.resetTiles?.();
     this.cheerAt=replay.frames.at(-1).t;
     if(!this.student||this.live.mode==='fallback'){
-      for(const u of replay.frames[0].units)warmAttack(u.id);
+      for(const u of replay.frames[0].units){
+        warmAttack(u.id);
+        if(this.live?.mode==='fallback')warmSkill(u.id,u.star);
+      }
     }
     this.aims=replay.frames[0].units.map(()=>[]);
     for(const e of replay.events)if(e.type==='attack'||e.type==='skill'){
@@ -2089,7 +2148,7 @@ export class Arena {
     c.save();
     if(battle){
       stageFight(points,m,fx,g,this.still);
-      skillTiles(c,g,m,fx);
+      skillTiles(c,g,m,fx,this.side);
       groundFX(c,points,g);
     }
     this.live.render(points,m,t,this.still,battle,dpr);
@@ -2104,7 +2163,7 @@ export class Arena {
     const labels=[];
     for(let [e,d] of fx)if(e.type==='attack'||e.type==='skill'){
       c.save();
-      spell(c,e,d,m,g.unit,labels);
+      spell(c,e,d,m,g.unit,labels,g,this.side);
       c.restore();
     }
     for(const [e,d] of fx)pop(c,e,d,m,g.unit,labels);

@@ -334,7 +334,7 @@ console.log('교사 19명, 시너지 19종, 적중 시점, 20라운드 이후 �
     for(const cast of casts)assert.equal(cast.aim,cast.targets[0]);
   }
   assert.equal(stats(5,10,14)[2].hp,997);
-  for(const [id,expected] of [[9,104],[11,242],[14,242]]){
+  for(const [id,expected] of [[9,104],[11,193],[14,242]]){
     const r=fight(side([[3,id,1,'charm']]),{...side([[3,5]]),practice:true},1);
     const effect=r.events.find(e=>e.from===0&&(e.type==='shield'||e.type==='hit'&&e.skill));
     assert.equal(effect.value,expected);

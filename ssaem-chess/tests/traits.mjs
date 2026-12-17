@@ -140,8 +140,8 @@ for(const id of [3,4,14,15,17]){
 // living ally from event history, independent of the engine's target choice.
 for(const shielded of [true,false]){
   const {events,frames}=shielded
-    ? fight(team([17,5,10],2),team([3,3,3],2,['barrier']),42)
-    : fight(team([17,10,5],2),team([15,15,15]),42);
+    ? fight(team([17,5,10],2),team([3,3,3],2,['barrier']),56)
+    : fight(team([17,10,5],2),team([15,15,15]),2);
   const allies=frames[0].units.filter(u=>!u.side).map(u=>({...u}));
   let partial=false,blocked=false,ratioMatters=false;
   const recipients=new Set();
@@ -151,7 +151,7 @@ for(const shielded of [true,false]){
     const target=allies.filter(u=>u.hp>0&&u.hp<u.maxHp).sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp)[0];
     const dealt=e.hpBefore-e.hpAfter,next=events[i+1];
     const heal=next?.type==='heal'&&next.from===0&&next.t===e.t;
-    if(e.skill||!dealt||!target){
+    if(e.skill||Math.round(dealt*.22)===0||!target){
       assert(!heal);
       if(!e.skill&&target&&!dealt)blocked=true;
       continue;

@@ -35,7 +35,7 @@ assert.deepEqual(new Set(T.flatMap(t=>t.recommend)),new Set(ITEMS.map(o=>o.id)))
   const caster=lab(11,'memo','prism');
   assert.equal(skillMana(caster),12);
   assert.equal(skillMana(lab(11)),0);
-  assert.equal(skillHit(caster).value,Math.round(210*1.32));
+  assert.equal(skillHit(caster).value,Math.round(210*.8*1.32));
   const shot=gear=>fight(single(11,['note']),single(5,gear,3),17);
   const mat=shot(['mat']),plain=shot([]);
   assert.equal(skillHit(mat).value,Math.round(skillHit(plain).value*.76));

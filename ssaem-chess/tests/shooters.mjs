@@ -67,7 +67,7 @@ for(const {id} of ITEMS){
   for(const [n,e] of aa.entries())
     assert.equal(e.value,Math.round(T[3].atk*((n+1)%3===0?1.7:1)/1.3));
   const finisher=hits(fight({board:[{id:13,star:1}]},{monster:1},13));
-  assert.deepEqual(finisher.map(e=>e.value),[62,62,62,90,90]);
+  assert.deepEqual(finisher.map(e=>e.value),[62,62,62,99]);
   for(const id of [4,11]){
     const replay=sample(id);
     const hit=hits(replay).find(e=>e.skill);
@@ -138,7 +138,7 @@ for(const id of ids){
 // full battles. Vary party size, frontline, support, tier and both teams'
 // training bonuses. Count only the shooter's actual HP damage, not overkill.
 function lineup(id,n,star,items,remote=0){
-  const board=Array(28).fill(null),front=[1,5,6,9,10,12],support=[0,2,7];
+  const board=Array(28).fill(null),front=[1,5,6,9,18,12],support=[0,2,7];
   const add=(pos,id)=>{board[pos]={id,star}};
   add(2,front[(n+remote)%6]);
   add(4,front[(n+remote+2)%6]);

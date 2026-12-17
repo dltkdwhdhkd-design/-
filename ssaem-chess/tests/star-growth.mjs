@@ -5,7 +5,7 @@ import {practice} from '../damage.js';
 // One-star HP, attack and first resolved skill effects in teacher ID order.
 const baseline=[
   [590,54,{heal:360,haste:30}],
-  [800,48,{hit:230,stun:1.5}],
+  [800,48,{hit:310,stun:.6}],
   [610,60,{haste:40}],
   [480,77,{hit:180}],
   [510,46,{hit:1700}], // 200 + 30% of an untouched 5,000 HP dummy
@@ -14,10 +14,10 @@ const baseline=[
   [570,54,{heal:180}],
   [500,66,{hit:216}], // four or more basics charge the first echo to +20%
   [915,52,{hit:90,stun:1.5}],
-  [755,70,{hit:150}],
-  [535,50,{hit:210}],
+  [490,70,{hit:150}],
+  [535,50,{hit:168}],
   [800,73,{hit:95,shield:170}],
-  [475,67,{hit:165}],
+  [475,67,{hit:150}],
   [890,52,{shield:210}],
   [490,47,{hit:205}],
   [610,59,{heal:145}],

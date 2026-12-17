@@ -236,7 +236,7 @@ const events=(f,kind,owner=0)=>f.events.filter(e=>e.from===owner&&e.type===kind)
   const r=lab(upgraded(1,'rescue'),target(11,2)),shields=events(r,'shield');
   assert.deepEqual(shields.map(e=>[e.value,e.duration]),[[Math.round(T[1].hp*.30),5]]);
   assert(shields[0].hpBefore>0&&shields[0].hpBefore<=T[1].hp*.35);
-  assert.equal(events(r,'hit',1).find(e=>e.skill).value,Math.round(T[11].skillBase[1]*.72));
+  assert.equal(events(r,'hit',1).find(e=>e.skill).value,Math.round(T[11].skillBase[1]*.8*.72));
 }
 {
   const r=lab(upgraded(1,'siphon'),target(6));
@@ -247,7 +247,7 @@ const events=(f,kind,owner=0)=>f.events.filter(e=>e.from===owner&&e.type===kind)
 {
   const hits=events(lab(upgraded(11,'halo')),'hit');
   assert.equal(hits[0].value,Math.round(T[11].atk*1.18/1.30));
-  assert.equal(hits.find(e=>e.skill).value,Math.round(T[11].skillBase[0]*1.18*1.36));
+  assert.equal(hits.find(e=>e.skill).value,Math.round(T[11].skillBase[0]*.8*1.18*1.36));
 }
 {
   const r=lab(upgraded(1,'tempo'));

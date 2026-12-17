@@ -46,7 +46,7 @@ for(const [label,ids,needs,tiers={}] of teams){
 function lineup(ids,seed,gear){
   const board=Array(28).fill(null),front=[0,1,2,3,4,5,6],rear=[14,15,16,17,18,19,20];
   for(const id of ids){
-    const row=T[id].range===1?front:rear;
+    const row=T[id].range===1&&id!==10?front:rear;
     seed=(Math.imul(seed,1664525)+1013904223)>>>0;
     const [pos]=row.splice(Math.floor(seed/2**32*row.length),1);
     const card=board[pos]={id,star};

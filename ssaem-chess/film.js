@@ -6,10 +6,16 @@ import {T} from './battle.js';
 import {idleFrame} from './facing.js';
 // Up to nine pieces on each side. Bound decoded motion sheets when the
 // host watches different teams or a phone needs the non-WebGL renderer.
-const general=new Map(),strikes=new Map(),MAX_SHEETS=20;
+const general=new Map(),strikes=new Map(),spells=new Map(),MAX_SHEETS=20;
+// The three revised casts use 6 columns, a 100px figure and a common foot anchor.
+const casts=new Map([3,11,12].map(id=>[id,Array.from({length:T[id].skillFrames},(_,i)=>
+  [i%6*158,Math.floor(i/6)*160,158,160,-79,-140])]));
 const number=id=>'t'+String(id+1).padStart(2,'0');
 export function warmAttack(id){
   return id>=0?source(number(id)+'_attack',strikes):null;
+}
+export function warmSkill(id,star){
+  return casts.has(id)?source(number(id)+'_s'+star+'_skill',spells):null;
 }
 function source(key,sheets=general){
   let img=sheets.get(key);
@@ -43,6 +49,11 @@ export function reel(p,t,still=false){
   }
   // Prefer newly rendered attack poses. Use the existing general sheet if
   // the attack art is still in transit or unavailable on this device.
+  if(clip==='skill'&&casts.has(id)){
+    const image=warmSkill(id,p.star);
+    const frames=casts.get(id);
+    if(image)return {image,rect:frames[Math.max(0,Math.min(frames.length-1,Math.floor(frame)))],ratio:p.high/100,clip};
+  }
   const strike=attacks[key]?.[clip]&&warmAttack(id);
   const image=strike||source(key);if(!image)return null;
   const seq=(strike?attacks:clips)[key][clip],i=Math.min(seq.frames.length-1,Math.max(0,Math.floor(frame/seq.step)));

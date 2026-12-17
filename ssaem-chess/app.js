@@ -1,5 +1,5 @@
 import {preview as planPreview,nextTier,shopHint} from './planner.js';
-import {planBar,strategy,flankNotice,enemyOrder} from './tactics.js';
+import {planBar,strategy,flankNotice,enemyOrder,ambushNotice} from './tactics.js';
 import {readPractice,storePractice,resumePractice} from './practice.js';
 import {finale} from './finale.js';
 import {mountLab,damageSummary,analysisView} from './damage.js';
@@ -585,6 +585,10 @@ function refreshBoard(hover=-1){
   if(p.hp&&!p.ready&&selected<0&&rival?.bot&&rival.tactic&&foe>=session.members.length){
     if(rival.tactic.plan==='flank'&&p.board.some(Boolean))$('hint').textContent='AI '+flankNotice(p,rival);
     else if(!$('hint').textContent)$('hint').textContent='AI 전술 · '+enemyOrder(rival.tactic);
+  }
+  if(!g.pve&&p.hp&&!p.ready&&selected<0&&rival){
+    const dive=ambushNotice(p,rival);
+    if(dive)$('hint').textContent=dive;
   }
 }
 function pairFor(i){

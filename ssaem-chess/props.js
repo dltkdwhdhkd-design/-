@@ -307,7 +307,15 @@ export function props(rig,id,tier=1){
       ruler(a,1,.473,.205);ruler(a,-1,.702,.204);
       bar(a,gun,0,0,0,.02,.13);for(const s of signs)band(a,trim,.07*s,.023,.005);
       rig.string=attach(a,'bowstring');
-      for(const y of [.47,-.70])link(rig.string,light(0xbefaff),[0,y,0],[-.41,0,0],.0018);
+      for(const y of [.47,-.70])link(rig.string,light(0xbefaff),[0,y,0],[-.41,0,0],.0036);
+      const arrow=rig.arrow=attach(a,'power_arrow');
+      rig.joints.push(arrow);
+      link(arrow,aqua,[-.5,0,0],[.21,0,0],.012);
+      for(const side of signs){
+        link(arrow,white,[.21,0,0],[.106,side*.053,0],.012);
+        link(arrow,blue,[-.47,0,0],[-.4,side*.026,0],.011);
+      }
+      arrow.scale.setScalar(.0001);
       rig.string.scale.x=.18;
       if(up&&!high){
         const m=group(fx,-.505,1.26,.061);m.scale.setScalar(.293);m.rotation.z=-.37;ruler(m,1,.473,.205);
@@ -730,7 +738,7 @@ export function props(rig,id,tier=1){
         orb(g,mist(0x68ff01),0,-.311,0,1.21,.869,1.104,12);
         if(high){finial(g,gold,1.207,.426);band(g,gold,-.87,.485,.091);flare(g,.562,-.436,.765,.233)}
       }
-      flask(group(a,0,-.135,0),.094,high?0x91f400:0x54da00);
+      flask(group(a,0,-.166,0),.129,high?0x91f400:0x54da00);
       vial(b,.001,0xff9212,.018,.146);
       const rack=attach(rig.chest,'vial_rack',0,.064,.148);rack.rotation.z=.31;
       const colors=[0xff406e,0xffae1f,0xb16dfc,0x26f8e0,0xa259ff];
@@ -816,14 +824,17 @@ export function props(rig,id,tier=1){
           plate(tab,up?light(flash):silver,.057,.019,.009,.004,0,0,.127);
         }
         const magnet=group(fist,0,0,.088);magnet.rotation.x=P/2;
-        const red=high?0xe33b0c:0xd02c35,body=high?0xd85219:0x9b979e;
+        magnet.scale.set(1.14,1.19,1.28);
+        const pole=s===-1?light(0xff6146):light(0x57edff);
+        const red=s===-1?0xff3521:0x1962dc,body=high?0xd85219:0x22374a;
+        for(const h of [-.33,.33])band(cuff,pole,h*.214,.136,.009,18);
         const form=[[-.111,.17],[-.111,.022],[-.068,-.055],[.068,-.055],[.111,.022],[.111,.17],[.048,.17],[.048,.044],[.024,.009],[-.024,.009],[-.048,.044],[-.048,.17]];
         poly(magnet,body,form,.093,0,.006);
         for(const d of signs){
           poly(magnet,red,[[0,-.059],[.069*s,-.059],[.113*s,.02],[.113*s,.145],[.046*s,.145],[.046*s,.043],[.021*s,.009],[0,.009]],.005,.053*d);
           outline(magnet,high?gold:0xddd9e2,form,.054*d,.002);
           plate(magnet,high?0xf83316:silver,.067,.052,.106,.004,.079*d,.162);
-          if(high)plate(magnet,light(0xff5f15),.058,.005,.099,.002,.079*d,.19);
+          plate(magnet,pole,.061,.014,.101,.002,.079*d,.19);
         }
         // Both ends of each visible hose move with its metal housing.
         const hose=[[.106*s,.041,.021],[.181*s,.111,.016],[.172*s,.216,-.073],[.081*s,.219,-.123],[.006,.135,-.118]];

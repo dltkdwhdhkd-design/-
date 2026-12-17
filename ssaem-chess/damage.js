@@ -12,7 +12,8 @@ const trials=12,cache=new Map();
 export function damageSummary(replay,side,round,spectating=false){
   const units=replay.frames[0].units.map(u=>({
     side:u.side,id:u.id,star:u.star,gear:equipment(u),basic:0,skill:0,casts:0,attacks:0,received:0,healing:0,total:0,
-    absorbed:0,guards:0,stuns:0,mana:0,haste:0,healed:0
+    absorbed:0,guards:0,stuns:0,mana:0,haste:0,healed:0,
+    silence:0,slow:0,cleanse:0,resist:0,ambush:0,counter:0
   }));
   // One recipient can be affected repeatedly. Count board pieces, not teacher IDs.
   const recipients=units.map(()=>({haste:new Set(),heal:new Set()}));
@@ -21,6 +22,7 @@ export function damageSummary(replay,side,round,spectating=false){
     if(e.type==='hit'){
       const loss=Math.max(0,e.hpBefore-e.hpAfter);
       a[e.skill?'skill':'basic']+=loss;a.total+=loss;b.received+=loss;
+      if(e.kind==='counter'||e.kind==='ambush')a[e.kind]+=loss;
       if(e.covered!=null)b.guards++;
       // Credit only shield HP actually spent, to the unit that granted each layer.
       if(e.blockedBy)for(const [source,amount] of e.blockedBy)units[source].absorbed+=amount;
@@ -30,6 +32,7 @@ export function damageSummary(replay,side,round,spectating=false){
     }else if(e.type==='haste')a.haste=recipients[e.from].haste.add(e.to).size;
     else if(e.type==='mana')a.mana+=e.value;
     else if(e.type==='stun')a.stuns++;
+    else if(e.type==='silence'||e.type==='slow'||e.type==='cleanse'||e.type==='resist')a[e.type]++;
     else if((e.type==='attack'||e.type==='skill')&&e.cancelAt==null&&e.t+e.delay<=replay.duration+.0001)
       a[e.type==='attack'?'attacks':'casts']++;
   }
@@ -92,6 +95,12 @@ export function analysisView(last){
       if(u.id===16)add('마나 공급',u.mana);
       if(u.absorbed||u.id===5||u.id===14)add('보호막 흡수',u.absorbed);
       if(u.stuns||u.id===9)add('기절 적중',u.stuns,'회');
+      if(u.silence)add('침묵',u.silence,'회');
+      if(u.slow)add('공속 감소',u.slow,'회');
+      if(u.cleanse)add('정화',u.cleanse,'회');
+      if(u.resist)add('제어 방어',u.resist,'회');
+      if(u.ambush)add('기습 피해',u.ambush);
+      if(u.counter)add('반격 피해',u.counter);
       if(u.guards)add('호위',u.guards,'회');
       if(t.job==='tank')add('받은 피해',u.received);
       const details=[t.job!=='tank'&&'받은 피해 '+num(u.received),u.id>=0&&'평타 '+num(u.attacks)+'회',u.id>=0&&'스킬 '+num(u.casts)+'회'].filter(Boolean);
@@ -149,7 +158,7 @@ export function mountLab(root,id,star,u,pos,gear){
         <div><span>이상조 평타</span><b>${count(rows[1].attacks)}회 → ${count(paired.attacks)}회</b><b>피해 ${num(rows[1].basic)} → ${num(paired.basic)}</b></div>
       </div>`:''}
       <div class="dm-rows">${rows.map(row).join('')}</div>
-      <p class="dm-note">최대 12초씩 ${trials}회 평균 · 표적당 체력 5,000, 방어력 30 · ${paired?'운동 역학 비교칸은 선택 장비에 해당 조합만 적용':'조합, 연수, 전술 제외'}<br>증감률은 장비가 없을 때와 비교합니다. ${id===4?'이등분은 표적의 체력이 높을수록 피해량이 커집니다.':id===13?`체력이 45% 이하인 적에게는 평타 피해가 ${t.finishPct}% 더 들어갑니다.`:''}
+      <p class="dm-note">최대 12초씩 ${trials}회 평균 · 표적당 체력 5,000, 방어력 30 · ${paired?'운동 역학 비교칸은 선택 장비에 해당 조합만 적용':'조합, 연수, 전술 제외'}<br>증감률은 장비가 없을 때와 비교합니다. ${id===10?'앞줄 허수아비에게는 후열 기습이 발동하지 않습니다.':id===12?'허수아비는 공격하지 않아 반격이 발동하지 않습니다.':id===4?'이등분은 표적의 체력이 높을수록 피해량이 커집니다.':id===13?`체력이 45% 이하인 적에게는 평타 피해가 ${t.finishPct}% 더 들어갑니다.`:''}
         표적은 반격하지 않아 방어·회복·아군 지원 효과는 피해량에 반영되지 않습니다.</p>
       <footer><button data-do="unit" data-id="${id}" data-star="${star}">${t.name} 상세 보기</button>
         ${fromBag?`<button data-do="bag" data-id="${pos}">가방으로</button>`:fromReport?'<button data-do="damage">전투 분석으로</button>':'<button data-do="book">전체 도감</button>'}</footer>`;

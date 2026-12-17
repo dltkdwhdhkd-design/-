@@ -41,7 +41,13 @@ for(const t of T)for(let s=1;s<=3;s++){
       const action={event:{type,variant,delay:land/30,duration:duration/30},age:land/30};
       const result=reel({...p,action},0);
       assert.equal(reel({...p,action},0,true).rect,result.rect);
-      assert.equal(result.rect,(type==='attack'?attacks:map)[key][result.clip].frames[land]);
+      if(type==='skill'&&[3,11,12].includes(t.id)){
+        const file=readFileSync(new URL('../moves/'+key+'_skill.webp',import.meta.url));
+        assert.equal(file.subarray(8,16).toString(),'WEBPVP8X');
+        assert.equal(1+file.readUIntLE(24,3),158*6);
+        assert.equal(1+file.readUIntLE(27,3),160*Math.ceil(t.skillFrames/6));
+        assert.deepEqual(result.rect,[land%6*158,Math.floor(land/6)*160,158,160,-79,-140]);
+      }else assert.equal(result.rect,(type==='attack'?attacks:map)[key][result.clip].frames[land]);
     }
   }
   assert.equal(reel({...p,dead:.2},0).clip,'down');

@@ -55,7 +55,9 @@ const host=board(false);
 host.prep(lineup(15,2));
 host.paint(1400);
 assert.equal(attacks(),17);
-assert.equal(requests.length,34);
+assert.deepEqual(requests.filter(url=>url.endsWith('_skill.webp')).sort(),
+  ['moves/t04_s1_skill.webp','moves/t12_s1_skill.webp','moves/t13_s1_skill.webp']);
+assert.equal(requests.length,37);
 
 // At 60 Hz, count idle repaints over ten seconds after promotions settle.
 function idle(a){

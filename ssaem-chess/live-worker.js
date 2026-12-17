@@ -1,4 +1,4 @@
-import {atlas} from './live-render.js?v=gaze1';
+import {atlas} from './live-render.js?v=roles1';
 
 let canvas,view;
 self.onmessage=async ({data})=>{
