@@ -102,7 +102,7 @@ for(const [id,t] of T.entries()) {
     case 8: // Two completed attacks empower this 3-star cast by 14%.
       hits(318,318,318); assert.equal(new Set(cast.targets).size,3); break;
     case 9: hits(205,205,205); assert.deepEqual(values('stun'),[1.7,1.7,1.7]); break;
-    case 10: hits(390); assert.deepEqual(basics.slice(0,4).map(e=>e.value),[104,140,140,177]); break;
+    case 10: hits(390); assert.deepEqual(basics.slice(0,5).map(e=>e.value),[104,140,140,140,177]); break;
     case 11: hits(403,403,403); break;
     case 12: hits(235,235,235); assert.deepEqual(values('shield'),[410]); break;
     case 13: hits(170,170,170); assert.deepEqual(cast.targets,[attack.to,1,2]); break;
@@ -122,7 +122,7 @@ for(const id of [0,2,5,7]){
 }
 
 // 스매시와 기본 공격의 준비 도중 기절하면 각 동작의 차례가 그대로 남는다.
-const interrupted=fight(team([1],3,['focus','start']),team([9,1,1],1,['focus','start']),1).events.filter(e=>e.from===0);
+const interrupted=fight(team([1],3,['focus','start']),team([9,1,1],1,['focus','start']),4).events.filter(e=>e.from===0);
 checkVariants(interrupted);
 for(const type of ['attack','skill']) {
   const canceled=interrupted.find(e=>e.type===type&&e.cancelAt!=null);

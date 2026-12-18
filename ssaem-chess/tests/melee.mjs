@@ -37,7 +37,7 @@ assert.deepEqual(stats(side(1,t.recommend,1)),[25,1485]);
 
 // Verify the actual unassisted shield and shock, not just the guide's description.
 for(const [star,hp,atk,armor,shock,shield] of [
-  [1,800,50,34,95,170],[2,1440,90,38,150,265],[3,2592,162,42,235,410]
+  [1,840,50,36,95,170],[2,1512,90,40,150,265],[3,2722,162,44,235,410]
 ]){
   const unit=previewBoard(side(star))[3];
   assert.deepEqual([unit.maxHp,unit.atk,unit.armor,unit.mp],[hp,atk,armor,10+3*(star-1)]);

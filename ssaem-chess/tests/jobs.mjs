@@ -35,7 +35,7 @@ assert.deepEqual(jobs.support.map(id=>T[id].supportType),['healer','buffer','hea
 assert.deepEqual(hits(6).slice(5,11),[42,57,57,57,57,42]);
 {
   const hero=stats(1,'fortress');
-  assert.deepEqual([hero.maxHp,hero.armor],[976,60]);
+  assert.deepEqual([hero.maxHp,hero.armor],[1007,60]);
   const incoming=item=>fight(solo(11,'note'),solo(5,item,undefined,3),17).events.find(e=>e.type==='hit'&&e.from===0&&e.skill).value;
   assert.equal(incoming('fortress'),Math.round(incoming()*.88));
 }
@@ -61,6 +61,6 @@ assert.deepEqual(hits(6).slice(5,11),[42,57,57,57,57,42]);
   assert.equal(previewBoard(group)[3].rate,1.18);
   assert.equal(stats(1,'council').mpGain,stats(1).mpGain+5);
   const shield=practice(1,'council').find(e=>e.type==='shield');
-  assert.deepEqual([shield.t,shield.value,shield.duration],[0,144,10]);
+  assert.deepEqual([shield.t,shield.value,shield.duration],[0,Math.round(T[1].hp*.18),10]);
 }
 console.log('19명 역할과 사거리, 마나 지원, 방어력 약화, 상위 장비 5종의 실제 효과 확인');

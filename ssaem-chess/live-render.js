@@ -1,8 +1,8 @@
 // WebGL belongs to the atlas alone. The 2D board can sort individual tiles
 // against ground effects, other actors, status rings and floating numbers.
 import * as TH from './three.js';
-import {make,pose} from './actors.js?v=essay1';
-import {heights} from './skeleton.js?v=essay1';
+import {make,pose} from './actors.js?v=guard1';
+import {heights} from './skeleton.js?v=guard1';
 import {lights} from './studio.js';
 
 // Let the shoulders drive attacks while the eyes stay on the target.

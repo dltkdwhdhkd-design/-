@@ -4,7 +4,7 @@ import {readPractice,storePractice,resumePractice} from './practice.js';
 import {finale} from './finale.js';
 import {mountLab,damageSummary,analysisView} from './damage.js';
 import {Report} from './report.js';
-import {T,PERKS,TRAITS,classBonuses,lessonFor,lessonApplies,partnerFor,recipeFor,traits,jointLesson,fight,TACTIC_SECONDS,skillDescription,fusionFor,equipment} from './battle.js';
+import {formationShieldPct,T,PERKS,TRAITS,classBonuses,lessonFor,lessonApplies,partnerFor,recipeFor,traits,jointLesson,fight,TACTIC_SECONDS,skillDescription,fusionFor,equipment} from './battle.js';
 import {MAX_PLAYERS,startingHp,teamHp,extraDamage,drawDamage,XP,sellPrice,itemById} from './game.js';
 import {listGuests,forgetGuest} from './guest-backup.js';
 import {listHosts,claimHost,attachHost} from './host-backup.js';
@@ -630,6 +630,9 @@ function playBattle(switched=false){
   if(g.phase==='battle'&&session.elapsed()<TACTIC_SECONDS&&g.players[enemy]?.tactic?.plan==='flank'){
     $('hint').textContent='상대 '+flankNotice(g.players[watch],g.players[enemy]);
   }
+  const guard=formationShieldPct(g.players[watch],g.players[enemy]);
+  if(guard&&g.phase==='battle'&&session.elapsed()<3&&!$('hint').textContent)
+    $('hint').textContent='양 팀 모두 첫 3초간 최대 체력의 '+guard+'% 보호막';
   report.start(replay,side,g.players[watch],g.players[enemy]);
   arena.play(replay,side);
   if(!switched)sound.ui('battle');

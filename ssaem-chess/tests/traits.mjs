@@ -105,7 +105,8 @@ for(const star of [1,2,3]){
     const p=team(ids,star),r=fight(p,p,71);
     for(const u of r.frames[0].units){
       const expected=[5,9,18].includes(u.id)?Math.round(u.maxHp*pct):0;
-      assert.equal(u.shield,expected);
+      const formation=ids.length===7?Math.round(u.maxHp*.06):0;
+      assert.equal(u.shield,expected+formation);
       if(expected)assert(r.events.some(e=>e.type==='shield'&&e.t===0&&e.to===u.uid&&e.duration===8&&e.value===expected));
     }
   }
@@ -165,7 +166,7 @@ for(const shielded of [true,false]){
   }
   if(shielded){
     assert(partial&&blocked);
-    assert.deepEqual([...recipients],[2,1]);
+    assert.deepEqual([...recipients],[2,1,0]);
   }else assert(ratioMatters);
 }
 

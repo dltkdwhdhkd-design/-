@@ -1,5 +1,5 @@
 // The prep screen and combat share the same starting stats and board coordinates.
-import {openingSpeed,previewBoard,TACTIC_SECONDS,planFlank,ambushPlan} from './battle.js';
+import {formationShieldPct,openingSpeed,previewBoard,TACTIC_SECONDS,planFlank,ambushPlan} from './battle.js';
 import {icon} from './icons.js';
 
 const lanes=['왼쪽','중앙','오른쪽'];
@@ -212,7 +212,7 @@ export function strategy(session){
     const controls=new AbortController(),signal=controls.signal;
     const listen=(ev,fn)=>root.addEventListener(ev,fn,{signal});
     let plan,lane,chosen,own=[],foes=[],advice,signature,waiting=false,stamp=0;
-    let status,locked,inspected,editable,aim,dive;
+    let status,locked,inspected,editable,aim,dive,guard;
     const inspect=u=>{
       const local=u?.at;
       if(inspected===local&&q('.tc-detail').innerHTML)return;
@@ -232,6 +232,7 @@ export function strategy(session){
       chosen=self.tactic;
       advice=recommend(own,foes);
       dive=ambushNotice(self,enemy);
+      guard=formationShieldPct(self,enemy);
       if(!plan){({plan,lane}=chosen||advice)}
       if(waiting&&(chosen?.plan===waiting.plan&&chosen?.lane===waiting.lane||waiting.clear&&!chosen))waiting=status=false;
       locked=self.ready||!self.hp;
@@ -268,6 +269,7 @@ export function strategy(session){
       q('.tc-notes b').textContent=problem||(run?run.runner.data.name+' → '+aim.data.name:(cover?'호위 대상':'우선 목표')+' · '+aim.data.name);
       q('.tc-notes b').classList.toggle('tc-alert',!!problem);
       q('.tc-notes p').textContent=plans[plan].effect;
+      if(guard)q('.tc-notes p').textContent+=' 양 팀 모두 첫 3초간 최대 체력의 '+guard+'% 보호막.';
       if(dive)q('.tc-notes p').textContent+=' '+dive;
       q('.tc-notes div').textContent=problem?'대상이 없거나 길이 막히면 기본 전투로 전환합니다.':
         session.match.pve&&plan==='focus'?'첫 목표를 쓰러뜨리면 같은 구역의 다른 몬스터를 노립니다.':plans[plan].risk;

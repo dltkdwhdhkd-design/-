@@ -5,24 +5,24 @@ import {practice} from '../damage.js';
 // One-star HP, attack and first resolved skill effects in teacher ID order.
 const baseline=[
   [590,54,{heal:360,haste:30}],
-  [800,48,{hit:310,stun:.6}],
+  [825,48,{hit:310,stun:.6}],
   [610,60,{haste:40}],
-  [480,50,{hit:180}],
+  [510,50,{hit:180}],
   [510,46,{hit:1700}], // 200 + 30% of an untouched 5,000 HP dummy
   [910,50,{shield:240}],
   [790,55,{hit:190}],
   [570,54,{heal:180}],
   [500,66,{hit:216}], // four or more basics charge the first echo to +20%
-  [915,52,{hit:90,stun:1.5}],
-  [490,48,{hit:150}],
+  [960,52,{hit:90,stun:1.5}],
+  [510,48,{hit:150}],
   [535,50,{hit:168}],
-  [800,50,{hit:95,shield:170}],
-  [475,42,{hit:130}],
-  [890,52,{shield:210}],
+  [840,50,{hit:95,shield:170}],
+  [505,42,{hit:130}],
+  [930,52,{shield:210}],
   [490,47,{hit:205}],
   [610,59,{heal:145}],
-  [525,69,{hit:125}],
-  [780,43,{hit:215,stun:1}]
+  [555,69,{hit:125}],
+  [820,43,{hit:215,stun:1}]
 ];
 const solo=(id,star)=>({board:[null,null,null,{id,star}]});
 const dummies={practice:true,board:[null,null,{id:5,star:1},{id:5,star:1},{id:5,star:1}]};

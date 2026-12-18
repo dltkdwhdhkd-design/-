@@ -48,14 +48,14 @@ assert.deepEqual(new Set(T.flatMap(t=>t.recommend)),new Set(ITEMS.map(o=>o.id)))
   for(const heal of drains){
     const hit=events(r,'hit').find(h=>h.t===heal.t&&!h.skill);
     assert(hit);
-    assert.equal(heal.value,Math.min(800-heal.hpBefore,Math.round(.22*(hit.hpBefore-hit.hpAfter))));
+    assert.equal(heal.value,Math.min(T[1].hp-heal.hpBefore,Math.round(.22*(hit.hpBefore-hit.hpAfter))));
   }
   const kit=fight(single(1,['kit']),single(6,[],2),17);
   const saves=events(kit,'shield');
   assert.equal(saves.length,1);
-  assert(saves[0].hpBefore<=.35*800&&saves[0].hpBefore>0);
+  assert(saves[0].hpBefore<=.35*T[1].hp&&saves[0].hpBefore>0);
   assert.equal(saves[0].duration,5);
-  assert.equal(saves[0].value,200);
+  assert.equal(saves[0].value,Math.round(T[1].hp*.25));
 }
 {
   const group=slots=>{

@@ -59,7 +59,9 @@ for(const [j,[frames,hit,castFrames,launch,flight,effect,values]] of [
   assert.deepEqual(letter.targets,[2,1]);
   // A fast punch can supply more mana in the same snapshot. Isolate the letter.
   const gifts=from(cranes,'mana').filter(e=>tick(e.t)===impact(letter));
-  assert.deepEqual(gifts.map(e=>[e.to,e.value]),[[2,18],[1,18]]);
+  const before=cranes.frames.filter(f=>tick(f.t)<impact(letter)).at(-1).units[2];
+  assert.equal(before.maxMp-before.mp,4);
+  assert.deepEqual(gifts.map(e=>[e.to,e.value]),[[2,4],[1,18]]);
 
   const paint=match([17],dummy),splash=from(paint,'hit').find(e=>e.skill);
   const hits=from(paint,'hit').filter(e=>!e.skill);
@@ -331,7 +333,7 @@ console.log('교사 19명, 시너지 19종, 적중 시점, 20라운드 이후 �
     assert(casts.length>0);
     for(const cast of casts)assert.equal(cast.aim,cast.targets[0]);
   }
-  assert.equal(stats(5,10,14)[2].hp,997);
+  assert.equal(stats(5,10,14)[2].hp,1042);
   for(const [id,expected] of [[9,104],[11,193],[14,242]]){
     const r=fight(side([[3,id,1,'charm']]),{...side([[3,5]]),practice:true},1);
     const effect=r.events.find(e=>e.from===0&&(e.type==='shield'||e.type==='hit'&&e.skill));
