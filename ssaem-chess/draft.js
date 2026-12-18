@@ -87,7 +87,6 @@ export function mountWheel(session,sound,light=false){
   const rule=title.querySelector('em').textContent;
   const choices=tokens.map((el,i)=>{
     el.onpointerenter=el.onfocus=()=>browse(i);
-    el.onpointerdown=e=>{if(e.button===0){e.stopPropagation();go(i)}};
     el.onclick=e=>{e.stopPropagation();go(i)};
     const button=document.createElement('button');
     button.dataset.id=i;
@@ -99,8 +98,32 @@ export function mountWheel(session,sound,light=false){
     list.append(button);
     return button;
   });
+  // A busy device can dispatch a press after the next portrait has moved
+  // under the finger. Keep only draw times for our turn, never a second clock.
+  const draws=[];
+  function positionPairs(t){
+    tokens.forEach((el,j)=>{if(!el.disabled)move(el,ring(j,t,count))});
+  }
+  function pressedPair(e){
+    const current=e.target.closest('button[data-do="pair"]');
+    const delay=performance.now()-e.timeStamp;
+    if(delay<80||delay>2000||!available())return current;
+    const last=draws[draws.length-1];
+    let j=draws.length-1;
+    while(j>=0&&draws[j].at>e.timeStamp)j--;
+    if(j<0||draws[j]===last)return current;
+    // Hit-test the same portraits, labels and gear as on a normal tap.
+    // Restore their positions synchronously before the next paint.
+    positionPairs(draws[j].t);
+    try{
+      return document.elementFromPoint(e.clientX,e.clientY)?.closest('#orbit button[data-do="pair"]:enabled')||current;
+    }finally{positionPairs(last.t)}
+  }
   orbit.onpointerdown=e=>{
-    if(e.button!==0||!available())return;
+    if(e.button!==0)return;
+    const pair=pressedPair(e);
+    if(pair){e.stopPropagation();go(Number(pair.dataset.id));return}
+    if(!available())return;
     const b=orbit.getBoundingClientRect();
     session.command({type:'walk',x:(e.clientX-b.left)/b.width,y:(e.clientY-b.top)/b.height});
   };
@@ -141,6 +164,7 @@ export function mountWheel(session,sound,light=false){
     $('turncount').textContent=(d.turn+1)+' / '+order.length+'번째'+(mine>d.turn?' · 나는 '+(mine+1)+'번째':'');
     const changed=i!==prevOwner;
     if(changed){
+      draws.length=0;
       if(us)sound.ui('turn');
       clearKeys();prevOwner=i;prevPick=-1;
     }
@@ -187,7 +211,11 @@ export function mountWheel(session,sound,light=false){
     const d=g.draft,i=owner(g),t=session.elapsed(),pos=runner(d,t);
     if(!light||now-lastDraw>=32){
       lastDraw=now;
-      tokens.forEach((el,j)=>{if(!el.disabled)move(el,ring(j,t,tokens.length))});
+      positionPairs(t);
+      if(i===me&&d.goal<0){
+        draws.push({at:performance.now(),t});
+        if(draws.length>128)draws.shift();
+      }
       const m=markers.get(i);
       move(m,pos);m.classList.toggle('running',t<d.arrive);
       const left=Math.max(0,d.until-t),sec=d.taken>=0?'✓':d.goal>=0?'···':Math.ceil(left)+'초';
