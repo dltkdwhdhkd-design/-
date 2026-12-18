@@ -16,7 +16,7 @@ background:radial-gradient(circle,#0c2c2a 22%,#214644 28%,#0b292b 32%,#173f3c 51
 .myturn .post i i{background:#7ee4bd}
 #orbit button{position:absolute;translate:-50% -50%;flex-direction:column;gap:0;justify-content:center;width:17.6%;height:18.6%;border:none;background:transparent;border-radius:50%;padding:0;font-size:max(10px,2.2cqw);transition:scale .24s,opacity .24s}
 #orbit button.collected{scale:0;opacity:0;pointer-events:none}
-.drafthero{height:86%;position:relative;aspect-ratio:1;display:grid;place-items:center;pointer-events:none}
+.drafthero{height:86%;position:relative;aspect-ratio:1;display:grid;place-items:center;border-radius:50%}
 .drafthero:before{content:'';position:absolute;bottom:0;width:83%;aspect-ratio:1;border-radius:50%;border:1px solid var(--c);background:radial-gradient(ellipse at 50% 66%,var(--c),var(--d) 75%);box-shadow:0 .8cqw 1.65cqw #0006,inset 0 0 0 .6cqw #041c2459}
 .drafthero img{position:absolute;width:100%;height:107%;object-fit:contain;bottom:0;filter:drop-shadow(0 .4cqw .54cqw #0715128f)}
 #orbit .seal{position:absolute;right:0;bottom:2%;font-size:.98em;border:1px solid var(--c);width:1.92em;height:1.92em;border-radius:30%}
@@ -76,7 +76,7 @@ background:radial-gradient(circle,#0c2c2a 22%,#214644 28%,#0b292b 32%,#173f3c 51
 .crowded .drafthero:before{width:100%;border-width:.34cqw;bottom:-.34cqw}
 .crowded .drafthero img{height:100%;border-radius:50%;filter:none}
 .crowded #orbit .seal{bottom:7%;right:-12%;width:4.55cqw;height:4.55cqw;border-radius:35%;font-size:2.28cqw}
-.crowded #orbit button b{position:absolute;bottom:0;padding:.08em .26em;line-height:1.12;pointer-events:none}
+.crowded #orbit button b{position:absolute;bottom:0;padding:.08em .26em;line-height:1.12}
 .crowded #orbit .pupil{width:6.3%}
 .crowded .pupil span{right:-8%;bottom:-8%;font-size:max(9px,1.75cqw)}
 .crowded #draftpanel{font-size:clamp(13px,1.14vw,16px);padding:1em;gap:.78em;max-height:calc(100dvh - 24px)}
@@ -145,3 +145,32 @@ background:radial-gradient(circle,#0c2c2a 22%,#214644 28%,#0b292b 32%,#173f3c 51
 #orbit button.pair-ready .seal{box-shadow:0 0 0 2px #92f9d6,0 0 .6em #92f9d666}
 #pairinfo .draft-recipe{display:block;color:#afc9c3;font-size:.83em;line-height:1.35;margin-top:.28em;word-break:keep-all}
 #pairinfo .draft-recipe.ready{color:#92f9d6;font-weight:800}
+
+/* The item and name can extend past the portrait's circular hit area. */
+#orbit button:not(.collected) .seal{pointer-events:auto}
+#picklist{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35em;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#picklist button{min-height:clamp(36px,5.5dvh,52px);padding:.32em .12em;gap:.35em;background:#0a302f;border-color:#58847b;white-space:nowrap}
+#picklist .seal{width:1.8em;height:1.8em;font-size:.9em}
+#picklist .pair-ready{border-color:var(--mint);color:var(--mint)}
+#picklist button:is(:hover,:focus-visible,.goal){background:#26574e;border-color:var(--gold);color:var(--gold);opacity:1}
+@media(max-width:900px),(max-height:600px){
+ #picklist{gap:.26em}
+ #picklist button{min-height:clamp(31px,5dvh,42px);font-size:.94em;gap:.2em}
+}
+
+@media(max-width:720px) and (orientation:portrait),(max-aspect-ratio:4/5),(max-height:620px) and (min-width:900px){
+ .crowded #picklist{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .crowded #picklist button{min-height:clamp(30px,4.8dvh,40px);padding-inline:0}
+ .crowded #picklist .pair-ready b{font-size:.88em}
+}
+@media(max-height:760px) and (orientation:portrait),(max-height:490px) and (orientation:landscape){
+ #draftpanel:has(#picklist:not([hidden])) .today{display:none}
+}
+@media(max-width:350px){
+ .crowded #picklist button{font-size:.85em}
+}
+
+@media(max-height:620px) and (orientation:portrait){
+ .crowded #picklist{gap:.12em}
+ .crowded #picklist button{min-height:26px;padding-block:.12em}
+}

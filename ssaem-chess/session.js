@@ -5,7 +5,7 @@ import {saveGuest,forgetGuest} from './guest-backup.js';
 import {saveHost,restoreHost,clearHost,releaseHost,suspendHost} from './host-backup.js';
 import {fight,fusionFor} from './battle.js';
 import {MAX_PLAYERS,create,action,payForRoll,actionTarget,startBattle,finishBattle,endMatch,nextRound,fastForward,advanceCarousel} from './game.js';
-import {canCollect} from './orbit.js';
+import {canCollect,pickDeadline} from './orbit.js';
 
 const random=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 const returnCode=()=>String(random()%100000000).padStart(8,'0');
@@ -185,7 +185,15 @@ export class Session {
     if(data.op==='act'){
       const receipt=Number.isSafeInteger(data.receipt)?data.receipt:undefined;
       if(!this.match||data.round!==this.match.round||data.epoch!==this.epoch||data.phase!==this.match.phase){
-        if(receipt)this.room.send(key,{op:'error',msg:'준비 시간이 끝나 요청을 처리하지 못했어요.',receipt});
+        if(receipt&&data.cmd?.type!=='pick')this.room.send(key,{op:'error',msg:'준비 시간이 끝나 요청을 처리하지 못했어요.',receipt});
+        return;
+      }
+      // An acknowledgement may be lost after we accepted a pick. Reply
+      // with the current private view, without starting a second route.
+      const g=this.match,slot=data.cmd?.i;
+      if(g.phase==='carousel'&&data.cmd?.type==='pick'&&Number.isInteger(slot)&&slot>=0&&
+          (g.players[idx].pick===slot||canCollect(g,idx)&&g.draft.goal===slot)){
+        this.publish({all:false,effects:new Map([[idx,null]])});
         return;
       }
       const error=this.perform(idx,data.cmd,receipt);
@@ -250,6 +258,10 @@ export class Session {
       this.change('leave',msg);return;
     }
     if(d.op==='error'){
+      if(this.pendingChoice?.cmd.type==='pick'&&d.receipt===this.pendingChoice.receipt){
+        clearTimeout(this.pickTimer);
+        this.pendingChoice=null;
+      }
       if(!this.match)this.change('lobby');
       // Older hosts omit receipt IDs even for a failed shop action.
       if(d.receipt!==undefined||!this.hasReceipts)this.rollback(d.receipt);
@@ -292,6 +304,7 @@ export class Session {
     if(pending){
       const same=pending.epoch===d.epoch&&pending.round===d.g?.round&&pending.phase===d.g?.phase;
       if(!same||!available(d.g,d.me,pending.cmd)){
+        clearTimeout(this.pickTimer);
         this.pendingChoice=null;
         // The host may resume from an accepted choice before its reply
         // is flushed, even if the student's own connection stayed open.
@@ -354,6 +367,7 @@ export class Session {
     }else this.members=[{key:'self',name:'나',active:true,seat:0}];
     this.epoch++;
     this.match=create(this.members.map(m=>m.name),random(),this.fill,true,this.match?.players[0]?.lesson);
+    if(this.mode==='host')this.match.pickGrace=.8;
     this.setClock(this.match.draft.until);
     this.sync();
   }
@@ -377,9 +391,23 @@ export class Session {
     const p=this.match.players.find(p=>(p.choices.length||p.incomeChoices.length)&&p.hp>0);
     this.setClock(this.roundTime+(p?10:0)+(this.match.players.some(u=>u.rewardChoices?.length&&u.hp>0)?5:0));this.sync(fx);
   }
+  // A successful send only queues the request. Retry the same target
+  // until a host snapshot locks it, we lose the turn or time runs out.
+  sendPick(packet,attempt=0){
+    const sent=this.room.send('host',packet);
+    if(this.pendingChoice!==packet||attempt>=7)return;
+    const delay=attempt?1500:sent?850:300;
+    const remaining=this.match.draft.until-this.elapsed();
+    this.pickTimer=setTimeout(()=>{
+      if(this.closed||this.pendingChoice!==packet||!available(this.match,this.me,packet.cmd)||
+          this.elapsed()>=this.match.draft.until)return;
+      this.sendPick(packet,attempt+1);
+    },Math.max(150,Math.min(delay,remaining*750)));
+  }
   command(cmd){
     if(this.mode==='host'||!this.match||this.paused)return;
     if(this.mode==='guest'){
+      if(this.pendingChoice?.cmd.type==='pick'&&(cmd.type==='pick'||cmd.type==='walk'))return;
       const online=this.room.relay&&this.match.phase==='prep';
       const shop=online&&['buy','roll'].includes(cmd.type);
       const predict=online&&this.hasReceipts&&immediate.has(cmd.type);
@@ -418,7 +446,13 @@ export class Session {
           this.shopPending.set(slot,order);
         }
       }
-      if(available(this.match,this.me,cmd))this.pendingChoice=packet;
+      if(available(this.match,this.me,cmd)){
+        this.pendingChoice=packet;
+        if(cmd.type==='pick'){
+          packet.receipt=++this.nextReceipt;
+          return this.sendPick(packet);
+        }
+      }
       if(!this.room.send('host',packet)&&this.pendingChoice!==packet){
         if(packet.receipt)this.clearInputs(packet.receipt);
         this.notify('방장에게 다시 연결하고 있습니다.');
@@ -434,8 +468,9 @@ export class Session {
   }
   perform(i,cmd,receipt){
     const g=this.match,p=g.players[i];
-    if(!['prep','carousel'].includes(g.phase)||this.elapsed()>=this.total)return '선택 시간이 끝났습니다.';
-    const opening=g.phase==='carousel';
+    const opening=g.phase==='carousel',at=this.elapsed();
+    const deadline=opening&&cmd?.type==='pick'?pickDeadline(g):this.total;
+    if(!['prep','carousel'].includes(g.phase)||at>=deadline)return '선택 시간이 끝났습니다.';
     const slot=Number.isInteger(cmd?.i)?cmd.i:null;
     const id=cmd?.type==='buy'&&slot!=null?p.shop[slot]:null;
     const count=s=>p.board.concat(p.bench).filter(u=>u&&u.id===id&&u.star===s).length;
@@ -444,7 +479,7 @@ export class Session {
     const target=cmd?.type==='equip'&&Number.isInteger(cmd.to)?(cmd.to<28?p.board[cmd.to]:p.bench[cmd.to-28]):null;
     const fusion=target&&slot!=null&&fusionFor(target,p.items[slot]);
     const before=!opening&&this.mode==='host'&&p?JSON.stringify(publicRow(p)):null;
-    const err=action(g,i,cmd,this.elapsed());
+    const err=action(g,i,cmd,at);
     if(err)return err;
     const fx={i,key:up?'star'+up:cmd.type,id,up,slot};
     if(receipt!==undefined)fx.receipt=receipt;
@@ -512,7 +547,7 @@ export class Session {
     else if(g.phase==='result'){nextRound(g);this.prep()}
   }
   destroy(){
-    this.closed=true;clearInterval(this.tick);clearInterval(this.backup);
+    this.closed=true;clearInterval(this.tick);clearInterval(this.backup);clearTimeout(this.pickTimer);
     this.clearInputs();
     this.projection=null;
     if(this.mode==='host'){

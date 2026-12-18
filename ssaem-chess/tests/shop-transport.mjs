@@ -55,6 +55,21 @@ try{
   await fast.pump();
   assert.equal(fast.delay,65);
 
+  // One pending pick gets a single place in the relay queue, including
+  // during a slow write. A lost host reply can still trigger a fresh send.
+  const wheel=link(),pick={op:'act',receipt:9,phase:'carousel',cmd:{type:'pick',i:0}};
+  wheel.send('host',pick);
+  wheel.send('host',pick);
+  assert.equal(wheel.out.length,1);
+  const picking=wheel.pump();
+  assert.equal(wheel.flight.length,1);
+  wheel.send('host',pick);
+  assert.equal(wheel.out.length,0);
+  await picking;
+  assert.equal(wheel.delay,0);
+  wheel.send('host',pick);
+  assert.equal(wheel.out.length,1);
+
   // Never preempt an unconfirmed write. A 5 s timeout used to reset the
   // tab and erase both the write and the second click waiting behind it.
   const g=link(),sends=[];

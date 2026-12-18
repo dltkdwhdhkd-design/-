@@ -58,6 +58,12 @@ export class Relay {
   }
   send(to,body){
     if(this.done||!this.rid||!this.links.has(to))return false;
+    // A delayed HTTP write already retries with the same UID. Only
+    // enqueue a new delivery once that write has left the relay queue.
+    if(!this.host&&body?.cmd?.type==='pick'&&body.receipt){
+      const queued=m=>m.data[1]?.cmd?.type==='pick'&&m.data[1].receipt===body.receipt;
+      if(this.flight.some(queued)||this.out.some(queued))return true;
+    }
     const tab=this.host?this.links.get(to).tab:this.tab;
     // Copy now, before another action mutates the match. Superseded public
     // snapshots need not queue up behind a slow mobile connection.
@@ -79,9 +85,8 @@ export class Relay {
       // Pre-empt a read, never a write. The next sync reads from the
       // unchanged cursor AND submits the action in the same request.
       this.interactiveUntil=time()+1500;
-      // A reroll cannot reveal cards until the host has drawn them. Use
-      // two quick follow-up reads only; ordinary shopping stays throttled.
-      if(body.cmd?.type==='roll')this.rollReads=2;
+      // New shop cards and committed routes both need a host reply.
+      if(body.cmd?.type==='roll'||body.cmd?.type==='pick')this.fastReads=2;
       this.idleRead?.();
     }
     this.schedule(0);
@@ -139,7 +144,7 @@ export class Relay {
     // A purchase reply can arrive while a later move or reroll still
     // needs a response. Keep the existing short poll window until then.
     if(!this.host&&body?.op==='state'&&body.fx&&!this.room.awaitingInput?.()){
-      this.interactiveUntil=0;this.rollReads=0;
+      this.interactiveUntil=0;this.fastReads=0;
     }
   }
   async post(op,msgs=[],closing=false){
@@ -169,7 +174,7 @@ export class Relay {
     if(this.done||this.busy)return;
     this.busy=true;
     const phase=this.room.phase?.();
-    let delay=this.host?(phase==='prep'?40:155):phase==='battle'?380:215;
+    let delay=this.host?(phase==='prep'||phase==='carousel'?40:155):phase==='battle'?380:215;
     // A suspended tab may still reach the relay while the teacher has
     // already evicted its heartbeat. Re-register even after a clean HTTP
     // response. Old purchases/seat moves must not replay in a later round.
@@ -258,9 +263,9 @@ export class Relay {
       if(!this.host&&!this.confirmed&&time()-this.started>26000)return this.fail('방장의 응답이 없습니다. 방을 열어 두었는지 확인해 주세요.');
       if(!this.host&&time()<this.interactiveUntil){
         delay=65;
-        if(this.rollReads>0&&!this.out.length&&!more){
-          delay=this.rollReads===2?0:20;
-          this.rollReads--;
+        if(this.fastReads>0&&!this.out.length&&!more){
+          delay=this.fastReads===2?0:20;
+          this.fastReads--;
         }
       }
       delay=this.out.length||more?0:delay;

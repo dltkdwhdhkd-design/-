@@ -25,7 +25,7 @@ export function mountWheel(session,sound,light=false){
     wheel.style.setProperty('--pair-size',Math.min(17.6,96*Math.hypot(a.x-b.x,a.y-b.y))+'%');
     wheel.style.setProperty('--queue-rows',Math.ceil(order.length/2));
   }
-  let preview=-1,raf,lastMove=-1,prevOwner=-1,prevPick=-1;
+  let preview=-1,raf,lastMove=-1,prevOwner=-1,prevPick=-1,prevPending=-1;
   wheel.innerHTML='<div id="orbit">'+
     '<div class="lane"></div><div class="post"><small>'+start.round+'라운드 · 회전초밥</small><b id="ontap"></b><strong id="wheeltime"></strong><i><i id="turnclock"></i></i><small id="turncount"></small></div>'+
     start.carousel.map(({id,item},i)=>{
@@ -34,7 +34,8 @@ export function mountWheel(session,sound,light=false){
         '<span class="drafthero"><img src="'+url(id,!crowded)+'" alt="">'+seal(o)+'</span><b>'+(matches(item)?'↑ ':'')+t.name+'</b></button>';
     }).join('')+'</div><section id="draftpanel"><div class="drafttitle"><h3>영입 순서</h3><em>'+(start.round===1?'첫 순서는 무작위':'남은 체력이 낮은 순')+'</em></div>'+
     (lesson&&start.round===1?'<div class="today"><b>'+icon('book')+'오늘의 수업 · '+lesson.name+'</b>'+lesson.desc+'</div>':'')+
-    '<div id="queue" role="list" aria-label="영입 순서"></div><div id="drafttip" role="status"></div><div id="pairinfo"></div></section>';
+    '<div id="queue" role="list" aria-label="영입 순서"></div><div id="picklist" role="group" aria-label="선생님 선택" hidden></div>'+
+    '<div id="drafttip" role="status"></div><div id="pairinfo"></div></section>';
   const orbit=$('orbit'),tokens=Array.from(orbit.querySelectorAll('button')),queue=$('queue');
   // Keep up to 17 moving portraits off the layout path. The ring is square
   // and its container units keep positions correct through resizes.
@@ -60,23 +61,43 @@ export function mountWheel(session,sound,light=false){
     if(translate)token.style.left=token.style.top='0';
     move(token,seat(start,i));
   });
+  const pending=()=>session.pendingChoice?.cmd.type==='pick'?session.pendingChoice.cmd.i:-1;
   function inspect(i){
     if(i===preview||!tokens[i])return;
     preview=i;
     const {id,item}=start.carousel[i],t=T[id],o=itemById(item);
     $('pairinfo').innerHTML='<img src="'+url(id)+'" alt="" style="background:'+t.dark+'"><div><b>'+t.name+' <small>'+t.subject+' · '+t.shortRole+'</small></b><p>'+seal(o)+' '+(t.recommend.includes(item)?'추천 ':'')+o.name+' · '+o.desc+'</p><small class="draft-recipe'+(matches(item)?' ready':'')+'">'+(matches(item)?'↑ ':'')+recipeHint(item)+'</small></div>';
   }
-  const available=()=>canCollect(session.match,me)&&session.match.draft.goal<0;
+  const available=()=>canCollect(session.match,me)&&session.match.draft.goal<0&&pending()<0;
+  function browse(i){
+    if(pending()<0&&(!canCollect(session.match,me)||session.match.draft.goal<0))inspect(i);
+  }
   function go(i){
-    inspect(i);
+    browse(i);
     if(available()&&session.match.carousel[i].takenBy<0){
-      sound.ui('click');session.command({type:'pick',i});
+      keys.clear();
+      session.command({type:'pick',i});
+      if(pending()>=0)refresh();
+      sound.ui('click');
     }
   }
-  tokens.forEach((el,i)=>{
-    el.onpointerenter=el.onfocus=()=>inspect(i);
+  // The same slot ID works on the moving ring and in a stationary grid.
+  // Use click on the scrollable list so a swipe cannot recruit a teacher.
+  const list=$('picklist'),title=wheel.querySelector('.drafttitle');
+  const rule=title.querySelector('em').textContent;
+  const choices=tokens.map((el,i)=>{
+    el.onpointerenter=el.onfocus=()=>browse(i);
     el.onpointerdown=e=>{if(e.button===0){e.stopPropagation();go(i)}};
-    el.onclick=e=>{e.stopPropagation();if(e.detail===0)go(i)};
+    el.onclick=e=>{e.stopPropagation();go(i)};
+    const button=document.createElement('button');
+    button.dataset.id=i;
+    button.setAttribute('aria-label',el.getAttribute('aria-label'));
+    button.classList.toggle('pair-ready',el.classList.contains('pair-ready'));
+    button.append(el.querySelector('.seal').cloneNode(true),el.querySelector('b').cloneNode(true));
+    button.onpointerenter=button.onfocus=()=>browse(i);
+    button.onclick=()=>go(i);
+    list.append(button);
+    return button;
   });
   orbit.onpointerdown=e=>{
     if(e.button!==0||!available())return;
@@ -106,9 +127,17 @@ export function mountWheel(session,sound,light=false){
   resize?.observe(queue);
   function refresh(){
     const g=session.match,d=g.draft,i=owner(g),us=me===i,done=d.taken>=0;
+    const sending=pending(),target=d.goal>=0?d.goal:sending;
+    prevPending=sending;
+    const choosing=us&&!done&&d.goal<0;
+    list.hidden=!choosing;queue.hidden=choosing;
+    title.querySelector('h3').textContent=choosing?'선생님 선택':'영입 순서';
+    title.querySelector('em').textContent=choosing?'회전판이나 목록에서 선택':rule;
     wheel.dataset.owner=i;
     wheel.classList.toggle('myturn',us&&!done);
-    $('ontap').textContent=done?(d.converted?'장비와 3골드 획득':d.auto?'자동 영입':'영입 완료'):us?'내 차례':g.players[i].name+' 차례';
+    const turnText=us?(d.goal>=0?'영입 중':'내 차례'):g.players[i].name+' 차례';
+    $('ontap').textContent=done?(d.converted?'장비와 3골드 획득':d.auto?'자동 영입':'영입 완료'):
+      sending>=0?'선택 전송 중':turnText;
     $('turncount').textContent=(d.turn+1)+' / '+order.length+'번째'+(mine>d.turn?' · 나는 '+(mine+1)+'번째':'');
     const changed=i!==prevOwner;
     if(changed){
@@ -127,19 +156,23 @@ export function mountWheel(session,sound,light=false){
     tokens.forEach((el,k)=>{
       const picked=g.carousel[k].takenBy>=0;
       el.classList.toggle('collected',picked);
-      el.classList.toggle('goal',k===d.goal&&!done);
+      el.classList.toggle('goal',k===target&&!done);
       el.disabled=picked;
+      choices[k].hidden=picked;
+      choices[k].disabled=!choosing||sending>=0;
+      choices[k].classList.toggle('goal',k===target);
     });
     if(done&&prevPick!==d.taken){prevPick=d.taken;if(us)sound.ui('pick')}
     const own=g.carousel[g.players[me]?.pick];
     const tip=me<0?'방장 관전 · 참가자들이 순서대로 영입합니다.':mine<0?'생존한 팀의 영입을 관전 중입니다.':own?
       (own.converted||us&&d.converted?'대기석이 가득 차 장비와 3골드를 받았습니다.':T[own.id].name+' · '+itemById(own.item).name+' 영입 완료'):
-      us?(d.goal>=0?'선생님에게 달려가는 중입니다.':'선생님을 누르거나 방향키로 이동 · '+CAROUSEL_TIME+'초 후 자동 영입'):
+      sending>=0?T[g.carousel[sending].id].name+' 선택을 방장에게 전송 중입니다.':
+      us?(d.goal>=0?T[g.carousel[d.goal].id].name+' 선생님에게 달려가는 중입니다.':'방향키로도 이동할 수 있어요. '+CAROUSEL_TIME+'초 후 자동 영입'):
       (mine-d.turn)+'명 뒤 내 차례입니다. 미리 눌러 장비를 살펴보세요.';
-    const ready=us&&!done&&d.goal<0?g.carousel.filter(x=>x.takenBy<0&&matches(x.item)):[];
+    const ready=choosing&&sending<0?g.carousel.filter(x=>x.takenBy<0&&matches(x.item)):[];
     const advice=ready.length?'↑ '+ready.map(x=>T[x.id].name+' → '+recipeFor(x.item).name).join(' · '):tip;
     if($('drafttip').textContent!==advice)$('drafttip').textContent=advice;
-    if((us||me<0)&&d.goal>=0)inspect(d.goal);
+    if((us||me<0)&&target>=0)inspect(target);
     else if(preview<0||g.carousel[preview].takenBy>=0&&g.players[me]?.pick!==preview){
       const best=g.carousel.findIndex(x=>x.takenBy<0&&matches(x.item));
       inspect(best>=0?best:g.carousel.findIndex(x=>x.takenBy<0));
@@ -150,6 +183,7 @@ export function mountWheel(session,sound,light=false){
   function frame(now=performance.now()){
     const g=session.match;
     if(!g||g.phase!=='carousel'||!wheel.isConnected)return;
+    if(prevPending!==pending())refresh();
     const d=g.draft,i=owner(g),t=session.elapsed(),pos=runner(d,t);
     if(!light||now-lastDraw>=32){
       lastDraw=now;

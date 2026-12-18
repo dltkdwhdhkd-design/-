@@ -2,7 +2,7 @@
 import { T, LESSONS, partnerFor, unitValue, TRAITS, PERKS, ITEMS, ADVANCED_ITEMS, GEAR_KEYS, itemById, fusionFor, equipment, traits, fight, monsterBoard, previewBoard, planFlank } from './battle.js';
 
 export { ITEMS, itemById };
-import {owner,openTurn,pursue,CAROUSEL_TIME,isCarouselRound} from './orbit.js';
+import {owner,openTurn,pursue,pickDeadline,CAROUSEL_TIME,isCarouselRound} from './orbit.js';
 export {CAROUSEL_TIME,isCarouselRound};
 export const INCOME_BUFFS = [
   ['grant','학급 지원금','지금 1골드를 받고 매 라운드 1골드를 더 받습니다.','coin','#ffbf59'],
@@ -314,7 +314,7 @@ export function advanceCarousel(g,elapsed) {
       if(elapsed<d.arrive)break;
       collect(g,d.arrive);
     }else{
-      const due=p.bot?Math.max(d.start+.25,d.at):d.until;
+      const due=p.bot?Math.max(d.start+.25,d.at):pickDeadline(g);
       if(d.contact<=due && d.contact<=elapsed){
         d.goal=d.catchSlot;
         collect(g,d.contact);
@@ -322,7 +322,7 @@ export function advanceCarousel(g,elapsed) {
         continue;
       }
       if(elapsed<due)break;
-      const when=Math.min(d.until-.00001,due);
+      const when=Math.min(pickDeadline(g)-.00001,due);
       pursue(g,i,{type:'pick',i:autoPick(g,i)},when,true);
     }
     changed=true;

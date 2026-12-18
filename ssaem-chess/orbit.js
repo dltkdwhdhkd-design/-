@@ -5,6 +5,9 @@ export const CAROUSEL_TIME=10;
 export const isCarouselRound=round=>round===1||round>0&&round%5===0;
 export const owner=g=>g.draft.order[g.draft.turn];
 export const canCollect=(g,i)=>g.phase==='carousel'&&owner(g)===i&&g.draft.taken===-1;
+// A remote pick can still be in transit when the visible countdown ends.
+// Only the host sets this allowance. Walking and AI keep their own timing.
+export const pickDeadline=g=>g.draft.until+(g.players[owner(g)].bot?0:g.pickGrace||0);
 const polar=(a,r)=>({x:.5+Math.sin(a)*r,y:.5-Math.cos(a)*r});
 export const ring=(i,t,count=9)=>polar(tau*(i/count+t/24),count>9 ? .349 : .327);
 export const seat=(g,i)=>polar(tau*(i/g.players.length+.5),.465);
@@ -21,7 +24,7 @@ export function openTurn(g,turn,start){
 export function pursue(g,i,cmd,at,auto=false){
   const d=g.draft;
   if(!canCollect(g,i))return '차례가 되면 움직일 수 있어요.';
-  if(!Number.isFinite(at)||at<d.start||at>=d.until)return '선택 시간이 끝났습니다.';
+  if(!Number.isFinite(at)||at<d.start||at>=(cmd.type==='pick'?pickDeadline(g):d.until))return '선택 시간이 끝났습니다.';
   if(d.goal>=0||d.contact<=at)return '선생님을 데리러 가고 있어요.';
   const {x,y}=runner(d,at);
   let goal=-1,toX,toY,arrive,contact,catchSlot;
