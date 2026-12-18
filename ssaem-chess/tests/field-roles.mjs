@@ -33,12 +33,13 @@ for(const star of [1,2,3]){
     assert.equal(ev[0].guarded,guard!==false);
     const first=ev.find(e=>e.type==='hit');
     const target=r.frames[0].units[first.to];
-    assert.equal(first.t,.6);
+    assert.equal(first.t,guard===false ? .8 : .6);
     assert.equal(target.id,guard===false?3:guard);
-    const power=guard===false?hero.ambushPct/100:1;
-    assert.equal(first.value,Math.round(hero.atk*power*100/(100+teacherAtStar(target.id,star).armor)));
+    const basic=Math.round(hero.atk*100/(100+teacherAtStar(target.id,star).armor));
+    assert.equal(first.value,guard===false?[225,380,630][star-1]:basic);
+    assert.equal(first.skill,guard===false);
+    assert.equal(ev.filter(e=>e.type==='skill'&&e.kind==='ambush').length,guard===false?1:0);
     assert.equal(first.kind==='ambush',guard===false);
-    if(star===2&&!reverse&&(guard===false||guard===5))assert.equal(first.value,guard===false?455:57);
   }
   for(const id of [3,11,12]){
     const r=skeleton(id,star);props(r,id,star);

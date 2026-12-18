@@ -104,7 +104,7 @@ function teacherKit(t,u,i,gear,editable,places){
     '<details class="kit-advice"><summary>장비 추천 · '+esc(upper.name)+(gear.includes(upper)?' (장착 중)':'')+'</summary>'+
     '<p class="kit-tactic"><b>'+esc(t.specialty)+'</b> '+esc(t.roleTip)+'</p>'+
     '<p class="kit-passive"><b>'+esc(t.skill)+'</b> '+esc(t.desc)+'</p>'+
-    (t.passive?'<p class="kit-passive"><b>고유 효과</b> '+esc(t.passive)+'</p>':'')+
+    (t.passive?'<p class="kit-passive"><b>'+(t.openingSkill?esc(t.openingSkill):'고유 효과')+'</b> '+esc(t.passive)+'</p>':'')+
     '<div class="kit-rank"><b>기본 추천</b>'+t.recommend.map(id=>'<span>'+esc(itemById(id).name)+'</span>').join('<i aria-hidden="true">›</i>')+'</div>'+
     '<div class="kit-rank upper" title="'+esc(upper.desc)+'"><b>상위 추천</b>'+seal(upper)+esc(upper.name)+'<small>'+upper.parts.map(id=>esc(itemById(id).name)).join(' + ')+'</small></div></details></section>';
 }

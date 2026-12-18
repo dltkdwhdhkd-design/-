@@ -1196,7 +1196,7 @@ function spell(c,e,d,m,s,labels,g,side) {
   if(power&&z<0){
     windup(c,a,b,e,d,s,col);
     labels.push({
-      unit:e.from,family:'skill',label:meta(id).skill,x:a.x,y:a.foot-a.high-10-d*8,size:min(15,max(10,s*.2)),
+      unit:e.from,family:'skill',label:e.kind==='ambush'?meta(id).openingSkill:meta(id).skill,x:a.x,y:a.foot-a.high-10-d*8,size:min(15,max(10,s*.2)),
       color:col,alpha:1,priority:7,maxW:max(68,s*1.55)
     });
     return;
@@ -2098,7 +2098,7 @@ export class Arena {
         this.cheerAt=max(this.cheerAt,e.t+e.duration);
     }
     this.facing=facingTracks(replay.frames,this.aims,side,this.cheerAt,replay.winner);
-    this.statuses=replay.events.filter(e=>e.type==='skill'&&e.cancelAt==null&&statusTime[e.id]);
+    this.statuses=replay.events.filter(e=>e.type==='skill'&&e.kind!=='ambush'&&e.cancelAt==null&&statusTime[e.id]);
     for(const e of replay.events)if(e.type==='death')this.falls[e.to]=e.t;
     this.start();
   }

@@ -462,7 +462,7 @@ function formation(p){
   (!observing()&&p.hp&&game().phase==='prep'?block('planner',icon('link')+'조합 설계','plan-open'):'')+
   (list.length?list.map(({n,i,tr})=>btn('synergy','<i style="--c:'+(n>=2?'#ffce6e':T[tr.ids[0]].light)+'">'+icon(i)+'</i><b>'+tr.name+'</b><small>'+n+' / '+nextTier(i,n)+'</small>','trait '+(n>=2?'on':''),'data-id="'+i+'" title="'+esc(tr.desc)+'"')).join(''):intro)+
   classBonuses(p.board,count).map(c=>'<p class="note">'+c.name+' · '+c.members.map(i=>T[i].name).join('·')+' 보호막 '+Math.round(c.shield*100)+'%</p>').join('')+
-  (jointLesson(count)?'<p class="note">국어·수학 추가 효과 발동</p>':'')+
+  (jointLesson(count)?'<p class="note">국어·수학 추가 효과 발동 · 첫 논설문에 이진우 보호막 18%</p>':'')+
   (p.perks.length?'<div class="training">'+p.perks.map(id=>{const k=PERKS.findIndex(p=>p.id===id);return btn('training',icon(perkIcons[k])+PERKS[k].name,'','data-id="'+k+'"')}).join('')+'</div>':'')+
   analysisBtn()+(observing()?'':fundsChip(p))+'<button data-do="synergies" class="block">'+icon('book')+'조합표</button>';
 }
@@ -571,7 +571,7 @@ function updateShop(){
     const locked=p.locks[i],label=t.name+' '+(locked?'잠금 해제':'개별 잠금');
     return '<div data-unit="'+id+'" class="offer'+(locked?' pinned':'')+'">'+btn('buy','<img src="'+artUrl(id)+'" alt=""><span class="subj">'+t.subject+'</span>'+
       '<span class="cname">'+t.name+'<small class="shooter" data-build="'+(t.style||t.supportType||t.job)+'">'+t.shortRole+'</small></span>'+price(3)+(num?'<span class="upgrade">'+(up?'승급':'보유')+'</span>':hint?'<span class="upgrade synergy-hint">조합 +'+hint.count+'</span>':''),
-      'card '+(up?'match ':'')+(poor?'poor':''),'data-id="'+i+'" style="'+colors(t)+'" title="'+t.roleName+' · '+t.specialty+'\n'+t.roleTip+'\n'+t.skill+' · '+t.desc+(hint?'\n'+hint.text:'')+'" '+dis)+
+      'card '+(up?'match ':'')+(poor?'poor':''),'data-id="'+i+'" style="'+colors(t)+'" title="'+t.roleName+' · '+t.specialty+'\n'+t.roleTip+'\n'+t.skill+' · '+skillDescription(t,1)+(hint?'\n'+hint.text:'')+'" '+dis)+
       btn('lock',icon(locked?'lock':'unlock'),'pin','data-id="'+i+'" aria-label="'+label+'" aria-pressed="'+locked+'" title="'+label+' · 구매 또는 해제할 때까지 유지" '+dis)+'</div>';
   }));
   paintOrders();

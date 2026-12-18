@@ -125,6 +125,7 @@ function portrait(u){
 function opening(u){
   if(u.id<0)return '';
   const parts=['마나 '+u.mp+'/'+u.maxMp+' (+'+u.mpGain+')','공속 '+openingSpeed(u).toFixed(2)];
+  if(u.essayShield)parts.push('첫 논설문 보호막 '+Math.round(u.essayShield*100)+'%');
   if(u.crit)parts.push('치명 '+Math.round(u.crit*100)+'%');
   if(u.id===2)parts.push('합창 +'+u.songBonus+'%');
   else if(u.power>1){
@@ -138,7 +139,7 @@ function describe(u){
   const heading=[info.name,info.roleName||info.role,info.specialty].filter(Boolean).join(' · ');
   const stats='체력 '+u.hp+' · 공격력 '+Math.round(u.atk)+' · 방어력 '+u.armor+' · 사거리 '+info.range;
   const gear=u.items.map(item=>item.name+' · '+item.desc);
-  return esc([heading,stats,opening(u),info.roleTip,...gear,info.skill&&info.skill+' · '+info.desc].filter(Boolean).join('\n'));
+  return esc([heading,stats,opening(u),info.roleTip,...gear,info.skill&&info.skill+' · '+info.desc,info.openingSkill&&info.openingSkill+' · '+info.passive].filter(Boolean).join('\n'));
 }
 function piece(u){
   const summary=describe(u);

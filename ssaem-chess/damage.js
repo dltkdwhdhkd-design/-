@@ -51,16 +51,18 @@ function presetGear(gear){
   }
   return worn;
 }
-export function practice(id,star,gear,targets=3,exercise=false){
+export function practice(id,star,gear,targets=3,exercise=false,rear=false){
+  const dive=id===10&&rear;
   const card={id,star};
   presetGear(gear).forEach((id,i)=>{card[GEAR_KEYS[i]]=id});
   // Empty dropdowns and reversed ingredient order produce the same result.
-  const key=[id,star,targets,+exercise,...equipment(card).sort()].join('/');
+  const key=[id,star,targets,+exercise,+dive,...equipment(card).sort()].join('/');
   if(cache.has(key))return cache.get(key);
   const a={board:Array(28).fill(null)},b={practice:true,exercise,board:Array(28).fill(null)};
-  a.board[3]=card;
-  for(const i of targets===3?[2,3,4]:[3])b.board[i]={id:5,star:1};
+  a.board[dive?24:3]=card;
+  for(const i of targets===3?[2,3,4]:[3])b.board[dive?14+i:i]={id:dive?3:5,star:1};
   const avg={basic:0,skill:0,casts:0,attacks:0,total:0,gearDamage:0};
+  if(dive)avg.ambush=0;
   for(let k=0;k<trials;k++){
     const replay=fight(a,b,701+k);
     // Store release times from one actual run, never a fabricated average
@@ -108,7 +110,7 @@ export function analysisView(last){
       if(u.slow)add('공속 감소',u.slow,'회');
       if(u.cleanse)add('정화',u.cleanse,'회');
       if(u.resist)add('제어 방어',u.resist,'회');
-      if(u.ambush)add('기습 피해',u.ambush);
+      if(u.ambush)add('후열 기습',u.ambush);
       if(u.counter)add('반격 피해',u.counter);
       if(u.gearDamage)add('장비 추가 피해',u.gearDamage);
       if(u.guards)add('호위',u.guards,'회');
@@ -136,7 +138,7 @@ export function mountLab(root,id,star,u,pos,gear){
   if(!T[id]?.style)id=dealers[0].id;
   const fromBag=u?.id===id,fromReport=Array.isArray(gear);
   const set=ids=>GEAR_KEYS.map((_,i)=>ids[i]||'');
-  let targets=3,followPreset=!fromBag&&!fromReport;
+  let targets=3,rear=true,followPreset=!fromBag&&!fromReport;
   let slots=set(fromBag?equipment(u):gear||presetGear(T[id].recommend));
   const opt=(v,txt,sel,dis=false)=>`<option value="${v}" ${v===sel?'selected':''} ${dis?'disabled':''}>${txt}</option>`;
   function draw(){
@@ -145,8 +147,10 @@ export function mountLab(root,id,star,u,pos,gear){
     const alternate=presetGear(t.style==='평타형'?['ink','flash','note']:['quill','marker','lens']);
     const third=matches?alternate:preset;
     const label=matches?(t.style==='평타형'?'스킬':'평타'):'추천';
-    const choices=[slots.some(Boolean)?[]:alternate,slots,third],rows=choices.map(g=>practice(id,star,g,targets));
-    const base=practice(id,star,[],targets);
+    const dive=!!t.openingSkill&&rear;
+    const run=g=>practice(id,star,g,targets,false,dive);
+    const choices=[slots.some(Boolean)?[]:alternate,slots,third],rows=choices.map(run);
+    const base=run([]);
     const paired=[1,11,12].includes(id)?practice(id,star,slots,targets,true):null;
     const top=Math.max(...rows.map(r=>r.total));
     const selectSlot=i=>{
@@ -165,10 +169,11 @@ export function mountLab(root,id,star,u,pos,gear){
       const change=Math.round(100*(r.total/Math.max(1,base.total)-1));
       return `<article class="${i===1?'dm-focus':''}"><header><b>${[slots.some(Boolean)?'기본':(t.style==='평타형'?'스킬':'평타'),matches?'추천':'선택',label][i]}</b><div>${loadout(choices[i])}</div>
         <strong>${num(r.total)}${choices[i].some(Boolean)?`<em>${change>0?'+':''}${change}%</em>`:''}</strong></header>
-        ${bar(r,top)}${releaseTrack(r)}<small>평타 ${count(r.attacks)}회 · ${t.skill} ${count(r.casts)}회${r.gearDamage?' · 장비 추가 피해 '+num(r.gearDamage)+' 포함':''}</small></article>`;
+        ${bar(r,top)}${releaseTrack(r)}<small>평타 ${count(r.attacks)}회 · ${dive?'스킬':t.skill} ${count(r.casts)}회${dive?' · 후열 기습 피해 '+num(r.ambush):''}${r.gearDamage?' · 장비 추가 피해 '+num(r.gearDamage)+' 포함':''}</small></article>`;
     };
     root.innerHTML=`<nav aria-label="딜러 선택">${dealers.map(v=>`<button data-teacher="${v.id}" aria-pressed="${v.id===id}">${portrait(v.id,v.id===id?star:1)}<span>${v.name}<small>${v.shortRole}</small></span></button>`).join('')}</nav>
-      <div class="dm-picks"><strong>${t.name} · ${t.skill}</strong><select data-pick="star" aria-label="별 등급">${[1,2,3].map(n=>opt(n,'★'.repeat(n),star)).join('')}</select><select data-pick="targets" aria-label="표적 수">${[1,3].map(n=>opt(n,'표적 '+n+'개',targets)).join('')}</select></div>
+      <div class="dm-picks"><strong>${t.name} · ${t.skill}</strong><select data-pick="star" aria-label="별 등급">${[1,2,3].map(n=>opt(n,'★'.repeat(n),star)).join('')}</select><select data-pick="targets" aria-label="표적 수">${[1,3].map(n=>opt(n,'표적 '+n+'개',targets)).join('')}</select>
+      ${t.openingSkill?`<select data-pick="position" aria-label="변하다 배치">${opt('rear',t.openingSkill,rear?'rear':'front')}${opt('front','앞줄 시작',rear?'rear':'front')}</select>`:''}</div>
       <p><b>${t.style} · 기본 공속 ${t.speed.toFixed(2)}회/초 · 평타당 마나 +${t.mpGain}</b><br>${t.desc}<br>${t.passive}</p>
       <div class="dm-slots">${GEAR_KEYS.map((_,i)=>selectSlot(i)).join('')}</div>
       <div class="dm-controls"><span>장비를 바꿔도 경기에는 적용되지 않습니다.</span><button data-set="none">비우기</button><button data-set="preset">추천 조합</button></div>
@@ -178,7 +183,7 @@ export function mountLab(root,id,star,u,pos,gear){
       </div>`:''}
       <div class="dm-key"><span>첫 전투 발동 시점 · 0~12초</span><b>│ 평타</b><b>◆ 스킬</b></div>
       <div class="dm-rows">${rows.map(row).join('')}</div>
-      <p class="dm-note">최대 12초씩 ${trials}회 평균 · 표적당 체력 5,000, 방어력 30 · ${paired?'운동 역학 비교칸은 선택 장비에 해당 조합만 적용':'조합, 오늘의 수업, 연수, 전술 제외'}<br>증감률은 장비가 없을 때와 비교합니다. ${id===10?'앞줄 허수아비에게는 후열 기습이 발동하지 않습니다.':id===12?'허수아비는 공격하지 않아 반격이 발동하지 않습니다.':id===4?'이등분은 표적의 체력이 높을수록 피해량이 커집니다.':id===13?`체력이 45% 이하인 적에게는 평타 피해가 ${t.finishPct}% 더 들어갑니다.`:''}
+      <p class="dm-note">최대 12초씩 ${trials}회 평균 · 표적당 체력 5,000, 방어력 30 · ${paired?'운동 역학 비교칸은 선택 장비에 해당 조합만 적용':'조합, 오늘의 수업, 연수, 전술 제외'}<br>증감률은 장비가 없을 때와 비교합니다. ${dive?'후열 기습은 스킬 횟수와 스킬 피해에 포함됩니다.':id===10?'앞줄에서 시작하면 후열 기습이 발동하지 않습니다.':id===12?'허수아비는 공격하지 않아 반격이 발동하지 않습니다.':id===4?'이등분은 표적의 체력이 높을수록 피해량이 커집니다.':id===13?`체력이 45% 이하인 적에게는 평타 피해가 ${t.finishPct}% 더 들어갑니다.`:''}
         표적은 반격하지 않아 방어·회복·아군 지원 효과는 피해량에 반영되지 않습니다.</p>
       <footer><button data-do="unit" data-id="${id}" data-star="${star}">${t.name} 상세 보기</button>
         ${fromBag?`<button data-do="bag" data-id="${pos}">가방으로</button>`:fromReport?'<button data-do="damage">전투 분석으로</button>':'<button data-do="book">전체 도감</button>'}</footer>`;
@@ -187,6 +192,7 @@ export function mountLab(root,id,star,u,pos,gear){
     const k=e.target.dataset.pick,v=e.target.value;
     if(k==='star')star=Number(v);
     else if(k==='targets')targets=Number(v);
+    else if(k==='position')rear=v==='rear';
     else{
       const slot=GEAR_KEYS.findIndex((_,i)=>k==='g'+i);
       if(slot<0)return;

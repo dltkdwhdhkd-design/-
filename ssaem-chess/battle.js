@@ -35,7 +35,7 @@ export const T = [
    '화자','확성기 캐논','확성기에서 보랏빛 음파 고리 세 겹을 내보냅니다.','확성기에 모인 빛이 말풍선 모양의 음파로 터져 나옵니다.'],
   ['김혜진','영어','탱커','침묵의 감독관','Listening Test',d=>`옆 칸의 모든 적에게 ${d.base}의 피해를 주고 ${d.stunSeconds}초간 기절시킵니다.`,915,52,45,90,1,.62,18,9,36,16,
    '감독관','스피커 타워 방패','한 발 앞으로 나서며 스피커 방패로 적을 밀칩니다.','조용히 하라는 손짓 뒤 방패를 바닥에 내리꽂아 음파를 퍼뜨립니다.'],
-  ['변하다','역사','돌격','시간의 발굴자','연표 쌓기',d=>`대상에게 ${d.base}의 피해를 줍니다. 쓸 때마다 전투 시작 공격력의 ${d.stackPct}%만큼 공격력이 오릅니다. 뒤 두 줄에서 시작하면 적 후열로 뛰어 첫 평타로 공격력의 ${d.ambushPct}% 피해를 줍니다. 옆에 탱커가 있으면 탱커를 일반 공격합니다.`,490,70,15,58,1,.8,14,6,28,12,
+  ['변하다','역사','돌격','시간의 발굴자','연표 쌓기',d=>`대상에게 ${d.base}의 피해를 줍니다. 쓸 때마다 전투 시작 공격력의 ${d.stackPct}%만큼 공격력이 오릅니다.`,490,70,15,58,1,.8,14,6,28,12,
    '발굴자','쌍 청동 단검','청동빛 궤적이 엇갈려 X자를 그립니다. 피해는 한 번만 줍니다.','앞으로 돌진한 뒤 두 단검을 교차해 들어 올리면 빛의 띠가 쌓입니다.'],
   ['안정효','과학','사격','반응의 연금술사','화학 반응',d=>`투척 지점과 옆 칸에 약품을 뿌립니다. 기본 피해 ${d.base}의 80%를 즉시 주고, 0.6초와 1.2초 뒤 범위 안의 적에게 각각 16%씩 줍니다.`,535,61,17,93,3,.72,18,9,40,18,
    '연금술사','둥근바닥 플라스크와 시험관 벨트','왼손으로 벨트에서 시험관 한 개를 뽑아 던집니다.','플라스크를 흔든 뒤 어깨 너머로 던지면 착지점에 약품이 남습니다.'],
@@ -62,7 +62,7 @@ export const T = [
 });
 
 export const jointLesson=counts=>counts[0]>=2&&counts[1]>=2;
-const wordProblem='국어 2명과 수학 2명 이상을 함께 출전시키면 이진우·황민지 공격력 +10%, 장예원 회복량·남정삼 보호막·민정은과 황석중의 스킬 피해 +15%.';
+const wordProblem='국어 2명과 수학 2명 이상을 함께 출전시키면 이진우·황민지 공격력 +10%, 장예원 회복량·남정삼 보호막·민정은과 황석중의 스킬 피해 +15%. 이진우는 첫 논설문을 시전하면 4초간 최대 체력의 18%만큼 보호막을 얻습니다.';
 const languageBonus={4:[4,7,10],5:[6,9,12]};
 export const TRAITS = [
   ['국어과','전투 시작 시 아군 전체 마나 +24. '+wordProblem,[6,7]],
@@ -218,7 +218,7 @@ const builds=[
   ['ink', 'flash', 'memo'],
   ['charm', 'ribbon', 'bell'],
   ['cover', 'note', 'coil'],
-  ['quill', 'ribbon', 'flask'],
+  ['prism', 'ribbon', 'quill'],
   ['ink', 'flash', 'memo'],
   ['quill', 'marker', 'flask'],
   ['marker', 'quill', 'ruler'],
@@ -247,8 +247,8 @@ const combatProfiles={
     growth:{echoPct:[5,6,7],followPct:[35,40,45]},
     passive:d=>`기본 공격마다 다음 스킬 피해가 ${d.echoPct}%씩 최대 ${4*d.echoPct}% 증가합니다. 스킬 후 기본 공격 2회는 피해 +${d.followPct}%.`},
   9:{skillBase:[90,135,205],growth:{stunSeconds:[1.5,1.6,1.7]}},
-  10:{style:'평타형',atk:48,speed:1.24,mpGain:12,skillBase:[150,240,390],growth:{stackPct:[25,30,35],ambushPct:[575,630,675]},
-    passive:d=>`전투 시작 시 뒤 두 줄에 있으면 같은 쪽에 가까운 적 후방 원거리 선생님을 기습합니다. 첫 평타는 공격력의 ${d.ambushPct}%. 목표 옆 탱커가 가로막으면 추가 피해가 사라집니다.`},
+  10:{style:'평타형',openingSkill:'후열 기습',atk:48,speed:1.24,mpGain:12,skillBase:[150,240,390],growth:{stackPct:[25,30,35],ambushDamage:[225,380,630]},
+    passive:d=>`뒤 두 줄에서 시작하면 적 후방으로 뛰어들어 마나 소모 없이 한 번 공격합니다. 스킬 피해는 ${d.ambushDamage}입니다. 목표 옆에 탱커가 있으면 기습이 막혀 탱커에게 일반 평타를 씁니다.`},
   11:{style:'스킬형',atk:50,speed:.54,mpGain:30,startMp:30,skillBase:[210,326,504],growth:{refundMp:[6,10,12]},
     passive:d=>`화학 반응의 첫 폭발에 맞은 적마다 마나 ${d.refundMp} 회복(최대 ${3*d.refundMp}).`},
   12:{style:'평타형',atk:50,speed:1.30,mpGain:8,startMp:10,skillBase:[95,150,235],
@@ -291,11 +291,11 @@ const jobs=[
   ['rangedBasic','직선 관통','fork','상대 탱커와 후열을 일직선으로 겨누세요. 세 번째 강화 평타와 관통 화살로 압박합니다.'],
   ['rangedSkill','고체력 침묵','spectrum','현재 체력이 가장 높은 적의 시전을 끊습니다. 상대 탱커가 마나를 모을 때 먼저 이등분을 쓰세요.'],
   ['tank','보호 탱커','fortress','앞줄 중앙에서 동료와 붙여 두세요. 모둠 활동은 자신과 바로 옆 칸의 아군을 지킵니다.'],
-  ['meleeBasic','부채꼴 베기','fork','두세 명이 붙는 앞줄에서 여러 명을 베고 주 대상의 방어력을 깎습니다. 같은 쪽에 평타 딜러를 두세요.'],
+  ['meleeBasic','부채꼴 베기','fork','두세 명이 붙는 앞줄에서 여러 명을 베고 주 대상의 방어력을 깎습니다. 국어 2명과 수학 2명을 모으면 첫 논설문으로 보호막도 얻습니다.'],
   ['support','광역 정화','scholar','민정은과 조홍범의 침묵·공격 둔화를 아군 전체에서 지웁니다. 본인이 침묵에 걸리면 낭송할 수 없습니다.','healer'],
   ['hybrid','연쇄 공격','tempo','평타로 음파를 강화하고 스킬로 다음 평타를 강화합니다. 연계 장비와 공격 속도를 함께 챙기세요.'],
   ['tank','제어 탱커','resonance','근접 적이 몰리는 곳에 세워 여러 명을 동시에 기절시키세요. 마나 장비로 첫 기절을 앞당길 수 있습니다.'],
-  ['meleeBasic','후열 기습','siphon','뒤 두 줄에서 노릴 적과 같은 쪽에 두세요. 목표 옆에 탱커가 있으면 기습 피해를 막습니다. 체력이 낮아 집중 공격에 약합니다.'],
+  ['meleeBasic','후열 기습','halo','뒤 두 줄에서 노릴 적과 같은 쪽에 두세요. 목표 옆에 탱커가 있으면 기습 피해를 막습니다. 체력이 낮아 집중 공격에 약합니다.'],
   ['rangedSkill','잔류 약품','scholar','탱커가 적을 오래 붙잡는 쪽에 두세요. 약품이 떨어진 칸에 뒤늦게 들어온 적에게도 피해를 줍니다.'],
   ['meleeBasic','보호막 반격','swift','적의 화력을 받을 앞줄에 세우세요. 보호막으로 반격한 뒤 강화 평타를 이어갑니다. 적이 뭉치면 회전 컴퍼스가 좋습니다.'],
   ['rangedBasic','마무리','ace','광역 공격으로 적의 체력을 먼저 낮추면 강화 평타로 마무리하기 쉽습니다.'],
@@ -331,7 +331,9 @@ export function teacherAtStar(id,star=1) {
 }
 
 export function skillDescription(t,star=1) {
-  return t.id<0?t.desc:teacherAtStar(t.id,star).desc;
+  if(t.id<0)return t.desc;
+  const d=teacherAtStar(t.id,star);
+  return d.openingSkill?d.desc+' '+d.openingSkill+' · '+d.passive:d.desc;
 }
 // One explanation for each slot of the recommended three-item set.
 const reasons=[
@@ -345,7 +347,7 @@ const reasons=[
   ['시 낭송으로 아군 한 명당 회복하는 체력이 늘어요.', '전투가 길어질수록 전체 회복을 더 자주 쓸 수 있어요.', '시 낭송을 마칠 때 마나를 돌려받아 다음 회복을 앞당겨요.'],
   ['음파와 스킬 직후의 강화 공격을 모두 키워요.', '스킬 직후 두 번의 기본 공격에 연계 피해가 더해져요.', '초반에 음파를 강화할 기본 공격을 빠르게 쌓아요.'],
   ['앞줄에서 여러 적의 기본 공격을 견뎌요.', '주변 적이 모였을 때 첫 기절을 빨리 걸어요.', '기절이 풀린 적들이 다시 때리면 주변에 전기를 방출해요.'],
-  ['연표 쌓기로 오른 공격력을 빠른 기본 공격에 활용해요.', '스킬로 공격력이 오른 직후 두 번을 더 세게 쳐요.', '연표 쌓기로 기본 공격이 강해지면 회복량도 늘어요.'],
+  ['체력이 높은 후열에게 기습으로 주는 스킬 피해를 늘려요.', '후열 기습이나 연표 쌓기를 쓴 뒤 평타 두 번을 더 세게 쳐요.', '기습 뒤에 빠르게 평타를 이어 가며 연표 쌓기에 쓸 마나를 모아요.'],
   ['화학 반응의 폭발에 맞는 모든 적에게 피해가 늘어요.', '적중 시 돌려받는 마나에 기본 공격 마나도 보태요.', '적중한 적이 한 명뿐이어도 추가 마나를 돌려받아요.'],
   ['운동 역학과 함께 쓰면 강화 공격이 더 자주 나가요.', '짝수 평타와 스킬 직후 네 번의 공격이 모두 강해져요. 앞줄이 뭉쳤다면 회전 컴퍼스로 바꿔 보세요.', '앞줄에서 강화 공격으로 적의 체력을 깎을수록 더 많이 회복해요.'],
   ['체력이 45% 이하인 적을 마무리하는 공격이 강해져요.', '전투 후반에 빨라진 카드로 약해진 적을 노려요.', '방어력이 높은 적에게도 기본 공격으로 마무리 피해를 줘요.'],
@@ -510,6 +512,7 @@ function spawn(s,side,p,card,uid) {
     crit:Math.min(1,mathCrit+(translation&&!support ? .25 : 0)+(has('crit') ? 0.27 : 0)+(bonus.crit||0)),
     critDamage:1.8,
     power:1+(b[3]>=3 ? .30 : b[3]>=2 ? .15 : 0)+(has('magic') ? 0.25 : 0)+(bonus.magic||0)+skillBonus,
+    essayShield:joint&&id===6 ? .18 : 0,
     exercise:combo(8),teamRate:1+(b[2]>=5 ? .28 : b[2]>=3 ? .16 : b[2]>=2 ? .08 : 0)+(combo(8) ? 0.4 : 0)+(has('haste') ? 0.2 : 0)
       +(combo(16) ? .30 : 0)+(lesson==='space' ? .12 : 0),
     gearRate:1+(bonus.speed||0),
@@ -872,7 +875,7 @@ export function fight(a,b,seed=1,record=true) {
   function cancelWindup(v) {
     // 이미 날아간 투사체는 적중한다. 아직 준비 중인 동작만 끊는다.
     if(v.active) {
-      if(v.active.type==='skill') charge(v,v.maxMp);
+      if(v.active.type==='skill'&&!v.active.ambush) charge(v,v.maxMp);
       if(record) v.active.event.cancelAt=tick/60;
       v.active=null;
     }
@@ -891,7 +894,7 @@ export function fight(a,b,seed=1,record=true) {
     }
     emit(type,u,v,percent||duration,{duration});
   }
-  function attackGear(u,target,flight,amount,crit,reaction,ambush){
+  function attackGear(u,target,flight,amount,crit,reaction){
     const {sweep,split}=u.bonus;
     const extra=u.atk*(sweep||split);
     const nearby=(origin,range)=>armies[target.side].filter(v=>v!==origin&&v!==target&&v.hp>0&&
@@ -901,7 +904,7 @@ export function fight(a,b,seed=1,record=true) {
     const bolts=split&&nearby(u,u.data.range);
     if(bolts)for(const v of bolts)emit('gear',u,v,0,{kind:'split',flight:flight/60});
     later(flight,()=>{
-      const primary=damage(u,target,amount,false,crit,reaction,ambush?'ambush':null);
+      const primary=damage(u,target,amount,false,crit,reaction);
       if(!bolts&&!primary)return;
       const others=bolts||nearby(primary,1);
       if(sweep&&others.length)emit('gear',u,primary,0,{kind:'sweep'});
@@ -909,14 +912,20 @@ export function fight(a,b,seed=1,record=true) {
         damage(u,v,extra,false,false,false,split?'split':'sweep');
     });
   }
-  function resolveSkill(u,targets,flight,interval) {
-    const n=u.casts++;
+  function resolveSkill(u,targets,flight,interval,ambush) {
     if(u.bonus.refund)charge(u,u.bonus.refund);
     const d=u.data;
     const power=u.power*(1+(d.echoPct||0)/100*u.echo);
     const base=d.base;
     u.echo=0;
     if(u.id===8||u.bonus.empower)u.empowered=2;
+    // The opening spell triggers cast gear, but is not a Timeline stack.
+    if(ambush){
+      damage(u,targets[0],d.ambushDamage*power,true,false,false,'ambush');
+      return;
+    }
+    const n=u.casts++;
+    if(u.essayShield&&n===0)barrier(u,u,u.maxHp*u.essayShield,4);
     if(u.id===10) u.atk+=d.stackPct/100*u.baseAtk;
     // Recharging refreshes the four attacks. The ribbon's two charges
     // remain independent even when both bonuses apply to the same hit.
@@ -1076,7 +1085,11 @@ export function fight(a,b,seed=1,record=true) {
     }
     const canCast=!u.ambush&&u.silence<=tick&&u.maxMp>0&&u.mp>=u.maxMp;
     const healer=u.id===0||u.id===7||u.id===16;
-    const skill=canCast&&(!healer||armies[u.side].some(v=>v.hp>0&&(
+    // The landing opportunity is spent once. A screened or silenced
+    // assassin can only make an ordinary attack. Never redirect the spell.
+    const ambush=u.ambush?.focus===target&&u.silence<=tick;
+    u.ambush=null;
+    const skill=ambush||canCast&&(!healer||armies[u.side].some(v=>v.hp>0&&(
       v.hp<v.maxHp||(u.id===7&&(v.silence>tick||activeRate(v.slow)))||(u.id===16&&v!==u&&v.mp<v.maxMp&&v.maxMp-v.mp<=d.giftMp)
     )));
     if(!skill&&tick<u.attackReady) return wake(u,Math.min(tick+6,u.attackReady));
@@ -1093,20 +1106,21 @@ export function fight(a,b,seed=1,record=true) {
     let interval=skill&&u.id===8?7:0;
     const aimAtSkill=skill&&(u.id===4||u.id===13||u.id===15);
     const event=emit(type,u,targets[0]||target,0,record?{
+      ...(ambush?{kind:'ambush'}:{}),
       delay:windup/60,flight:flight/60,duration:length/60,interval:interval/60,
       // 중단된 동작은 차례를 넘기지 않는다. 아군 대상 스킬도 적을 향한 방향은 따로 보관한다.
       variant:skill?u.casts:u.swings,aim:aimAtSkill?targets[0].uid:target.uid,targets:targets.map(v=>v.uid)
     }:null);
-    const action={type,event};
+    const action={type,event,ambush};
     u.active=action;
-    if(skill) u.mp=0;
-    else u.attackReady=tick+Math.round(60/(d.speed*haste));
+    if(!skill)u.attackReady=tick+Math.round(60/(d.speed*haste));
+    else if(!ambush)u.mp=0;
     later(windup,()=>{
       if(!u.hp||u.active!==action) return;
       u.active=null;
       if(skill) {
         const alive=armies[1-u.side].filter(v=>v.hp>0&&(!v.ambush||tick>=v.moveEnd||v.ambush.target===u));
-        if(!alive.length) {
+        if(!alive.length||(ambush&&!valid(target))) {
           if(record) event.cancelAt=tick/60;
           return;
         }
@@ -1130,7 +1144,7 @@ export function fight(a,b,seed=1,record=true) {
           emit('gear',u,enemy,0,{kind:'echoHit',flight:.2});
           later(12,()=>damage(u,enemy,amount,true,false,false,'echoHit'));
         }
-        resolveSkill(u,targets,flight,interval);
+        resolveSkill(u,targets,flight,interval,ambush);
       } else {
         if(!valid(target)) {
           u.attackReady=tick;
@@ -1140,9 +1154,6 @@ export function fight(a,b,seed=1,record=true) {
         u.swings++;
         const crit=rand()<u.crit;
         let multiplier=1;
-        const ambush=u.ambush?.focus===target;
-        u.ambush=null;
-        if(ambush)multiplier=d.ambushPct/100;
         if(u.id===3&&u.swings%3===0)multiplier+=d.thirdPct/100;
         const reaction=u.id===12&&u.swings%2===0;
         if(reaction)multiplier*=1+d.reactionPct/100;
@@ -1165,8 +1176,8 @@ export function fight(a,b,seed=1,record=true) {
         const amount=u.atk*multiplier*(crit?u.critDamage:1);
         charge(u,u.mpGain);
         if(u.bonus.sweep||u.bonus.split)
-          attackGear(u,target,flight,amount,crit,reaction,ambush);
-        else later(flight,()=>damage(u,target,amount,false,crit,reaction,ambush?'ambush':null));
+          attackGear(u,target,flight,amount,crit,reaction);
+        else later(flight,()=>damage(u,target,amount,false,crit,reaction));
       }
     });
     wake(u,tick+length);

@@ -93,7 +93,7 @@ export class Report{
       if(e.type==='hit'){
         const dealt=Math.max(0,e.hpBefore-e.hpAfter);a.damage+=dealt;
         if(e.covered!=null)this.blocks++;
-        const kind=gearHits[e.kind]||(e.covered!=null?'호위':e.skill?info(this.units[e.from]).skill:e.crit?'치명타':'평타');
+        const kind=e.kind==='ambush'?T[e.id].openingSkill:gearHits[e.kind]||(e.covered!=null?'호위':e.skill?info(this.units[e.from]).skill:e.crit?'치명타':'평타');
         log(e,kind+' → '+target,dealt?'−'+count(dealt):'막음',e.skill||e.crit?'keyhit':'');
       }else if(e.type==='death'){
         b.hp=0;log(e,target+' 격파','퇴장','keyhit');

@@ -371,7 +371,7 @@ function timeline({events,frames},side) {
         const release=t+e.delay, stack=casts[from]||0
         add('cast',t,actor,id,.5,0,id===3?pitch(3*Math.min(stack,5)):1)
         if(e.cancelAt!=null || deaths[from]<release-1e-5 || release>frames.at(-1).t+1e-5)break
-        casts[from]=stack+1
+        if(e.kind!=='ambush')casts[from]=stack+1
         add('skill',release+(id===9?.15:0),actor,id,.71)
         if(star>1)add('stars',release,actor,0,.55,star)
         current[from]={targets:e.targets,stack,sounded:false,land:release+e.flight}
