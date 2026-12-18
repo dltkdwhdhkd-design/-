@@ -95,3 +95,35 @@ for(const type of ['income','perk']){
   }finally{teardown()}
 }
 console.log('Delayed clicks, empty shops and missing choice receipts OK');
+
+// The guest stops sending at zero. A move already in transit gets a
+// bounded grace period on the classroom host only.
+{
+  const {host,peers:[s],errors,teardown}=classroom(['하나','둘']);
+  try{
+    host.room.relay={};s.room.relay={};
+    host.match=create(['하나','둘'],718,false,false);
+    const p=host.match.players[0];
+    p.board[0]={id:5,star:2};
+    host.setClock(50);host.sync();
+    const send=s.room.send,queue=[];
+    s.room.send=(...args)=>{queue.push(args);return true};
+    s.elapsed=()=>49.95;
+    s.command({type:'move',from:0,to:1});
+    s.elapsed=()=>50;
+    s.command({type:'move',from:1,to:2});
+    assert.equal(queue.length,1);
+    assert.match(errors.pop(),/준비 시간/);
+    host.elapsed=()=>50.55;
+    host.advance();
+    assert.equal(host.match.phase,'prep');
+    send(...queue[0]);
+    assert.equal(p.board[1].id,5);
+    assert.equal(s.inputs.size,0);
+    host.elapsed=()=>51.1;
+    assert.match(host.perform(0,{type:'move',from:1,to:2}),/시간이 끝/);
+    assert.equal(p.board[2],null);
+    host.advance();
+    assert.equal(host.match.phase,'battle');
+  }finally{teardown()}
+}

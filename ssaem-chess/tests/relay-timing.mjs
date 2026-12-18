@@ -105,3 +105,61 @@ console.log('최초 입장과 재접속 중 절전 복귀, 지연된 응답 무�
   assert.ok(s.elapsed()<1);
   s.destroy();
 }
+
+// Separate monotonic clock origins, arbitrary waiting in the mailbox, and
+// a new host timeline. Only the prep display may consume transit time.
+{
+  const tab=token(90),got=[];
+  const guest=Object.assign(Object.create(Relay.prototype),{
+    tab,after:0,links:new Map([['host',{tab}]]),
+    room:{_status(){},onData:(_,d)=>got.push(d.elapsed)}
+  });
+  let seq=0;
+  const send=(phase,origin,down,up,timeline=1)=>{
+    const stamp=Math.round(performance.now())+origin-down;
+    const state={op:'state',timeline,g:{phase},elapsed:12};
+    guest.read({from:'host',seq:++seq,data:[tab,state,stamp,origin+up]});
+  };
+  send('carousel',90000,300,300);
+  send('prep',90000,850,300);
+  send('prep',-80000,400,400,2);
+  send('battle',-80000,400,400,2);
+  assert.equal(got[0],12);
+  assert(Math.abs(got[1]-12.85)<.05);
+  assert(Math.abs(got[2]-12.4)<.05);
+  assert.equal(got[3],12);
+}
+
+// A transient timeout keeps the same tab, input ID, and retry queue. Only
+// genuine seat recovery reports a reconnect, even after multiple failures.
+{
+  const tab=token(95),state=[],now=performance.now();
+  const r=Object.assign(Object.create(Relay.prototype),{
+    tab,after:0,links:new Map([['host',{tab}]]),confirmed:true,
+    rid:token(97),out:[],flight:[],failures:0,good:now-3000,pulse:now,
+    lastReply:Date.now()-3000,schedule(ms){this.delay=ms},
+    room:{_status:(k)=>state.push(k),onOpen(){}},
+    async post(){throw Error('unavailable')}
+  });
+  r.send('host',{op:'act',receipt:2,cmd:{type:'move',from:28,to:4}});
+  await r.pump();
+  const uid=r.flight[0].uid;
+  assert.deepEqual(state,[]);
+  assert(r.delay<200);
+  await r.pump();
+  assert.deepEqual(state,['slow']);
+  assert.equal(r.tab,tab);
+  r.post=async(op,msgs)=>{
+    assert.equal(msgs[0].uid,uid);
+    return {ok:true,msgs:[]};
+  };
+  await r.pump();
+  assert.deepEqual(state,['slow','online']);
+  assert.equal(r.failures,0);
+  assert.equal(r.flight.length,0);
+  r.lastReply-=13000;
+  r.post=async op=>({ok:true,rid:r.rid,msgs:[]});
+  await r.pump();
+  assert.equal(state.at(-1),'disconnected');
+  assert.notEqual(r.tab,tab);
+}

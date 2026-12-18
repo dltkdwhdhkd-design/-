@@ -40,16 +40,16 @@ const tx=relay(true),rx=relay(false);
 let seq=0,accepts=[],rejoins=0,wire;
 rx.room.onData=(_,packet)=>accepts.push(packet);
 rx.room.onOpen=()=>rejoins++;
-const join=version=>tx.read({from:id,seq:++seq,data:[tab,{op:'join',compact:version}]});
+const join=(version,sparse)=>tx.read({from:id,seq:++seq,data:[tab,{op:'join',compact:version,sparse}]});
 const post=async(op,msgs)=>{
   wire=structuredClone(msgs);
   return {ok:true,msgs:[]};
 };
 const deliver=()=>{for(const {data} of wire)rx.read({seq:++seq,from:'host',data})};
 const g=create(names,1234,false,false);
-const queue=(n,fx=null)=>{
+const queue=(n,fx=null,total)=>{
   g.players[n%names.length].gold=n;
-  tx.send(id,{op:'state',epoch:1,me:0,members:names,g,fx,elapsed:n});
+  tx.send(id,{op:'state',epoch:1,me:0,members:names,g,fx,total,elapsed:n});
 };
 join(1);
 tx.post=post;
@@ -94,6 +94,31 @@ for(const n of [14,15]){
   assert.equal(wire[0].data[1].op,'state');
   assert(!wire[0].data[1].rev);
 }
+
+// A new picker changes the deadline without replacing the prizes. If a
+// field disappears, don't keep its previous value in a patch or mutate
+// the old snapshot still used by the current frame.
+join(1,1);
+g.players[0].tactic={plan:'cover',lane:0};
+queue(16,null,32);await tx.pump();deliver();
+const previous=accepts.at(-1);
+g.draft.turn++;g.draft.goal=-1;
+delete g.players[0].tactic;
+queue(17,null,43);await tx.pump();deliver();
+const patch=wire[0].data[1],updated=accepts.at(-1);
+assert.equal(patch.op,'delta');
+assert.equal(patch.sparse,1);
+assert(!('carousel' in patch));
+assert.equal(updated.total,43);
+assert.deepEqual(updated.g.draft,g.draft);
+assert.deepEqual(updated.g.carousel,g.carousel);
+assert(!('tactic' in updated.g.players[0]));
+assert.equal(previous.total,32);
+assert.equal(previous.g.players[0].tactic.plan,'cover');
+g.carousel[0].takenBy=7;
+queue(18,null,43);await tx.pump();deliver();
+assert.equal(accepts.at(-1).g.carousel[0].takenBy,7);
+assert.equal(updated.g.carousel[0].takenBy,5);
 
 // A cold frame or a single spike doesn't disable 3D. Three consecutive
 // slow full-board estimates do, with no restart across phase resets.

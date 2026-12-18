@@ -6,6 +6,26 @@ const time=()=>performance.now();
 const valid=s=>typeof s==='string'&&/^[a-f0-9]{32}$/.test(s);
 const bytes=new TextEncoder();
 const BATCH=24; // Write limit and minimum size of a full reply on older relays.
+
+// A tab's monotonic clock has its own origin. The fastest arrival samples
+// in the two directions include opposite clock offsets. Their mean estimates
+// one-way transit, without wall-clock sync or an extra ping per player.
+function observe(link,stamp){
+  const now=Math.round(time()),gap=now-stamp,prev=link.sample;
+  if(!prev||now-prev.at>90000||gap<prev.gap)link.sample={at:now,gap};
+  return gap;
+}
+function prepAge(link,stamp,up,timeline){
+  if(!link||!Number.isSafeInteger(stamp)||!Number.isSafeInteger(up))return 0;
+  if(link.timeline!==timeline){
+    link.timeline=timeline;link.sample=null;
+  }
+  const down=observe(link,stamp);
+  // Add the waiting time for THIS delivery over the fastest sample.
+  const fastest=link.sample.gap;
+  const ms=(fastest+up)/2+down-fastest;
+  return Math.min(1500,Math.max(0,ms))/1000;
+}
 // Diff only the already-redacted state of a single seat and tab. Lobby,
 // reconnect, phase, membership and clock changes get a fresh snapshot.
 // Build this chain at dispatch, AFTER superseded queue entries are removed.
@@ -15,14 +35,47 @@ function compact(link,body,uid,size){
   link.frame=null;
   if(!['prep','carousel'].includes(body.g?.phase)||size>61000)return body;
   const {g,elapsed,fx,...header}=body;
+  // A new carousel deadline is not a new match. Old clients still require
+  // a complete frame whenever this header changes.
+  if(link.sparse)delete header.total;
   const {players,draft,carousel,...phase}=g;
   const key=JSON.stringify([header,phase,players.length]);
   const rows=players.map(p=>JSON.stringify(p));
   const frame=link.frame={key,rows,uid,count:0};
+  if(link.sparse){
+    frame.players=players;
+    frame.prizes=JSON.stringify(carousel);
+  }
   if(prev?.key===key&&prev.count<40){
     const changes=[];
-    rows.forEach((row,i)=>{if(row!==prev.rows[i])changes.push([i,players[i]])});
+    rows.forEach((row,i)=>{
+      if(row===prev.rows[i])return;
+      if(!link.sparse){changes.push([i,players[i]]);return}
+      const old=prev.players[i],next=players[i],fields={};
+      for(const key of Object.keys(next)){
+        if(old[key]===next[key]||JSON.stringify(old[key])===JSON.stringify(next[key]))continue;
+        fields[key]=next[key];
+      }
+      const removed=Object.keys(old).filter(k=>!(k in next));
+      // Send only the touched squares. A busy class can move sixteen
+      // pieces at once, and every scout still needs the resulting boards.
+      let squares;
+      if(fields.board&&old.board?.length===next.board.length){
+        const edits=[];
+        next.board.forEach((unit,j)=>{
+          if(JSON.stringify(unit)!==JSON.stringify(old.board[j]))edits.push([j,unit]);
+        });
+        if(JSON.stringify(edits).length<JSON.stringify(next.board).length){
+          squares=edits;delete fields.board;
+        }
+      }
+      changes.push(squares?[i,fields,removed,squares]:removed.length?[i,fields,removed]:[i,fields]);
+    });
     const patch={op:'delta',base:prev.uid,rev:uid,changes,elapsed,fx,draft,carousel};
+    if(link.sparse){
+      patch.sparse=1;patch.total=body.total;
+      if(prev.prizes===frame.prizes)delete patch.carousel;
+    }
     if(bytes.encode(JSON.stringify(patch)).length+40<size){
       frame.count=prev.count+1;
       return patch;
@@ -44,7 +97,7 @@ export class Relay {
     if(this.host&&room.hostResume){
       const d=room.hostResume;
       this.rid=d.rid;this.key=d.key;this.after=d.after;
-      this.links=new Map(d.links.map(([id,tab,version])=>[id,{tab,last:time(),compact:version===1}]));
+      this.links=new Map(d.links.map(([id,tab,version])=>[id,{tab,last:time(),compact:version===1||version===2,sparse:version===2}]));
     }
     this.wake=()=>{if(!globalThis.document?.hidden)this.schedule(0)};
     globalThis.addEventListener('online',this.wake);
@@ -64,10 +117,16 @@ export class Relay {
       const queued=m=>m.data[1]?.cmd?.type==='pick'&&m.data[1].receipt===body.receipt;
       if(this.flight.some(queued)||this.out.some(queued))return true;
     }
-    const tab=this.host?this.links.get(to).tab:this.tab;
+    const link=this.links.get(to),tab=this.host?link.tab:this.tab;
     // Copy now, before another action mutates the match. Superseded public
     // snapshots need not queue up behind a slow mobile connection.
-    const payload=JSON.stringify([tab,body]);
+    const envelope=[tab,body];
+    if(this.host&&link.sparse&&body?.op==='state'&&link.sample){
+      envelope.push(Math.round(time()),link.sample.gap);
+    }else if(!this.host&&(body?.sparse===1||this.confirmed)){
+      envelope.push(Math.round(time()));
+    }
+    const payload=JSON.stringify(envelope);
     if(this.host&&body?.op==='reject')this.links.get(to).rejected=true;
     const data=JSON.parse(payload);
     const size=bytes.encode(payload).length;
@@ -81,6 +140,7 @@ export class Relay {
       }
     }
     this.out.push({to,data,uid:token(),size});
+    if(this.host&&body?.op==='state')this.idleRead?.();
     if(!this.host&&body?.op==='act'){
       // Pre-empt a read, never a write. The next sync reads from the
       // unchanged cursor AND submits the action in the same request.
@@ -109,11 +169,12 @@ export class Relay {
           if(!idle)return;
           this.links.delete(idle[0]);
         }
-        this.links.set(from,link={tab,compact:body.compact===1});
+        this.links.set(from,link={tab,compact:body.compact===1,sparse:body.sparse===1});
         this.room.onOpen(from);
       }
       if(link?.tab!==tab)return;
       link.last=time();
+      if(link.sparse&&Number.isSafeInteger(data[2]))observe(link,data[2]);
       if(body===false){
         this.links.delete(from);this.room.onClose(from);return;
       }
@@ -131,11 +192,22 @@ export class Relay {
           return;
         }
         const players=base.g.players.slice();
-        for(const [i,row] of body.changes)players[i]=row;
-        const {rev,elapsed,fx,draft,carousel}=body;
-        body={...base,rev,elapsed,fx,g:{...base.g,players,draft,carousel}};
+        for(const [i,row,removed,squares] of body.changes){
+          if(!body.sparse){players[i]=row;continue}
+          const next=players[i]={...players[i],...row};
+          if(removed)for(const k of removed)delete next[k];
+          if(squares){
+            next.board=next.board.slice();
+            for(const [j,unit] of squares)next.board[j]=unit;
+          }
+        }
+        const {rev,elapsed,fx,draft,total=base.total}=body;
+        const carousel=body.sparse&&!('carousel' in body)?base.g.carousel:body.carousel;
+        body={...base,rev,elapsed,fx,total,g:{...base.g,players,draft,carousel}};
       }
       if(body?.op==='state'){
+        const age=prepAge(link,data[2],data[3],body.timeline);
+        if(body.g?.phase==='prep'&&age)body={...body,elapsed:body.elapsed+age};
         this.snapshot=body.rev?body:null;
         this.confirmed=true;this.ready();
       }
@@ -143,7 +215,7 @@ export class Relay {
     if(body&&typeof body==='object')this.room.onData(from,body);
     // A purchase reply can arrive while a later move or reroll still
     // needs a response. Keep the existing short poll window until then.
-    if(!this.host&&body?.op==='state'&&body.fx&&!this.room.awaitingInput?.()){
+    if(!this.host&&body?.op==='state'&&(body.fx||body.g?.draft?.goal>=0)&&!this.room.awaitingInput?.()){
       this.interactiveUntil=0;this.fastReads=0;
     }
   }
@@ -151,14 +223,21 @@ export class Relay {
     const {id,key,rid,after}=this;
     const payload=JSON.stringify({op,id,key,rid,code:this.room.code,after,msgs});
     const ctrl=new AbortController();
-    const idle=!this.host&&op==='sync'&&!msgs.length&&!closing;
+    const idle=op==='sync'&&!msgs.length&&!closing;
     if(idle)this.idleRead=()=>{this.interrupted=true;ctrl.abort()};
-    const timer=setTimeout(()=>ctrl.abort(),5000);
+    // Don't hold the whole action queue behind one stuck request. Allow
+    // the full timeout on retries, slow links, and large phase snapshots.
+    const start=time();
+    const quick=op==='sync'&&!closing&&!this.failures&&this.rtt&&payload.length<32000;
+    const timeout=quick?Math.min(5000,Math.max(2000,this.rtt*5)):5000;
+    const timer=setTimeout(()=>ctrl.abort(),timeout);
     try{
       const res=await fetch(endpoint,{method:'POST',body:payload,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:ctrl.signal,keepalive:closing});
       if(!res.ok)throw Error('HTTP');
       const result=await res.json();
       if(typeof result.ok!=='boolean'||result.error==='busy')throw Error('unavailable');
+      const elapsed=time()-start;
+      this.rtt=this.rtt?this.rtt*.75+elapsed*.25:elapsed;
       return result;
     }finally{
       if(idle)this.idleRead=null;
@@ -174,7 +253,7 @@ export class Relay {
     if(this.done||this.busy)return;
     this.busy=true;
     const phase=this.room.phase?.();
-    let delay=this.host?(phase==='prep'||phase==='carousel'?40:155):phase==='battle'?380:215;
+    let delay=this.host?(phase==='prep'||phase==='carousel'?40:155):phase==='battle'?500:215;
     // A suspended tab may still reach the relay while the teacher has
     // already evicted its heartbeat. Re-register even after a clean HTTP
     // response. Old purchases/seat moves must not replay in a later round.
@@ -217,8 +296,13 @@ export class Relay {
         if(this.interrupted){delay=0;return}
         const lost=time()-this.good;
         if(lost>(this.rid?45000:16000))return this.fail('중계 서버와 연결할 수 없습니다. 인터넷 연결을 확인하고 다시 입장해 주세요.');
-        if(lost>2400)this.room._status(this.rid?'disconnected':'retry','온라인 교실에 다시 연결하고 있습니다.');
-        delay=Math.min(2000,350*2**this.failures++);
+        // A single slow HTTP request doesn't mean a seat was lost.
+        // Preserve the pending writes and distinguish retry from rejoin.
+        this.failures++;
+        if(lost>2400&&(this.failures>1||lost>=5000)&&!this.reopen)
+          this.room._status(this.rid?'slow':'retry','중계 서버 응답이 늦어 다시 시도하고 있어요.');
+        const wait=this.failures===1&&op==='sync'?80:Math.min(1900,350*2**(this.failures-1));
+        delay=wait+Math.random()*100;
         return;
       }
       if(this.done){
@@ -261,6 +345,16 @@ export class Relay {
         this.started=this.pulse=time();this.room.onOpen('host');
       }
       if(!this.host&&!this.confirmed&&time()-this.started>26000)return this.fail('방장의 응답이 없습니다. 방을 열어 두었는지 확인해 주세요.');
+      // A click interrupts an idle read immediately. Stagger background
+      // reads across the class and keep the current and next pickers hot.
+      if(!this.host&&this.confirmed){
+        const g=this.snapshot?.g,d=g?.draft;
+        if(g?.phase==='prep')delay=this.room.awaitingInput?.()?85:480+Math.random()*140;
+        if(g?.phase==='carousel'&&d){
+          const ahead=d.order.indexOf(this.snapshot.me)-d.turn;
+          delay=ahead===0||ahead===1?130:450+Math.random()*120;
+        }
+      }
       if(!this.host&&time()<this.interactiveUntil){
         delay=65;
         if(this.fastReads>0&&!this.out.length&&!more){

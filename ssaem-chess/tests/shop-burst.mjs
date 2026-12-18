@@ -7,7 +7,7 @@ import {Room} from '../net.js';
 import {Relay} from '../relay.js';
 import {create} from '../game.js';
 
-const names=Array.from({length:15},(_,i)=>'학생'+(i+1));
+const names=Array.from({length:16},(_,i)=>'학생'+(i+1));
 const hostLimit=Number(process.argv[2]||96);
 assert([24,96].includes(hostLimit));
 const rid='f'.repeat(32),noop=()=>{};
@@ -101,12 +101,12 @@ try{
   const ms=performance.now()-start;
   assert.equal(drop.size,0);
   assert(duplicates>=4);
-  assert.equal(mail.filter(m=>m.to==='host'&&m.data[1]?.cmd?.type==='buy').length,45);
+  assert.equal(mail.filter(m=>m.to==='host'&&m.data[1]?.cmd?.type==='buy').length,3*names.length);
   assert.deepEqual(errors,[]);
   assert(delta>0);
   // A public change in every seat still needs only one state per seat per
   // inbox batch. Retry traffic is counted separately by the fake mailbox.
-  assert.equal(generated,names.length*Math.ceil(45/hostLimit));
+  assert.equal(generated,names.length*Math.ceil(3*names.length/hostLimit));
   assert.equal(frames,generated);
   students.forEach((s,i)=>{
     assert.equal(s.shopPending.size,0);
@@ -129,6 +129,47 @@ try{
     });
   });
   const metrics={hostLimit,generated,frames,bytes,ms:Number(ms.toFixed(2))};
+  // Each player equips, drags and issues a private tactic while the
+  // relay loses an entire round of write responses. Never mutate a prior
+  // snapshot, replay a move, or reveal another student's private order.
+  players.forEach(p=>p.items=['marker']);
+  host.sync();await drain();
+  const old=students.map(s=>s.match);
+  const offset=mail.length;
+  drop.add('host');
+  students.forEach((s,i)=>{
+    drop.add(s.room.seat);
+    s.command({type:'equip',i:0,to:0,slot:0});
+    s.command({type:'move',from:0,to:26});
+    s.command({type:'unequip',i:26});
+    s.command({type:'move',from:26,to:9+i});
+    s.command({type:'tactic',plan:'cover',lane:i%3});
+    assert.equal(s.view.players[i].board[9+i].star,2);
+    assert.equal(s.view.players[i].board[0],null);
+    assert.deepEqual(s.view.players[i].items,['marker']);
+    assert.equal(s.view.players[i].tactic.lane,i%3);
+    assert.equal(old[i].players[i].board[0].star,2);
+  });
+  await drain();
+  assert.equal(drop.size,0);
+  for(const m of mail.slice(offset).filter(m=>m.from==='host')){
+    const d=m.data[1];
+    assert.equal(d.sparse,1);
+    assert(!('carousel' in d));
+    assert(d.changes.some(([,fields,,edits])=>edits&&!('board' in fields)));
+  }
+  students.forEach((s,i)=>{
+    assert.equal(s.inputs.size,0);
+    assert.equal(old[i].players[i].board[0].star,2);
+    assert.deepEqual(s.match.players[i].items,['marker']);
+    assert.deepEqual(s.match.players[i].tactic,players[i].tactic);
+    s.match.players.forEach((p,j)=>{
+      assert.equal(p.board[9+j].id,j);
+      assert.deepEqual(p.board,players[j].board);
+      if(i!==j)assert(!('tactic' in p||'items' in p));
+    });
+  });
+  assert.deepEqual(errors,[]);
   // Double-tapping the same offer queues only one charge. The final ready
   // must not swallow prep receipts or attach them to the battle snapshot.
   for(const s of students){
@@ -145,10 +186,10 @@ try{
     assert.equal(s.shopPending.size,0);
     assert.equal(players[i].gold,i);
     assert.equal(s.match.players[i].gold,i);
-    assert.deepEqual(events[i].slice(3).map(([key,phase])=>[key,phase]),
+    assert.deepEqual(events[i].slice(-2).map(([key,phase])=>[key,phase]),
       [['buy','prep'],['ready','prep']]);
   });
-  console.log('15 seats, 45 purchases, 15 promotions, both retries OK',metrics);
+  console.log('16 seats, 48 purchases, 16 promotions, both retries OK',metrics);
   console.log('Double taps and final buy before all-ready OK');
 }finally{
   for(const s of sessions)s.destroy();

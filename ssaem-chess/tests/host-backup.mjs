@@ -32,7 +32,7 @@ async function reopen(s){
   const d=first||second;
   assert.equal(d.key,key);
   assert.equal(d.after,after);
-  assert.deepEqual(d.links,Array.from(links,([k,l])=>[k,l.tab]));
+  assert.deepEqual(d.links,Array.from(links,([k,l])=>l.compact?[k,l.tab,l.sparse?2:1]:[k,l.tab]));
   const next=gameRoom(s.code);
   assert(attachHost(next,d));
   assert(!saveHost(next),'do not overwrite a checkpoint with an empty room while verifying it');
@@ -54,6 +54,8 @@ let s=gameRoom();
 assert(saveHost(s));
 assert.deepEqual(listHosts(),[]);
 s=await reopen(s);
+const [older,current]=s.room.relay.links.values();
+older.compact=current.compact=current.sparse=true;
 s.match=create(s.members.map(m=>m.name),3,true,true);
 s.epoch=4;
 s.setClock(s.match.draft.until);

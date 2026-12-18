@@ -13,7 +13,7 @@ const clock=()=>performance.now()/1000;
 const seats=Array.from({length:MAX_PLAYERS},(_,i)=>i);
 // Only apply a reroll's cost locally. The shared pool, random draw and
 // every card identity stay on the host until the matching receipt arrives.
-const immediate=new Set(['buy','move','sell','xp','lock','roll']);
+const immediate=new Set(['buy','move','sell','xp','lock','roll','equip','unequip','tactic']);
 function predictInput(g,me,cmd){
   const p=g.players[me];
   if(cmd.type!=='roll')return action(g,me,cmd);
@@ -78,12 +78,12 @@ export class Session {
         // seated, leave an expired room just as we do during a match.
         if(kind==='error'&&(this.match||this.me>=0))this.change('leave',detail);
         else if(!this.match)this.change('lobby');
-        else if(kind==='disconnected')this.notify(detail);
+        else if(kind==='disconnected'||kind==='slow')this.notify(detail,false);
       },
       onOpen:key=>{
         if(host)return;
         this.rejoining=!!this.match;
-        this.room.send(key,{op:'join',compact:1,name,seat:this.members[this.me]?.seat??this.requestedSeat,
+        this.room.send(key,{op:'join',compact:1,sparse:1,name,seat:this.members[this.me]?.seat??this.requestedSeat,
           pin:!this.members[this.me]&&pin?pin:undefined});
       },
       onClose:key=>{
@@ -409,6 +409,7 @@ export class Session {
     if(this.mode==='guest'){
       if(this.pendingChoice?.cmd.type==='pick'&&(cmd.type==='pick'||cmd.type==='walk'))return;
       const online=this.room.relay&&this.match.phase==='prep';
+      if(online&&this.elapsed()>=this.total)return this.notify('준비 시간이 끝났어요. 전투를 시작합니다.',false);
       const shop=online&&['buy','roll'].includes(cmd.type);
       const predict=online&&this.hasReceipts&&immediate.has(cmd.type);
       const slot=cmd.type==='roll'?'roll':cmd.i;
@@ -466,10 +467,16 @@ export class Session {
       const e=this.perform(0,cmd);if(e)this.notify(e);
     }
   }
+  // Close local input at zero. The host allows one final relay trip for
+  // orders already on the way. Advancing and accepting use the same cutoff.
+  deadline(){
+    const grace=this.mode==='host'&&this.room?.relay&&this.match.phase==='prep'?1:0;
+    return this.total+grace;
+  }
   perform(i,cmd,receipt){
     const g=this.match,p=g.players[i];
     const opening=g.phase==='carousel',at=this.elapsed();
-    const deadline=opening&&cmd?.type==='pick'?pickDeadline(g):this.total;
+    const deadline=opening&&cmd?.type==='pick'?pickDeadline(g):this.deadline();
     if(!['prep','carousel'].includes(g.phase)||at>=deadline)return '선택 시간이 끝났습니다.';
     const slot=Number.isInteger(cmd?.i)?cmd.i:null;
     const id=cmd?.type==='buy'&&slot!=null?p.shop[slot]:null;
@@ -541,7 +548,7 @@ export class Session {
       }
       return;
     }
-    if(this.elapsed()<this.total)return;
+    if(this.elapsed()<this.deadline())return;
     if(g.phase==='prep')this.begin();
     else if(g.phase==='battle')this.settleRound();
     else if(g.phase==='result'){nextRound(g);this.prep()}

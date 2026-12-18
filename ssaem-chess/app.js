@@ -365,8 +365,16 @@ function changed(kind,fx,shown){
   }
   if(!game())return lobby();
   if(kind==='preview'){
-    selected=-1;
+    if(fx!=='equip'&&fx!=='unequip')selected=-1;
     sound.ui(fx);
+    // A local move doesn't change the ranks, clock or inventory. Keep
+    // position-dependent lessons and replacement hints up to date.
+    if(fx==='move'){
+      refreshStudent(session,game(),true);
+      fieldStatus(player(),true);
+      drawLineup(player());
+      return;
+    }
     render();
     return;
   }
@@ -376,7 +384,7 @@ function changed(kind,fx,shown){
     // A late acknowledgement must not deselect the next piece or play
     // the input sound twice. Only the host confirms a promotion.
     const previewed=shown?.has(fx.receipt);
-    if(previewed&&!fx.up)continue;
+    if(previewed&&!fx.up&&!fx.fused)continue;
     if(!previewed)refresh=true;
     const gear=fx.key==='equip'||fx.key==='unequip';
     sound.ui(fx.key==='income'||fx.fused?'perk':fx.key);
@@ -777,7 +785,6 @@ function render(ownAction=false){
   }
   if(g.phase==='end')return;
   if(pre||modal==='ranks')updateRanks();
-  const fielded=p.board.filter(Boolean).length;
   $('bag').hidden=host;
   $('go').dataset.do=host?'ranks':'ready';
   if(host){
@@ -800,16 +807,24 @@ function render(ownAction=false){
   $('round').title='시작 체력 '+teamHp(g)+(g.pve?' · 남은 몬스터 한 마리당 피해 1':' · 패배 시 기본 피해 '+extra+' + 생존한 적의 총비용 × '+Number(g.round)+' ÷ 60 (올림) · 1성 3골드, 2성 9골드, 3성 27골드')+(draw?' · 무승부 시 양쪽 체력 −'+draw:'');
   $('phase').textContent=pre?'준비':battle?'전투':'결과';
   $('speed').hidden=!solo;$('speed').textContent=s.rate+'×';
-  html('mstat',lastDamage&&pre?btn('damage','전투 분석','analyze'):'출전 '+fielded+' / '+Number(p.level)+(p.streak?' · '+Math.abs(p.streak)+(p.streak>0?'연승':'연패'):''));
+  fieldStatus(p,pre);
   if(!pre)return;
-  html('left',formation(p));
   if(host){
+    html('left',formation(p));
     html('wallet','');html('cards','');
     return refreshBoard();
   }
+  drawLineup(p);
+}
+function fieldStatus(p,pre){
+  const fielded=p.board.filter(Boolean).length;
+  html('mstat',lastDamage&&pre?btn('damage','전투 분석','analyze'):'출전 '+fielded+' / '+Number(p.level)+(p.streak?' · '+Math.abs(p.streak)+(p.streak>0?'연승':'연패'):''));
+}
+function drawLineup(p){
+  html('left',formation(p));
   patchRows('bench',p.bench.map((u,i)=>btn('seat',u?'<img src="'+artUrl(u.id,u.star)+'" alt="'+T[u.id].name+'"><span class="stars">'+'★'.repeat(u.star)+'</span><span class="sname">'+T[u.id].name+'</span>'+badge(u.item,u.item2,u.item3):i+1,
     'seat '+(u?'used':''),'data-slot="'+(i+28)+'" aria-label="대기석 '+(i+1)+(u?' '+T[u.id].name:'')+'" style="'+(u?colors(T[u.id]):'')+'"')));
-  html('vs',planBar(s));
+  html('vs',planBar(session));
   refreshBoard(hand?.hover);updateShop();
 }
 const bar=$('bar');
@@ -835,7 +850,8 @@ function frame(now){
   const urgent=sec<=5&&(g.phase==='prep'||(g.phase==='carousel'&&g.draft.order[g.draft.turn]===session.me&&g.draft.goal<0));
   if(urgent&&prevSeconds!==sec&&sec>0)sound.ui('tick');
   prevSeconds=sec;
-  write('timer',session.paused?'Ⅱ':sec+'초');
+  const settling=g.phase==='prep'&&session.room?.relay&&sec===0;
+  write('timer',session.paused?'Ⅱ':settling?'확정 중':sec+'초');
   $('timer').classList.toggle('red',urgent);
   // Scaling avoids forcing a header layout before the board measures itself.
   bar.style.transform='scaleX('+(session.total?Math.min(1,remain/session.total):0)+')';
@@ -849,6 +865,7 @@ function frame(now){
 
 }
 function stopDrag(){
+  if(hand?.frame!=null)cancelAnimationFrame(hand.frame);
   hand=null;$('drag').hidden=true;$('sellzone').hidden=true;
 }
 function slotAt(x,y){
@@ -862,7 +879,9 @@ function slotAt(x,y){
 function move(from,to){
   if(to===-2)session.command({type:'sell',i:from});
   else if(to>=0&&from!==to)session.command({type:'move',from,to});
-  selected=-1;refreshBoard();
+  // Successful previews and local actions already cleared the selection
+  // and redrew the board. Invalid drops still need to clear the highlight.
+  if(selected>=0){selected=-1;refreshBoard()}
 }
 function choose(slot){
   if(!canMove())return;
@@ -886,18 +905,30 @@ $('core').addEventListener('pointermove',e=>{
     $('sellzone').textContent='이곳에 놓으면 '+sellPrice(u)+'골드에 판매합니다.';$('sellzone').hidden=false;
   }
   if(!hand.dragging)return;
-  $('drag').style.left=e.clientX+'px';$('drag').style.top=e.clientY+'px';
-  const hover=slotAt(e.clientX,e.clientY);
-  if(hover!==hand.hover){hand.hover=hover;refreshBoard(hover)}
+  hand.left=e.clientX;hand.top=e.clientY;
+  if(hand.frame==null)hand.frame=requestAnimationFrame(drawDrag);
 });
+function drawDrag(){
+  hand.frame=null;
+  const {left,top}=hand;
+  const hover=slotAt(left,top);
+  $('drag').style.transform='translate3d('+left+'px,'+top+'px,0) translate(-50%,-68%)';
+  if(hover!==hand.hover){hand.hover=hover;refreshBoard(hover)}
+}
+function cancelDrag(e){
+  if(!hand||e.pointerId!==hand.id)return;
+  stopDrag();selected=-1;refreshBoard();
+}
 $('core').addEventListener('pointerup',e=>{
   if(!hand||hand.id!==e.pointerId)return;
+  if(!canMove()||hand.source!==JSON.stringify(unitAt(hand.i)))return cancelDrag(e);
+  // Hit-test the release itself, even when it beats the next paint.
   const {i,dragging}=hand,to=slotAt(e.clientX,e.clientY);stopDrag();
-  if(!canMove())return;
   if(dragging)move(i,to);
   else choose(i);
 });
-$('core').addEventListener('pointercancel',()=>{stopDrag();selected=-1;refreshBoard()});
+$('core').addEventListener('pointercancel',cancelDrag);
+$('core').addEventListener('lostpointercapture',cancelDrag);
 function unlock(e){if(!e.target.closest?.('[data-do=audio]'))sound.unlock()}
 document.addEventListener('pointerdown',unlock,{passive:true});
 document.addEventListener('keydown',e=>{
