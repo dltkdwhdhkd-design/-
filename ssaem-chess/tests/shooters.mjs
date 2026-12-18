@@ -67,7 +67,7 @@ for(const {id} of ITEMS){
   for(const [n,e] of aa.entries())
     assert.equal(e.value,Math.round(T[3].atk*((n+1)%3===0?1.7:1)/1.3));
   const finisher=hits(fight({board:[{id:13,star:1}]},{monster:1},13));
-  assert.deepEqual(finisher.map(e=>e.value),[53,53,53,84,84]);
+  assert.deepEqual(finisher.map(e=>e.value),[39,39,39,39,62,62]);
   for(const id of [4,11]){
     const replay=sample(id);
     const hit=hits(replay).find(e=>e.skill);
@@ -112,7 +112,13 @@ for(const id of ids){
     const equipped=sample(id,star,recommended);
     assert.deepEqual(fight(solo(id,star,recommended),dummy,17,false),{...equipped,events:[],frames:[]});
     const better=damage(equipped);
-    assert(better.total>1.1*bare.total,T[id].name);
+    if(id===4&&star===1){
+      // Both builds now land two casts. The two fresh 5,000 HP targets
+      // contribute 3,000 fixed damage that must never be amplified.
+      assert.equal(bare.skill,3000+2*200);
+      assert.equal(better.skill,3000+2*338);
+      assert(better.total-3000>1.1*(bare.total-3000));
+    }else assert(better.total>1.1*bare.total,T[id].name);
     if(id===3)assert(bare.ratio<.25);
     if(id===13){
       // Higher tiers can now cast before 12s. Check the three-card splash

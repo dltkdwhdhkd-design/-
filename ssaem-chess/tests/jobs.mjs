@@ -27,12 +27,12 @@ assert.deepEqual(jobs.support.map(id=>T[id].supportType),['healer','buffer','hea
   group.board[4]=unit(3);
   const {events}=fight(group,dummy,17);
   const mana=events.find(e=>e.type==='mana'&&e.from===0&&e.to===1);
-  assert(mana&&mana.value===8);
+  assert(mana&&mana.value===4);
   assert(events.some(e=>e.type==='skill'&&e.from===1&&e.t>=mana.t));
   assert(!events.some(e=>e.type==='heal'));
 }
 // The personal basic attack bonus expires together with the armor break.
-assert.deepEqual(hits(6).slice(3,8),[58,79,79,79,58]);
+assert.deepEqual(hits(6).slice(5,11),[42,57,57,57,57,42]);
 {
   const hero=stats(1,'fortress');
   assert.deepEqual([hero.maxHp,hero.armor],[976,60]);
@@ -48,9 +48,9 @@ assert.deepEqual(hits(6).slice(3,8),[58,79,79,79,58]);
   assert.equal(heal.value,Math.min(hero.maxHp-heal.hpBefore,Math.round(.15*(hit.hpBefore-hit.hpAfter))));
 }
 {
-  assert.equal(stats(12,'swift').rate,1.30);
+  assert.equal(stats(12,'swift').rate,1.40);
   // After the spell, only the first two charged punches gain the 70% bonus.
-  assert.deepEqual(hits(12,'swift').slice(7,11),[174,124,102,73]);
+  assert.deepEqual(hits(12,'swift').slice(10,14),[85,119,50,70]);
   assert.equal(stats(11,'spectrum').mp,stats(11).mp+24);
   assert.equal(practice(11,'spectrum').find(e=>e.type==='hit'&&e.skill).value,Math.round(210*.8*1.36));
 }

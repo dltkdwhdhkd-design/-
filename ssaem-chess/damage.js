@@ -13,6 +13,7 @@ export function damageSummary(replay,side,round,spectating=false){
   const units=replay.frames[0].units.map(u=>({
     side:u.side,id:u.id,star:u.star,gear:equipment(u),basic:0,skill:0,casts:0,attacks:0,received:0,healing:0,total:0,
     absorbed:0,guards:0,stuns:0,mana:0,haste:0,healed:0,
+    ...(u.openingSpeed!=null?{openingSpeed:u.openingSpeed,mpGain:u.mpGain,exercise:u.exercise}:{}),
     silence:0,slow:0,cleanse:0,resist:0,ambush:0,counter:0,gearDamage:0
   }));
   // One recipient can be affected repeatedly. Count board pieces, not teacher IDs.
@@ -116,6 +117,7 @@ export function analysisView(last){
       return `<article><header>${portrait(u.id,u.star)}<div><strong>${t.name}</strong> <em>${u.id<0?'':'★'.repeat(u.star)}</em> <span>${t.shortRole||''}</span>
         <small>${u.id<0?'몬스터':loadout(u.gear)}</small></div><b><small>피해</small>${num(u.total)}</b></header>
         ${stats.length?`<div class="dm-stats" data-role="${t.job||'monster'}">${stats.join('')}</div>`:''}
+        ${u.openingSpeed!=null?`<div class="dm-speed">${u.exercise?'<b>운동 역학</b> · ':''}시작 공속 ${u.openingSpeed.toFixed(2)}회/초 · 평타당 마나 +${u.mpGain}</div>`:''}
         ${bar(u,max)}<footer><span>${details.join(' · ')}</span>
         ${t.style?`<button data-do="lab" data-id="${u.id}" data-star="${u.star}" data-items="${u.gear.join(',')}">장비 비교</button>`:''}</footer></article>`;
     }).join('')||'<p>출전한 유닛이 없습니다.</p>'}</section>`;
@@ -145,7 +147,7 @@ export function mountLab(root,id,star,u,pos,gear){
     const label=matches?(t.style==='평타형'?'스킬':'평타'):'추천';
     const choices=[slots.some(Boolean)?[]:alternate,slots,third],rows=choices.map(g=>practice(id,star,g,targets));
     const base=practice(id,star,[],targets);
-    const paired=id===12?practice(id,star,slots,targets,true):null;
+    const paired=[1,11,12].includes(id)?practice(id,star,slots,targets,true):null;
     const top=Math.max(...rows.map(r=>r.total));
     const selectSlot=i=>{
       const selected=itemById(slots[i]);
@@ -167,12 +169,12 @@ export function mountLab(root,id,star,u,pos,gear){
     };
     root.innerHTML=`<nav aria-label="딜러 선택">${dealers.map(v=>`<button data-teacher="${v.id}" aria-pressed="${v.id===id}">${portrait(v.id,v.id===id?star:1)}<span>${v.name}<small>${v.shortRole}</small></span></button>`).join('')}</nav>
       <div class="dm-picks"><strong>${t.name} · ${t.skill}</strong><select data-pick="star" aria-label="별 등급">${[1,2,3].map(n=>opt(n,'★'.repeat(n),star)).join('')}</select><select data-pick="targets" aria-label="표적 수">${[1,3].map(n=>opt(n,'표적 '+n+'개',targets)).join('')}</select></div>
-      <p>${t.desc}<br>${t.passive}</p>
+      <p><b>${t.style} · 기본 공속 ${t.speed.toFixed(2)}회/초 · 평타당 마나 +${t.mpGain}</b><br>${t.desc}<br>${t.passive}</p>
       <div class="dm-slots">${GEAR_KEYS.map((_,i)=>selectSlot(i)).join('')}</div>
       <div class="dm-controls"><span>장비를 바꿔도 경기에는 적용되지 않습니다.</span><button data-set="none">비우기</button><button data-set="preset">추천 조합</button></div>
       ${paired?`<div class="dm-exercise">
-        <div><strong>${icon('lightning')} 운동 역학</strong>장유진과 함께 출전하면 공격 속도 +40%</div>
-        <div><span>이상조 평타</span><b>${count(rows[1].attacks)}회 → ${count(paired.attacks)}회</b><b>피해 ${num(rows[1].basic)} → ${num(paired.basic)}</b></div>
+        <div><strong>${icon('lightning')} 운동 역학</strong>${id===1?'과학 선생님과':'장유진과'} 함께 출전하면 공격 속도 +40%</div>
+        <div><span>${t.name} 평타</span><b>${count(rows[1].attacks)}회 → ${count(paired.attacks)}회</b><b>피해 ${num(rows[1].basic)} → ${num(paired.basic)}</b></div>
       </div>`:''}
       <div class="dm-key"><span>첫 전투 발동 시점 · 0~12초</span><b>│ 평타</b><b>◆ 스킬</b></div>
       <div class="dm-rows">${rows.map(row).join('')}</div>

@@ -140,7 +140,7 @@ for(const id of [3,4,14,15,17]){
 // living ally from event history, independent of the engine's target choice.
 for(const shielded of [true,false]){
   const {events,frames}=shielded
-    ? fight(team([17,5,10],2),team([3,3,3],2,['barrier']),56)
+    ? fight(team([17,5,10],2),team([3,3,3],2,['barrier']),3)
     : fight(team([17,10,5],2),team([15,15,15]),2);
   const allies=frames[0].units.filter(u=>!u.side).map(u=>({...u}));
   let partial=false,blocked=false,ratioMatters=false;
@@ -205,7 +205,7 @@ for(const [ids,rate] of [[[1,2],.04],[[1,2,17],.07]]){
   const p=team([4,2],1,['focus','magic']);
   Object.assign(p.board[0],{item:'memo',item2:'flash',item3:'prism'});
   const [caster,music,outsider]=stats(4,2,1);
-  assert.deepEqual([caster.maxMp,music.maxMp,outsider.maxMp],[63,54,T[1].mana]);
+  assert.deepEqual([caster.maxMp,music.maxMp,outsider.maxMp],[69,54,T[1].mana]);
   const dummy={...team([5,5,5,5,5,5,5]),practice:true};
   const r=fight(p,dummy,42);
   const actions=r.events.filter(e=>e.from===0&&['attack','skill'].includes(e.type)&&e.cancelAt==null);

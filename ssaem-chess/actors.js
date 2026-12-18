@@ -1,6 +1,6 @@
 import * as TH from './three.js';
-import {T} from './battle.js?v=lesson1';
-import {skeleton,plinth,rest,frames} from './skeleton.js?v=lesson1';
+import {T} from './battle.js?v=tempo2';
+import {skeleton,plinth,rest,frames} from './skeleton.js?v=tempo2';
 import {dress} from './avatars.js?v=faculty16';
 import {head} from './heads.js?v=faculty16';
 import {props} from './props.js?v=roles1';

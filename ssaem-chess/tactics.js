@@ -1,5 +1,5 @@
 // The prep screen and combat share the same starting stats and board coordinates.
-import {previewBoard,TACTIC_SECONDS,planFlank,ambushPlan} from './battle.js';
+import {openingSpeed,previewBoard,TACTIC_SECONDS,planFlank,ambushPlan} from './battle.js';
 import {icon} from './icons.js';
 
 const lanes=['왼쪽','중앙','오른쪽'];
@@ -124,7 +124,7 @@ function portrait(u){
 // Display the same opening values used by the simulation, before any casts.
 function opening(u){
   if(u.id<0)return '';
-  const parts=['마나 '+u.mp+'/'+u.maxMp+' (+'+u.mpGain+')','공속 '+(u.data.speed*(u.rate+(u.bonus.rush||0))).toFixed(2)];
+  const parts=['마나 '+u.mp+'/'+u.maxMp+' (+'+u.mpGain+')','공속 '+openingSpeed(u).toFixed(2)];
   if(u.crit)parts.push('치명 '+Math.round(u.crit*100)+'%');
   if(u.id===2)parts.push('합창 +'+u.songBonus+'%');
   else if(u.power>1){

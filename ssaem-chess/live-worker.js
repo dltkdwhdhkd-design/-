@@ -1,4 +1,4 @@
-import {atlas} from './live-render.js?v=lesson1';
+import {atlas} from './live-render.js?v=tempo2';
 
 let canvas,view;
 self.onmessage=async ({data})=>{

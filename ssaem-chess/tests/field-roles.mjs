@@ -38,7 +38,7 @@ for(const star of [1,2,3]){
     const power=guard===false?hero.ambushPct/100:1;
     assert.equal(first.value,Math.round(hero.atk*power*100/(100+teacherAtStar(target.id,star).armor)));
     assert.equal(first.kind==='ambush',guard===false);
-    if(star===2&&!reverse&&(guard===false||guard===5))assert.equal(first.value,guard===false?455:84);
+    if(star===2&&!reverse&&(guard===false||guard===5))assert.equal(first.value,guard===false?455:57);
   }
   for(const id of [3,11,12]){
     const r=skeleton(id,star);props(r,id,star);

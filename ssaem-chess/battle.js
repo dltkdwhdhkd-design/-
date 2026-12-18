@@ -123,7 +123,7 @@ export const ITEMS = [
   ['lunch','영양 도시락','최대 체력 +18%','heart','#e97872',{hp:.18}],
   ['cover','두꺼운 책표지','방어력 +24','shield','#70a6ee',{armor:24}],
   ['marker','채점 펜','공격력 +18%','sword','#f28d5b',{atk:.18}],
-  ['watch','스톱워치','공격 속도 +18%','timer','#45c8c3',{speed:.18}],
+  ['watch','스톱워치','공격 속도 +25%','timer','#45c8c3',{speed:.25}],
   ['note','예습 노트','전투 시작 시 마나 +24','book','#9b95ed',{start:24}],
   ['lens','정밀 돋보기','치명타 확률 +22%p','aim','#e78ec0',{crit:.22}],
   ['badge','반장 배지','전투 시작 시 10초간 최대 체력의 18%만큼 보호막','star','#efbf58',{barrier:.18}],
@@ -153,8 +153,8 @@ export const ADVANCED_ITEMS=[
     {hp:.22,armor:28,resist:.12},['lunch','cover']],
   ['ace','공격','만점 채점 펜','공격력 +26%, 치명타 확률 +24%p, 평타로 깎은 적 체력의 15% 회복','aim','#ff9670',
     {atk:.26,crit:.24,drain:.15},['marker','lens']],
-  ['swift','속도','질풍 깃펜','공격 속도 +30%, 스킬을 쓴 뒤 평타 2회 피해 +70%','beat','#55e1ee',
-    {speed:.30,empower:.70},['watch','quill']],
+  ['swift','속도','질풍 깃펜','공격 속도 +40%, 스킬을 쓴 뒤 평타 2회 피해 +70%','beat','#55e1ee',
+    {speed:.40,empower:.70},['watch','quill']],
   ['spectrum','스킬','오로라 잉크','스킬 피해·회복량·보호막 +36%, 시작 마나 +24','science','#cd98ff',
     {magic:.36,start:24},['ink','note']],
   ['council','지원','학생회 휘장','평타당 마나 +5, 시작 시 10초간 최대 체력의 18% 보호막. 처음에 옆 칸에 있던 아군은 이번 전투 공속 +18% (깃발과 중첩 불가)','star','#ffdb78',
@@ -231,38 +231,38 @@ const builds=[
 // Each list is ordered 1★ → 2★ → 3★. Percentages are in percentage points.
 const combatProfiles={
   0:{skillBase:[360,520,800],growth:{hastePct:[30,35,40]}},
-  1:{style:'스킬형',atk:48,mpGain:20,startMp:12,skillBase:[310,455,695],growth:{stunSeconds:[.6,.7,.8]},
+  1:{style:'스킬형',atk:48,speed:.56,mpGain:28,startMp:12,skillBase:[310,455,695],growth:{stunSeconds:[.6,.7,.8]},
     passive:d=>`스매시로 ${d.base}의 피해를 주고 ${d.stunSeconds}초간 기절시킵니다.`},
   2:{skillBase:[40,45,50]},
-  3:{style:'평타형',atk:66,speed:1,mana:88,mpGain:8,skillBase:[180,230,300],growth:{thirdPct:[70,75,80]},
+  3:{style:'평타형',atk:50,speed:1.36,mana:88,mpGain:6,skillBase:[180,230,300],growth:{thirdPct:[70,75,80]},
     passive:d=>`기본 공격 3회마다 해당 공격의 피해가 ${d.thirdPct}% 증가합니다.`},
-  4:{style:'스킬형',atk:46,speed:.74,mana:84,mpGain:23,startMp:26,skillBase:[200,330,560],
+  4:{style:'스킬형',atk:46,speed:.54,mana:92,mpGain:29,startMp:33,skillBase:[200,330,560],
     growth:{hpPct:[30,31,32],silenceSeconds:[.65,.8,.95],refundMp:[18,19,20]},
     passive:d=>`체력 60% 이상인 적에게 이등분을 맞히면 마나를 ${d.refundMp} 돌려받습니다.`},
   5:{skillBase:[240,360,540]},
-  6:{style:'평타형',skillBase:[190,300,480],growth:{breakPct:[50,55,60],sweepPct:[55,60,65],brokenHitPct:[20,25,30]},
+  6:{style:'평타형',atk:55,speed:1.22,mpGain:12,skillBase:[190,300,480],growth:{breakPct:[50,55,60],sweepPct:[55,60,65],brokenHitPct:[20,25,30]},
     passive:d=>`논설문으로 방어력이 낮아진 적에게 이진우의 기본 공격 피해가 ${d.brokenHitPct}% 더 들어갑니다.`},
   7:{skillBase:[180,225,330]},
   8:{style:'하이브리드',atk:66,speed:.75,mana:89,mpGain:16,skillBase:[180,225,279],
     growth:{echoPct:[5,6,7],followPct:[35,40,45]},
     passive:d=>`기본 공격마다 다음 스킬 피해가 ${d.echoPct}%씩 최대 ${4*d.echoPct}% 증가합니다. 스킬 후 기본 공격 2회는 피해 +${d.followPct}%.`},
   9:{skillBase:[90,135,205],growth:{stunSeconds:[1.5,1.6,1.7]}},
-  10:{style:'평타형',skillBase:[150,240,390],growth:{stackPct:[25,30,35],ambushPct:[395,430,465]},
+  10:{style:'평타형',atk:48,speed:1.24,mpGain:12,skillBase:[150,240,390],growth:{stackPct:[25,30,35],ambushPct:[575,630,675]},
     passive:d=>`전투 시작 시 뒤 두 줄에 있으면 같은 쪽에 가까운 적 후방 원거리 선생님을 기습합니다. 첫 평타는 공격력의 ${d.ambushPct}%. 목표 옆 탱커가 가로막으면 추가 피해가 사라집니다.`},
-  11:{style:'스킬형',atk:50,mpGain:23,startMp:29,skillBase:[210,326,504],growth:{refundMp:[6,10,12]},
+  11:{style:'스킬형',atk:50,speed:.54,mpGain:30,startMp:30,skillBase:[210,326,504],growth:{refundMp:[6,10,12]},
     passive:d=>`화학 반응의 첫 폭발에 맞은 적마다 마나 ${d.refundMp} 회복(최대 ${3*d.refundMp}).`},
-  12:{style:'평타형',mpGain:12,startMp:10,skillBase:[95,150,235],
+  12:{style:'평타형',atk:50,speed:1.30,mpGain:8,startMp:10,skillBase:[95,150,235],
     growth:{shieldBase:[170,265,410],chargePct:[30,35,40],reactionPct:[40,45,50]},
     passive:d=>`기본 공격 2회마다 해당 공격의 피해가 ${d.reactionPct}% 증가합니다.`},
-  13:{style:'평타형',atk:57,speed:.98,mana:96,mpGain:7,skillBase:[130,150,170],growth:{finishPct:[60,75,90]},
+  13:{style:'평타형',atk:42,speed:1.32,mana:105,startMp:15,mpGain:5,skillBase:[130,150,170],growth:{finishPct:[60,75,90]},
     passive:d=>`체력이 45% 이하인 적에게 기본 공격 피해가 ${d.finishPct}% 증가합니다. 전술 지시가 없을 때는 사거리 안에서 이 조건을 만족하는 적 중 체력 비율이 가장 낮은 적부터 공격합니다.`},
   14:{skillBase:[210,315,475]},
-  15:{style:'스킬형',mpGain:24,startMp:28,skillBase:[205,307,460],growth:{singlePct:[40,45,50]},
+  15:{style:'스킬형',speed:.52,mpGain:33,startMp:28,skillBase:[205,307,460],growth:{singlePct:[40,45,50]},
     passive:d=>`포물선이 한 명만 겨냥하면 피해가 ${d.singlePct}% 증가합니다.`},
   16:{skillBase:[145,175,215],growth:{giftMp:[12,15,18],cranePct:[25,30,35]}},
   17:{style:'하이브리드',mpGain:17,skillBase:[125,174,242],growth:{paintPct:[18,20,22],slowPct:[18,22,26],paintMp:[5,6,7]},
     passive:d=>`물감이 묻은 적에게 직접 기본 공격을 맞히면 마나를 ${d.paintMp} 더 얻습니다.`},
-  18:{style:'스킬형',atk:43,mpGain:20,startMp:13,skillBase:[215,270,390],
+  18:{style:'스킬형',atk:43,speed:.56,mpGain:27,startMp:13,skillBase:[215,270,390],
     growth:{stunSeconds:[1,1.1,1.2],burstPct:[50,55,60]},
     passive:d=>`대상의 마나가 절반 이상이면 스킬 피해가 ${d.burstPct}% 늘어납니다.`}
 };
@@ -510,8 +510,9 @@ function spawn(s,side,p,card,uid) {
     crit:Math.min(1,mathCrit+(translation&&!support ? .25 : 0)+(has('crit') ? 0.27 : 0)+(bonus.crit||0)),
     critDamage:1.8,
     power:1+(b[3]>=3 ? .30 : b[3]>=2 ? .15 : 0)+(has('magic') ? 0.25 : 0)+(bonus.magic||0)+skillBonus,
-    rate:1+(b[2]>=5 ? .28 : b[2]>=3 ? .16 : b[2]>=2 ? .08 : 0)+(combo(8) ? 0.4 : 0)+(has('haste') ? 0.2 : 0)+(bonus.speed||0)
+    exercise:combo(8),teamRate:1+(b[2]>=5 ? .28 : b[2]>=3 ? .16 : b[2]>=2 ? .08 : 0)+(combo(8) ? 0.4 : 0)+(has('haste') ? 0.2 : 0)
       +(combo(16) ? .30 : 0)+(lesson==='space' ? .12 : 0),
+    gearRate:1+(bonus.speed||0),
     classShield:(s.classes?.find(c=>c.members.includes(id))?.shield||0)+(lesson==='second' ? .14 : 0),
     lifesteal:(has('lifesteal') ? .38 : 0)+(combo(16)&&id===10 ? .22 : 0)+(bonus.drain||0),
     gallery:combo(16)&&id===17,debate:combo(17),concert:combo(18),
@@ -528,12 +529,20 @@ function spawn(s,side,p,card,uid) {
 function applyFlags(group){
   // Only the strongest flag or badge counts, even on the same carrier.
   const flags=group.filter(u=>u.bonus.cheer);
-  if(!flags.length)return;
   for(const u of group){
     let best=0;
     for(const v of flags)if(D[u.cell][v.cell]===1)best=Math.max(best,v.bonus.cheer);
-    if(best)u.rate+=best;
+    u.teamRate+=best;
+    u.rate=attackRate(u);
   }
+}
+// Gear scales the team's attack speed. A 40% weapon must still give 40%
+// when the wearer already has exercise, a flag or the conductor's buff.
+function attackRate(u,temporary=0,slow=0){
+  return (u.teamRate+temporary)*u.gearRate*(1-slow);
+}
+export function openingSpeed(u){
+  return u.data.speed*attackRate(u,u.bonus.rush||0);
 }
 export function previewBoard(player) {
   const s=team(player);
@@ -680,8 +689,9 @@ export function fight(a,b,seed=1,record=true) {
   const sides=[team(a),team(b,practice)], units=[], armies=[[],[]], taken=new Uint8Array(56);
   // The lab measures the subject bonus alone. Do not spawn a second
   // attacker who would also deplete the dummy and distort the comparison.
-  if(practice&&b.exercise&&sides[0].board.some(c=>c?.id===12)){
-    sides[0].b[8]=traits([...sides[0].board,{id:1}])[8];
+  if(practice&&b.exercise){
+    const partner=sides[0].board.some(c=>c?.id===1)?12:1;
+    sides[0].b[8]=traits([...sides[0].board,{id:partner}])[8];
   }
   sides.forEach((s,side)=>s.board.forEach((card,p)=>{
     if(!card||p>=28) return;
@@ -716,7 +726,10 @@ export function fight(a,b,seed=1,record=true) {
     frames.push({t:tick/60,units:units.map(u=>{
       const {uid,id,star,side,cell,origin,hp,maxHp,mp,maxMp,shield}=u;
       const y=row(cell), x=cell%7, f=Math.max(0,(u.moveEnd-tick)/u.step);
-      return {uid,id,star,side,x,y,hp,maxHp,mp,maxMp,shield,...(u.gear?{item:u.gear.id}:{}),
+      return {uid,id,star,side,x,y,hp,maxHp,mp,maxMp,shield,
+        // Capture the actual formation once. Later analysis may use an old
+        // save or a player who already changed gear for the next round.
+        ...(tick===0&&u.data.style?{openingSpeed:openingSpeed(u),mpGain:u.mpGain,exercise:u.exercise}:{}),...(u.gear?{item:u.gear.id}:{}),
         ...(u.gear2?{item2:u.gear2.id}:{}),...(u.gear3?{item3:u.gear3.id}:{}),
         px:px(cell)+(px(origin)-px(cell))*f, py:y+(row(origin)-y)*f,
         moving:f>0&&hp>0,stunned:u.stun>tick,boosted:!!(u.bonus.rush&&tick<360)||!!activeRate(u.soup)||!!activeRate(u.song)||u.id===10&&u.casts>0||u.empowered>0||u.chargedHits>0,
@@ -1067,8 +1080,11 @@ export function fight(a,b,seed=1,record=true) {
       v.hp<v.maxHp||(u.id===7&&(v.silence>tick||activeRate(v.slow)))||(u.id===16&&v!==u&&v.mp<v.maxMp&&v.maxMp-v.mp<=d.giftMp)
     )));
     if(!skill&&tick<u.attackReady) return wake(u,Math.min(tick+6,u.attackReady));
-    const haste=(u.rate+activeRate(u.song)+activeRate(u.soup)+(tick>=900 ? 0.65 : 0)+(tick<360?u.bonus.rush||0:0))*(1-activeRate(u.slow));
-    const speed=skill?1:Math.min(2,haste);
+    const temporary=activeRate(u.song)+activeRate(u.soup)+(tick>=900 ? .65 : 0)+(tick<360?u.bonus.rush||0:0);
+    const slow=activeRate(u.slow),haste=attackRate(u,temporary,slow);
+    // High haste must shorten the animation too. Otherwise the wake-up at
+    // its end can silently override a shorter cooldown.
+    const speed=skill?1:haste;
     const windup=Math.round((skill?d.castFrame:d.hitFrame)*2/speed);
     const length=Math.round((skill?d.skillFrames:d.attackFrames)*2/speed);
     const flight=skill ? FLIGHT[u.id] : (d.range>1 ? 9 : 0);
@@ -1141,10 +1157,10 @@ export function fight(a,b,seed=1,record=true) {
         }
         if(u.id===8)u.echo=Math.min(4,u.echo+1);
         if(u.bonus.stack&&u.swings<=6){
-          u.rate+=u.bonus.stack;
+          u.gearRate+=u.bonus.stack;
           // Shorten the interval from this attack to the next, without
           // altering the current animation or interrupting its release.
-          u.attackReady=tick-windup+Math.round(60/(d.speed*(haste+u.bonus.stack)));
+          u.attackReady=tick-windup+Math.round(60/(d.speed*attackRate(u,temporary,slow)));
         }
         const amount=u.atk*multiplier*(crit?u.critDamage:1);
         charge(u,u.mpGain);

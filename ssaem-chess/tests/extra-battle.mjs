@@ -57,11 +57,9 @@ for(const [j,[frames,hit,castFrames,launch,flight,effect,values]] of [
 
   const cranes=match([16,10,10]),[letter]=from(cranes,'skill');
   assert.deepEqual(letter.targets,[2,1]);
-  const i=cranes.frames.findIndex(f=>tick(f.t)>=impact(letter));
-  const diff=uid=>cranes.frames[i].units[uid].mp-cranes.frames[i-1].units[uid].mp;
-  assert.equal(diff(2),18);
-  assert.equal(diff(1),18);
-  assert.equal(diff(0),0);
+  // A fast punch can supply more mana in the same snapshot. Isolate the letter.
+  const gifts=from(cranes,'mana').filter(e=>tick(e.t)===impact(letter));
+  assert.deepEqual(gifts.map(e=>[e.to,e.value]),[[2,18],[1,18]]);
 
   const paint=match([17],dummy),splash=from(paint,'hit').find(e=>e.skill);
   const hits=from(paint,'hit').filter(e=>!e.skill);
@@ -118,7 +116,7 @@ for(const [n,rate] of [1,1,1.08,1.16,1.16,1.28].entries()){
   assert.equal(preview[0].atk,T[14].atk);
   near(preview[14].atk,T[17].atk*1.08);
   assert.equal(preview[14].armor,T[17].armor);
-  assert.deepEqual(stats(16,18,5).map(u=>u.mpGain),[24,26,18]);
+  assert.deepEqual(stats(16,18,5).map(u=>u.mpGain),[24,33,18]);
   assert.deepEqual(stats(17,10,5).map(u=>u.lifesteal),[0,.22,0]);
   near(previewBoard(team([17,10],1,['lifesteal']))[1].lifesteal,.60);
   const trip=match([17,10]),[heal]=from(trip,'heal',1);

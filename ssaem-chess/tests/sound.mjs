@@ -43,7 +43,7 @@ for(let j=0;j<720;j++){
   left.ctx.currentTime=j/60;
   left.update(j/60);left.update(j/60);
 }
-assert.equal(heard.filter(e=>e.kind==='pulse').length,5);
+assert.deepEqual(heard.filter(e=>e.kind==='pulse').map(e=>e.t),replay.events.filter(e=>e.reaction).map(e=>e.t));
 left.stop();
 assert.equal(left.cues.length,0);
 left.play(replay);heard.length=0;

@@ -60,6 +60,8 @@
 .dm-aid{margin-bottom:.65em;justify-content:flex-end}
 .dm-aid b{color:var(--pale)}
 .dm-stats{margin-top:.52em;padding:.36em .6em;border-radius:6px;background:#c4f3ff0c}
+.dm-speed{margin-top:.55em;font-size:.9em;color:#bed8d3;line-height:1.4;word-break:keep-all}
+.dm-speed b{color:var(--mint)}
 .dm-stats span{white-space:nowrap}
 .dm-stats b{color:#f7f5e7}
 .dm-stats[data-role="support"]{background:#65efaa12;color:#a2ebcb}
